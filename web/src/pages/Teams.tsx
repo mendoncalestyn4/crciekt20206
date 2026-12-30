@@ -123,7 +123,7 @@ function GridTile({ g, title, span = 6, sub, none = "Nothing yet.", keep, missin
   return (
     <Tile span={span} title={n?.title ?? title} note={n && !n.none && n.cols ? gridNote(said, n, <>{n.note ? <p>{n.note}</p> : null}{N9.luck(n)}</>) : undefined}>
       {line && <div className="how" style={{ marginTop: -4, marginBottom: 6 }}><T>{line.charAt(0).toUpperCase() + line.slice(1)}</T></div>}
-      {missing ? <Missing why={missing} /> : n && !n.none && n.cols ? <Grid t={n} keep={keep} short={short} /> : <div className="plain">{n?.none ?? none}</div>}
+      {missing ? <Missing why={missing} /> : n && !n.none && n.cols && !n.rows?.length ? null : n && !n.none && n.cols ? <Grid t={n} keep={keep} short={short} /> : <div className="plain">{n?.none ?? none}</div>}
       {n?.note && <div className="note"><T>{n.note}</T></div>}
     </Tile>
   );
@@ -145,8 +145,8 @@ function Body({ tab, b, team, keep, race, scope }: { tab: string; b: TeamBody; t
     <Tile span={12} title="What should have happened, and what did" right="against stronger and weaker sides" note={b.strength ? NT.expected(b.strength, team) : undefined}>
       {b.strength?.groups.length ? <><WinsExpected x={b.strength} /><div className="plain">{b.strength.tell}</div><WorstDefeat x={b.strength} /><Explain {...three(b.strength)} /></>
         : m.strength ? <Missing why={m.strength} /> : <div className="plain">No rated matches yet (a no-result isn't rated).</div>}</Tile>
-    <Tile span={12} title="Home against away" right={b.venues && b.venues.rows.some((r) => r.home.matches.length || r.away.matches.length) ? "one block for each match" : "the longer, the more matches"} note={chartNote(b.venues, <>Home on the left, away on the right, a row for each competition, the wins nearest the middle: green won, red lost, grey drawn, tied or no result. Then each host with every result there in order. The scorecards don't name the ground, so it goes by the home side{b.venues?.nation ? "'s country" : ""}.</>)}>
-      {b.venues ? <><HomeAway v={b.venues} /><Explain {...three(b.venues)} />
+    <Tile span={12} title="Home against away" right={!b.venues?.rows.some((r) => r.home.played || r.away.played) ? undefined : b.venues.rows.some((r) => r.home.matches.length || r.away.matches.length) ? "one block for each match" : "the longer, the more matches"} note={chartNote(b.venues, <>Home on the left, away on the right, a row for each competition, the wins nearest the middle: green won, red lost, grey drawn, tied or no result. Then each host with every result there in order. The scorecards don't name the ground, so it goes by the home side{b.venues?.nation ? "'s country" : ""}.</>)}>
+      {b.venues ? <><HomeAway v={b.venues} />{b.venues.rows.some((r) => r.home.played || r.away.played) && <Explain {...three(b.venues)} />}
         <div className="k3" style={{ marginTop: 16 }}>{b.venues.nation ? "Country by country" : "Ground by ground"}</div><Hosts v={b.venues} team={team} />
         <div className="note">The scorecards don't name the ground, so it goes by the home side{b.venues.nation ? "'s country" : ""}.</div>
         {b.venues.host_lines && <Explain {...b.venues.host_lines} />}</>
@@ -203,8 +203,8 @@ function Body({ tab, b, team, keep, race, scope }: { tab: string; b: TeamBody; t
     <GridTile g={b.start} title="The openers' start" sub="result when the first wicket fell…" keep={keep} missing={m.start} />
     <GridTile g={b.dominance} title="How they win and lose" sub="thrashings, comfortable results and scrapes" keep={keep} missing={m.dominance} />
     <GridTile g={b.targets} title="Chasing and defending" span={12} keep={keep} missing={m.targets} />
-    <GridTile g={b.comebacks} title="Comebacks" none="No comeback wins yet." keep={keep} missing={m.comebacks} short={{ part: [8, 6] }} />
-    <GridTile g={b.chases} title="Chase comfort" keep={keep} missing={m.chases} />
+    <GridTile g={b.comebacks} title="Comebacks" span={b.comebacks?.rows?.length ? 6 : 12} none="No comeback wins yet." keep={keep} missing={m.comebacks} short={{ part: [8, 6] }} />
+    <GridTile g={b.chases} title="Chase comfort" span={b.comebacks?.rows?.length ? 6 : 12} keep={keep} missing={m.chases} />
   </>;
   if (tab === "Opponents and stages") return <>
     {b.map ? <Tile span={12} title="Where they win" right="click a place for its matches" note={N9.map(b.map, team)}><WhereMap m={b.map} team={team} /></Tile>
@@ -248,8 +248,9 @@ function Body({ tab, b, team, keep, race, scope }: { tab: string; b: TeamBody; t
       {!b.changes ? <Missing why={m.changes} /> : b.changes.none ? <div className="plain">{b.changes.none}</div> : <>
         <Cut rows={b.changes.steps} wide={[4, 3]}>{(steps) => steps.map((s) => (
           <div key={s.title} className="step"><div className="k3">{s.title}</div>
-            <div className="two"><div><div className="how">🟢 In ({s.ins.rows.length})</div>{s.ins.rows.length > 0 && <Grid t={s.ins} keep={keep} />}</div>
-              <div><div className="how">🔴 Out ({s.outs.rows.length})</div>{s.outs.rows.length > 0 && <Grid t={s.outs} keep={keep} />}</div></div></div>))}</Cut>
+            {/* (nobody on one side: the other has the whole width) */}
+            <div className={s.ins.rows.length && s.outs.rows.length ? "two" : undefined}><div><div className="how">🟢 {s.ins.rows.length ? `In (${s.ins.rows.length})` : "In: nobody new"}</div>{s.ins.rows.length > 0 && <Grid t={s.ins} keep={keep} />}</div>
+              <div><div className="how">🔴 {s.outs.rows.length ? `Out (${s.outs.rows.length})` : "Out: nobody"}</div>{s.outs.rows.length > 0 && <Grid t={s.outs} keep={keep} />}</div></div></div>))}</Cut>
         <div className="note">{b.changes.note}</div></>}
     </Tile>
   </>;

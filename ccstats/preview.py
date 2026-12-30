@@ -247,7 +247,9 @@ def batting_strip(career, ids, team: str, top: int = 7) -> pd.DataFrame:
     secs = list(m.section.unique())
     bat, _, _, base = player_tables(career, Scope(sections=secs), by_team=True)
     mine = only(career, secs, "bat", bat[bat.team == team].sort_values("runs", ascending=False, kind="stable")).head(top)
-    return batting_styles(mine, base).sort_values("runs", ascending=False, kind="stable").reset_index(drop=True) if len(mine) else mine
+    out = batting_styles(mine, base).sort_values("runs", ascending=False, kind="stable").reset_index(drop=True) if len(mine) else mine
+    out.attrs["usual_sr"] = float(base.strike_rate)
+    return out
 
 
 def chase_extremes(career, ids, team: str) -> dict:

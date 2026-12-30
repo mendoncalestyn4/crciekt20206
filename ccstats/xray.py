@@ -22,6 +22,13 @@ SEASONS = 2          # the last seasons it opens on
 WEAK = 2 / 3         # a place in the last third is a weak job
 
 
+def needed(career, ids, team: str) -> tuple[int, int]:
+    """(the matches of the period a side needs to be compared, how many this one has)."""
+    m = career.matches[career.matches.match_id.isin(ids)]
+    n = pd.concat([m.home, m.away]).value_counts()
+    return (SIDE_MIN if (n >= SIDE_MIN).sum() >= 4 else SIDE_FEW), int(n.get(team, 0))
+
+
 def periods(career, section) -> tuple[list[str], list[str]]:
     """(every season here, the latest first; the last SEASONS, which it opens on). Several competitions: April-to-March years."""
     secs = [section] if isinstance(section, str) else list(section)

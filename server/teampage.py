@@ -261,7 +261,7 @@ def head(career, section: str, season: str, team: str, venue: str) -> dict:
             out["ratings"] = (f"Batting rating {u.batting:.0f} ({ordinal(u.batting_rank)} of {len(ur)}) · Bowling rating "
                               f"{u.bowling:.0f} ({ordinal(u.bowling_rank)} of {len(ur)}) · 1000 = average, recent games "
                               "count most" + (", every game here. " if venue != "all" else ". ")
-                              + ("The weaker half needs the work." if abs(u.batting - u.bowling) >= 50 else "Well balanced."))
+                              + (f"The {'batting' if u.batting < u.bowling else 'bowling'} is the weaker half." if abs(u.batting - u.bowling) >= 50 else "Well balanced."))
     except Exception as e:  # noqa: BLE001 - the ratings are one line; the record still shows
         out["ratings"] = f"Ratings couldn't be worked out ({type(e).__name__}: {e})"
     return SG.clean(out)
@@ -439,8 +439,7 @@ def overview(career, section, season, team, venue) -> dict:
         w = max((r for r in runs if r["o"] == "W"), key=lambda r: (r["end"] - r["start"], -r["start"]), default=None)
         return dict(results=rs, streaks=runs,
                     is_=f"Every {team} match in {scope_words} in the order played.", best_label="Longest winning run",
-                    best=(f"{w['end'] - w['start'] + 1} in a row, {SG._day(rs[w['start']]['date'])} to "
-                          f"{SG._day(rs[w['end']]['date'])}") if w else "No wins yet.",
+                    best=SG.run_said(rs, w) if w else "No wins yet.",
                     shows=f"Every {team} match in {scope_words} in the order played, with the longest winning and losing "
                           f"runs marked, and the run they're on now.",
                     for_="Form at a glance: whether they're on a run, and how long their best and worst runs lasted.")
@@ -516,11 +515,7 @@ def overview(career, section, season, team, venue) -> dict:
                 bits.append(f"They're furthest ahead at the {ordinal(int(u.wicket.iloc[i_hi]))} wicket ({signed(gaps[i_hi], 0)}).")
             if gaps[i_lo] < 0:
                 bits.append(f"They're furthest behind at the {ordinal(int(u.wicket.iloc[i_lo]))} wicket ({signed(gaps[i_lo], 0)}).")
-        rising = []      # the line stops where the usual score would dip (each wicket's middle score is of other innings)
-        for r in u.itertuples():
-            if rising and int(r.usual) <= rising[-1][1]:
-                break
-            rising.append((int(r.wicket), int(r.usual)))
+        rising = [(int(r.wicket), int(r.usual)) for r in u.itertuples()]
         g["line"] = (f"In {scope_words} {team} are usually "
                      + ", ".join(f"{v}/{w}" for w, v in rising) + ("…" if rising[-1][0] < 10 else "")
                      + (" (their opponents " + ", ".join(f"{int(r.opp_usual)}/{int(r.wicket)}" for r in u.itertuples()
@@ -528,7 +523,7 @@ def overview(career, section, season, team, venue) -> dict:
                         if u.opp_usual.notna().any() else ""))
         g.update(shows=" ".join(bits), for_=("Shows where the innings usually stands as each wicket falls, against the "
                                              "teams they played in the same games: the typical (middle) score, so one "
-                                             "huge stand doesn't pull it about. Only wickets that fell in at least 30% of "
+                                             "huge stand doesn't pull it about, each step from one wicket to the next counted from the innings that lost both. Only wickets that fell in at least 30% of "
                                              "their innings are listed."))
         return g
     P("usual", usual)
@@ -1181,8 +1176,8 @@ def eras_tab(career, section, season, team, venue) -> dict:
                           [[str(r.season), f"{r.rating:.0f}", f"{ordinal(int(r.rank))} of {int(r.teams)}", "✓" if r.top else ""]
                            for r in mine.sort_values("season", ascending=False, kind="stable").itertuples()], num={1}),
             none=("" if found else
-                  f"No era yet: {team} hasn't finished {ER.MIN_SEASONS} seasons in a row in the top {top} of the team "
-                  f"ratings in {sec}." if len(mine) else f"{team} hasn't played {sec} yet.")))
+                  f"No era yet: {team} haven't finished {ER.MIN_SEASONS} seasons in a row in the top {top} of the team "
+                  f"ratings in {sec}." if len(mine) else f"{team} haven't played {sec} yet.")))
     P("eras", lambda: dict(blocks=blocks, note=(
         f"An era is {ER.MIN_SEASONS} or more of the team's seasons in a row finished near the top of the team ratings "
         f"(the top {ER.TOP}, or the top sixth when more than 12 teams played that season), ranked by each team's rating at "

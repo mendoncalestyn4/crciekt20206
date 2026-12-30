@@ -65,7 +65,7 @@ export function Season() {
               <Pick label="Show" value={cal.view} options={[{ v: "season", label: "Whole season" }, { v: "month", label: "One month" }]}
                 set={(v) => set({ view: v === "season" ? "" : v })} />
               {cal.view === "season"
-                ? <Pick label="Season" value={cal.season} options={cal.seasons.map((s) => ({ v: s.key, label: s.label }))} set={(v) => set({ season: v })} />
+                ? <Pick label="Season" value={cal.season} options={cal.seasons.map((s) => ({ v: s.key, label: s.label.split(" (")[0]!, note: s.label.split(" (")[1]?.replace(")", "") }))} set={(v) => set({ season: v })} />
                 : <Pick label="Month" value={cal.month} options={cal.months.map((s) => ({ v: s.key, label: s.label }))} set={(v) => set({ month: v })} />}
             </div>
             {cal.view === "season" ? <div data-chart>{cal.bar && <SeasonBar bar={cal.bar} team={d.team} />}<div className="mcs">{cal.grid.map((mo) => <MonthCard key={mo.key} mo={mo} keep={keep} today={cal.today} all={cal.bar?.won == null} />)}</div></div>

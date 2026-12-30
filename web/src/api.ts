@@ -409,7 +409,7 @@ export type PlayerPage = {
   /** how they do in four situations, each ticked competition on its own (your requests of 1 December) */
   patterns?: { section: string; bat?: GridT; bowl?: GridT; note: string }[] | null;
   card: { job?: Job; matches: number; sections: number; runs: number; best_score: string; wickets: number; best_bowling: string; badges: number;
-    last10: number[]; last10_is?: string; last10_best?: string; last10_for?: string; badge_list: { badge: string; detail: string; times: number }[] } | null;
+    last10: number[]; last10_said?: string[]; last10_is?: string; last10_best?: string; last10_for?: string; badge_list: { badge: string; detail: string; times: number }[] } | null;
   bat_table: RecordTableT | null; bowl_table: RecordTableT | null;
   formats: { rows: { section: string; matches: number; runs: number; average: number | null; bat_vs: number | null; strike_rate: number | null;
     sr_vs: number | null; wickets: number; bowl_average: number | null; bowl_vs: number | null; best: boolean; parts?: Parts }[]; shows: string; for_: string } | null;

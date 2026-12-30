@@ -148,7 +148,7 @@ def test_par(demo):
     i = ids(demo)
     p = E.par_by_wicket(demo, i).set_index("wicket")
     f = demo.fow[demo.fow.match_id.isin(i)]
-    assert p.loc[1, "par"] == f[f.wicket == 1].score.median() and p.loc[3, "innings"] == (f.wicket == 3).sum()
+    assert p.loc[1, "par"] == f[f.wicket == 1].score.median() and p.par.is_monotonic_increasing and p.loc[3, "innings"] == (f.wicket == 3).sum()
 
 
 # ---------------------------------------------------------------- 25

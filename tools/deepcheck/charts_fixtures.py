@@ -251,7 +251,7 @@ def milestones(look, got):
     t, team = look.t, got["team"]
     from ccstats.players import STEPS as steps
     rows = got["body"]["table"]["rows"]
-    within = int(re.search(r"· (\d+) of", got["body"]["title"])[1])
+    within = int(re.match(r"(\d+|none) in the matches", got["body"]["right"])[1].replace("none", "0"))
     look.eq("how many are in reach", sum(not r[5].startswith("needs about") for r in rows), min(within, len(rows)))
     for p, fmt, nxt, needs, each, when in rows:
         what = nxt.split(" ")[1]

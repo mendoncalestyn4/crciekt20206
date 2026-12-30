@@ -145,6 +145,8 @@ def split_shows(t: pd.DataFrame, col: str, value: str, overall: float, what: str
                 dec: int = 1) -> str:
     """'Best X: 45.2 in 12 innings (+31% on their 34.5 overall); worst Y: 20.1 in 31 (−42%).' for one split chart; `what`: what its parts are counted in ("innings", "overs")."""
     parts, all_, t = len(t), t[t[value].notna()], fair_parts(t, value, what)
+    if value == "average" and what == "innings" and len(all_) > 1 and overall == 0:
+        return NO_RUNS
     if t.empty or overall is None or not np.isfinite(overall) or not overall:
         return f"Too few {what} in each to say yet." if len(all_) > 1 else f"Not enough {what} to compare yet."
     t = t.sort_values(value, ascending=low_better, kind="stable")
@@ -187,6 +189,8 @@ def split_best(t: pd.DataFrame, col: str, value: str, low_better: bool = False, 
     if len(ok) == 1:          # (nothing to be best of: "Best: Chasing, 0.0", after one innings, 30 December)
         return f"{'Only' if len(t) == 1 else 'An average only'} {'against ' + say(str(ok[col].iloc[0])) if col == 'opposition' else in_words(ok[col].iloc[0])} so far, {fmt(ok[value].iloc[0], dec)}"
     none, t = t[value].isna().all(), fair_parts(t, value, count)
+    if value == "average" and count == "innings" and len(t) and not t[value].astype(float).max():          # (0 in every one of seven innings: "Best: Batting first and Chasing, 0.0 each", 30 December)
+        return NO_RUNS
     return (SG.best_line([(say(SAID.get(say(str(r[col])), str(r[col]))), r[value]) for _, r in t.iterrows()], fmt=lambda v: fmt(v, dec), lower=low_better)
             or (NOT_YET if none else f"Not enough yet to name one (too few {count} in each)."))      # (why, not "never out" for a bowler or somebody out every time: 30 December)
 
@@ -208,6 +212,7 @@ def _luck(career, secs, player: str, side: str, by: str, d: pd.DataFrame, col: s
     return R9.split_mark(career, tuple(secs), player, side, by, which, True, None, measure, d.assign(**{by: d[col]}))
 
 
+NO_RUNS = "No runs yet."
 NOT_YET = "Not enough yet to name one (no average: never out in these innings)."
 
 
@@ -929,7 +934,7 @@ def _big(career, player, section, ids) -> dict | None:
     bm = MO.big_match(career, ids, players=[player], big=big)
     if bm.empty:
         n = len(big & set(of_player(career, "batting", player, ids).match_id))
-        return dict(none=f"{count(n, 'big game')} in {section} so far (knockouts and series deciders): the comparison shows "
+        return dict(none=f"{count(n, 'big game') if n else 'No big games'} in {section} so far (knockouts and series deciders): the comparison shows "
                          f"from {MO.BIG_MIN}.")
     rows = []
     for r in bm.itertuples():
@@ -1006,7 +1011,7 @@ def _card(career, player, my_matches, bat_all, bowl_all) -> dict:
                 best_score=said(last_best(bats, lambda x: x[0] * 2 + (not x[1]))) if bats else "–",
                 wickets=int(sum(w for w, _ in spells)),
                 best_bowling=(lambda x: f"{int(x[0])}/{int(x[1])}")(last_best(spells, lambda x: x[0] * 1000 - x[1])) if spells else "–",
-                badges=len(mine), last10=[int(r) for r, _ in bats[-10:]],
+                badges=len(mine), last10=[int(r) for r, _ in bats[-10:]], last10_said=[said(x) for x in bats[-10:]],
                 last10_is="Their last innings in any competition, oldest first (green: 50 or more).",
                 last10_best=said(max(bats[-10:], key=lambda x: x[0] * 2 + (not x[1]))) if bats else "",
                 last10_for="Shows their form right now, wherever they played.",

@@ -20,7 +20,7 @@ from ccstats import whobatted as WB
 from ccstats import teamreport as TR
 from ccstats import winprob as W
 from ccstats.competitions import shown_name, with_stage
-from ccstats.stats import KIND, as_word, counted, ordinal, poss
+from ccstats.stats import KIND, counted, ordinal, poss
 from ccstats.competitions import ordered as in_order, section_rank
 
 from . import styleguide as SG
@@ -200,7 +200,7 @@ def _win_chance(career, row, line, kind: str, inns=None, bat=None, bowl=None) ->
                 best=f"{sw['where']}, {poss(t1)} chance from {sw['before']:.0f}% to {sw['after']:.0f}%" if sw else "none: it never moved",
                 for_=("Shows how the game swung. Each point weighs up what the wickets in hand usually still add against " + (
                           "how far ahead or behind the side was and the overs left in the match" if multi else "the usual total for the side batting first, and against what was needed in the chase")
-                      + f", learnt from every finished {as_word(row.section)} and never from this match's own result. The scorecards don't print the overs at a wicket, so "
+                      + f", learnt from every finished match in {row.section} and never from this match's own result. The scorecards don't print the overs at a wicket, so "
                       + ("the innings is taken at a steady rate" if multi else "it can't tell a quick start from a slow one") + ". The last point is the result."))
 
 
@@ -360,7 +360,7 @@ def page(career, match_id: str, mine: list[str], notes: dict) -> dict:
                  ("The stakes", x.stakes), ("Big moments", x.show), ("A shock result", x.shock)]
         ex["lines"] = SG.lines(f"How exciting the match was, out of 10, against every other in {row.section}, and what each of "
                                "its six parts gave.",
-                               SG.best_line([(k, v) for k, v in parts], fmt=lambda v: f"{v:.{1 if v >= 1 else 2}f} of the {x.rating:.1f}",
+                               SG.best_line([(k, v) for k, v in parts], fmt=lambda v: f"{v:.1f} of the {x.rating:.1f}",
                                             minimum=lambda _, v: v > 0) or "nothing stood out",
                                "Finds the games worth reliving, and says what made them.", "Counted most")
     bat = of_match(career, "batting", match_id, did_bat=True)

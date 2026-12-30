@@ -30,6 +30,16 @@ from ccstats.stats import counted, series_score
 TABS = ["Calendar", "Series tracker", "Season progress"]
 SEASON_MONTHS = [4, 5, 6, 7, 8, 9, 10, 11, 12, 1, 2, 3]   # April to March
 SHORT = {"Test": "T", "ODI": "O", "T20I": "20", "T20": "20", "The Hundred": "100", "List A": "LA", "First-class": "FC"}
+LETTERS = {"T": "Test", "FC": "first-class", "O": "ODI", "LA": "one-day (List A)", "20": "T20", "100": "the Hundred"}
+
+
+def _letters(played, todo) -> str:
+    """What the letters on the calendar stand for, of the formats on it (until 30 December always "T = Test, O = ODI, 20 = T20", beside days marked FC and LA)."""
+    here = {SHORT.get(f, "") for f in [*played.format.unique(), *(todo.format.unique() if todo is not None and len(todo) else [])]}
+    said = [f"{k} = {v}" for k, v in LETTERS.items() if k in here]
+    return f" {', '.join(said)}." if said else ""
+
+
 VENUE_WORD = {"home": "at home", "away": "away", "neutral": "neutral venue"}
 ALL = "All teams"
 
@@ -192,7 +202,7 @@ def _calendar(career, team, q, sched, only=None) -> dict:
         w = int((span.winner == team).sum())
         lost = int(((span.winner != team) & (span.winner != "")).sum())
         out["caption"] = ("Green: won · red: lost · grey: drawn, tied or no result · dashed: still to come (from your schedule; "
-                          "a series without dates is listed at the foot of its month). T = Test, O = ODI, 20 = T20. Click a "
+                          f"a series without dates is listed at the foot of its month).{_letters(span, todo)} Click a "
                           "result for its scorecard.")
         shows = f"{team} in {when}: played {len(span)}, won {w}, lost {lost}."
         best = next((mo for mo in out.get("grid", []) if mo.get("best")), None)
@@ -388,7 +398,7 @@ def _progress(career, team, only=None) -> dict:
         leader = ", ".join(t.team.iloc[0] for _, t, _ in lt if len(t)) if lt else "–"
         pct = min(len(g) / full * 100, 100) if full else None
         rows.append(dict(name=f"{shown_name(g.section.iloc[0], event)} {season}", event=str(event), season=str(season),
-                         played=f"{len(g)} of about {counted(full, 'match')}" if full else f"{len(g)} match{'es' if len(g) != 1 else ''} so far",
+                         played=("all " if len(g) > 1 else "") + counted(len(g), "match", "matches") if stage.startswith("Finished") else f"{len(g)} of about {counted(full, 'match')}" if full else f"{len(g)} match{'es' if len(g) != 1 else ''} so far",
                          pct=None if pct is None else round(pct, 1), stage=stage, leader=leader))
     rows.sort(key=lambda r: (-int(str(r["season"])[:4]), r["name"]))
     if not rows:

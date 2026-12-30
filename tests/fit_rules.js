@@ -7,7 +7,7 @@
 //              5 lines in Seasons → one series)
 //   split    - a name broken in the middle of a word ("MALONE / Y": 18 December, My team's milestones, where a long
 //              line beside it squeezed the name's column to a letter or two)
-//   covered  - a label standing on an edge over the letters of another text; alone - an initial on a line of its own
+//   covered  - a label standing on an edge over the letters of another text; alone - an initial on a line of its own; flat - a chart's track squeezed to nothing across
 //   arrow    - an arrow at the start of a line, away from the words it belongs to (23 December: "Open that match / →")
 () => {
   const out = [], T = 1.5;                                   // allow 1.5px for rounding
@@ -118,6 +118,12 @@
       if (q === p || q.el.contains(p.el) || p.el.contains(q.el) || (q.el.closest("[role=menu]") !== p.el.closest("[role=menu]"))) continue;
       if (q.lines.some(b => Math.min(a.right, b.right) - Math.max(a.left, b.left) > 3 && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 1.5)) out.push({type: "covered", where: titleOf(t), what: "'" + label(q.el) + "' by '" + label(p.el) + "'"});
     }
+  }
+  // flat: a track of a chart squeezed to nothing across, with its bar or its marker still in it (the road of Next landmark, which another chart's style had caught: 30 December)
+  for (const el of document.querySelectorAll("[data-chart] *")) {
+    if (!el.children.length || el.closest("svg") || el.offsetHeight < 4 || el.getBoundingClientRect().width >= 1) continue;
+    const bg = getComputedStyle(el).backgroundColor;
+    if (bg !== "transparent" && !/, 0\)$/.test(bg)) out.push({type: "flat", where: titleOf(tileOf(el)), what: el.className || el.tagName});
   }
   for (const sp of document.querySelectorAll(".dropbtn > span")) {
     const range = document.createRange(); range.selectNodeContents(sp);

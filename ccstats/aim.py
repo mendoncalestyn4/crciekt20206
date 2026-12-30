@@ -51,8 +51,8 @@ def team_shares(career, ids, team: str) -> pd.DataFrame:
 
 # --------------------------------------------------------------------------- the usual score at each wicket
 def usual_by_wicket(career, ids, team: str) -> pd.DataFrame:
-    """For each wicket: the team's median score when it fell (and in how many innings), the highest and lowest, and
-    the opponents' median in the same games (medians as whole runs, a half rounded up). Only wickets that fell in at least 30% of the team's innings (later ones
+    """For each wicket: the team's usual score when it falls (`extras.usual_falls`; and in how many innings), the highest and lowest, and
+    the opponents' in the same games (as whole runs, a half rounded up). Only wickets that fell in at least 30% of the team's innings (later ones
     fall too rarely for a fair usual). Columns: wicket, usual, innings, best, worst, opp_usual, opp_innings."""
     cols = ["wicket", "usual", "innings", "best", "worst", "opp_usual", "opp_innings"]
     mids = set(career.matches[career.matches.match_id.isin(ids)
@@ -62,8 +62,11 @@ def usual_by_wicket(career, ids, team: str) -> pd.DataFrame:
     n_inns = career.innings[career.innings.match_id.isin(mids) & (career.innings.team == team)].shape[0]
     if mine.empty or not n_inns:
         return pd.DataFrame(columns=cols)
-    g = mine.groupby("wicket").score.agg(usual="median", innings="size", best="max", worst="min")
-    o = theirs.groupby("wicket").score.agg(opp_usual="median", opp_innings="size")
+    from .extras import usual_falls
+    g = mine.groupby("wicket").score.agg(innings="size", best="max", worst="min")
+    g["usual"] = pd.Series(usual_falls(mine), dtype=float).reindex(g.index)
+    o = theirs.groupby("wicket").score.agg(opp_innings="size")
+    o["opp_usual"] = pd.Series(usual_falls(theirs), dtype=float).reindex(o.index)
     out = g.join(o, how="left").reset_index()
     out = out[out.innings >= 0.3 * n_inns]
     # whole runs, halves always rounded up (both sides alike, so the difference between them stays exact)

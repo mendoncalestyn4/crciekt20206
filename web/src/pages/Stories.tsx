@@ -113,7 +113,7 @@ export function Stories() {
           <Tile span={12} title="Debut classes" right="all seasons · newest class first" note={d.classes?.note ? <p>{d.classes.note}</p> : undefined}>
             {d.classes ? <Grid t={d.classes} /> : none(d.classes_none)}</Tile>
           {(d.still ?? []).length > 0 && <Tile span={12} title="Still playing, class by class" note={<p>Each class's players who played in the latest season here, your players first lit.</p>}>
-            {d.still!.map((c) => <div key={c.season} style={{ marginBottom: 8 }}><span className="glabel">{c.season}</span>{" "}
+            {d.still!.map((c) => <div key={c.season} style={{ marginBottom: 8 }}><span className="glabel" style={{ marginRight: 12 }}>{c.season}</span>
               {c.players.map((p, i) => <span key={p.player}>{i ? ", " : ""}<PName p={p.player} px={17} style={p.mine ? { fontWeight: 700 } : undefined} /></span>)}
               {c.more ? <span className="how"> and {c.more} more</span> : null}</div>)}</Tile>}
         </>}

@@ -60,7 +60,7 @@ svg text { text-rendering: geometricPrecision; }      /* (the words in a drawing
 
 /* ------------------------------------------------------------------ tiles */
 .grid { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 16px; }
-.sub { display: grid; gap: 16px; grid-column: span 12; }
+.sub { display: grid; gap: 16px; grid-column: span 12; } .sub > .t .tl { white-space: nowrap; letter-spacing: .05em; }   /* (one name on two lines put its number lower than the others') */
 /* tiles laid like bricks (bricks.ts): the lines are the tiles' own tops and feet, set there */
 .grid.bk { row-gap: 0; align-items: start; }
 .t { background: var(--tile); border: 1px solid var(--edge); border-radius: var(--r); padding: 20px 22px; position: relative;
@@ -74,7 +74,7 @@ svg text { text-rendering: geometricPrecision; }      /* (the words in a drawing
 .tlw { display: flex; align-items: center; min-width: 0; }
 /* (the side note stays on one line, moving under the title when it doesn't fit beside it, and wraps only when it is
    wider than the whole tile: found on the owner's save, a long one ran past a half-width tile's edge) */
-.tr { margin-left: auto; text-align: right; max-width: 100%; }
+.tr { text-align: right; max-width: 100%; }   /* (`space-between` puts it at the far end; on a line of its own it starts where the title does) */
 
 /* numbers (Space Grotesk, gold) and names (Bebas Neue) */
 .nm { font-family: 'Space Grotesk'; font-weight: 700; letter-spacing: -.02em; color: var(--led); line-height: .95;
@@ -501,7 +501,7 @@ table.best .why { font: 400 15.4px/1.45 Inter; color: var(--soft); }
 .lm-r { display: grid; grid-template-columns: 50px minmax(150px, 250px) 62px minmax(120px, 1fr) 34px 196px; align-items: center; gap: 0 12px; padding: 8px 16px; border-radius: 13px; border: 2px solid transparent; } .lm-r:nth-child(odd) { background: var(--tile2); } .lm-r.near { border-color: var(--led); }
 .lm-r small { display: block; font: 600 14px/1.35 Inter; color: var(--dim); } .lm-r .pn { line-height: 1; } .lm-r.near .who small { color: var(--led); }
 .lm-r .from { text-align: right; font: 700 17px 'Space Grotesk'; color: var(--dim); }
-.lm-r .way { display: grid; gap: 9px; } .lm-r .way small { text-align: right; }
+.lm-w { display: grid; gap: 9px; } .lm-w small { text-align: right; }
 .lm-r .road { position: relative; height: 20px; border-radius: 10px; background: var(--track); } .lm-r .road i { position: absolute; inset: 0 auto 0 0; border-radius: 10px; background: var(--led); min-width: 10px; }
 .lm-r .road b { position: absolute; top: -6px; width: 32px; height: 32px; margin-left: -16px; border-radius: 50%; border: 6px solid var(--led); background: var(--tile); box-shadow: 0 2px 6px rgb(0 0 0 / .2); }
 .lm-r .flag { width: 34px; height: 44px; } .lm-r .flag path { fill: var(--gold); stroke: var(--gold); stroke-width: 3; }
@@ -774,7 +774,7 @@ table.rec td { padding: 7px 4px; }
 table.rec td .tn { font-size:  15px; }
 
 /* Teams (stage 2): the record's figures in a row, and the squad's in-and-out steps side by side */
-.kpis { display: flex; flex-wrap: wrap; gap: 14px 30px; align-items: flex-end; }
+.kpis { display: flex; flex-wrap: wrap; gap: 14px 30px; align-items: flex-start; }
 .kpis > div > span { display: block; font: 400 19px 'Bebas Neue'; letter-spacing: .1em; color: var(--dim); margin-bottom: 2px; }
 .step { padding: 10px 0 14px; border-top: 1px solid var(--edge); }
 .step:first-child { border-top: 0; padding-top: 0; }
@@ -894,7 +894,7 @@ td > .badged:only-child, td > .evn:only-child { vertical-align: top; }
 
 /* Season · where your team ranks: one card per format */
 .ranks { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 12px; }
-.ranks .rk { display: flex; gap: 22px; flex-wrap: wrap; } .ranks .rk > span { display: flex; flex-direction: column; }
+.ranks .rk { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; } .ranks .rk > span { display: flex; flex-direction: column; }
 .ranks .rk small { color: var(--dim); font: 500 max(var(--fmin), 12px) Inter; }
 
 /* "Save picture": the button on every tile that holds a chart, shown when you point at the tile (and never saved in
@@ -955,7 +955,7 @@ td.bold .tn, td.bold { font-weight: 800; }
 .keylist li.dot.neg::before { background: var(--loss); }
 
 /* dropdowns at the top of a page (24 November): a row of them, each a button that opens its list */
-.drops { display: grid; grid-template-columns: repeat(auto-fill, minmax(232px, 1fr)); gap: 18px 28px; align-items: end; }
+.drops { display: grid; grid-template-columns: repeat(auto-fill, minmax(232px, 1fr)); gap: 18px 28px; align-items: start; }
 .drop { position: relative; display: flex; flex-direction: column; gap: 7px; min-width: 0; }
 .drops:has(> .drop:only-child) { display: flex; } .drops > .drop:only-child { min-width: 232px; max-width: 460px; }   /* (alone, it's as wide as its name: "Syed Mushtaq Ali Trophy 2028" stood on two lines in an empty row) */
 .droplab { font: 400 19px 'Bebas Neue'; letter-spacing: .1em; color: var(--dim); }
@@ -1029,7 +1029,7 @@ tr.gone .why, tr.gone .tn { text-decoration: line-through; opacity: .7; }
 table.tleads td .why { white-space: nowrap; }
 
 /* Fixtures (stage 4) */
-.saidok { font: 600 17px Inter; color: var(--win); }
+.saidok { font: 600 17px Inter; color: var(--win); margin: 10px 0; }
 .saidbad { font: 600 16px/1.45 Inter; color: var(--loss); margin-top: 6px; }
 .hist { display: flex; align-items: center; justify-content: space-between; gap: 14px; padding: 8px 0; border-top: 1px solid var(--edge);
   font: 400 17px/1.45 Inter; color: var(--soft); }
@@ -1192,7 +1192,7 @@ table.c .lkc { white-space: nowrap; } .lkc .luck { margin-left: 0; }
 .pr-b i { position: absolute; inset: 0 auto 0 0; background: var(--led); border-radius: 4px; }
 .pr-b u { position: absolute; top: -4px; bottom: -4px; width: 4px; margin-left: -2px; background: var(--ink); border-radius: 2px; }
 .du { display: grid; gap: 9px; }
-.du-r { display: grid; grid-template-columns: minmax(104px, 1.1fr) minmax(60px, 1fr) 34px max-content 116px; gap: 10px; align-items: center; }
+.du-r { display: grid; grid-template-columns: minmax(104px, 1.1fr) minmax(60px, 1fr) 34px 82px 116px; gap: 10px; align-items: center; }
 .du-l .luck { margin-left: 0; }
 
 /* N7 · bat or ball */

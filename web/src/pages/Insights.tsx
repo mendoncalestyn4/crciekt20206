@@ -259,7 +259,7 @@ export function Insights() {
         {/* round 9 (your pick N9): the rules this career has proved */}
         {d.handbook && <>
           <Tile span={12} className="pickbar"><div className="drops">{comp}</div>{oneOnly}</Tile>
-          <Tile span={12} title={`The captain's handbook · ${d.section}`} right={d.handbook.waiting ? `${plural(d.handbook.proved, "rule")} proved, ${d.handbook.waiting} still waiting` : `${plural(d.handbook.proved, "rule")} proved`} note={N9.handbook(d.handbook)}>
+          <Tile span={12} title={`The captain's handbook · ${d.section}`} right={d.handbook.waiting ? `${d.handbook.proved ? `${plural(d.handbook.proved, "rule")} so far, ` : ""}${d.handbook.waiting} still waiting` : `${plural(d.handbook.proved, "rule")}`} note={N9.handbook(d.handbook)}>
             <div className="plain" style={{ marginBottom: 10 }}>{d.handbook.intro} Counted again after every match.</div>
             <Handbook h={d.handbook} section={d.section ?? ""} /></Tile></>}
 

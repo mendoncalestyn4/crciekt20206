@@ -164,7 +164,7 @@ const over = (a: Spot, b: Spot) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b
 /** The style map with its four families named, counted and in their own colours; the best is always at the top right. A few players are named. */
 export function Families({ q }: { q: FamiliesT }) {
   const [box, W0] = useWidth(), ink = useInks(), ready = useFonts(), W = Math.max(560, W0 || 1200), H = Math.round(Math.max(480, Math.min(620, W * 0.47))), B = 46, gap = 5;
-  const under_ = (b: FamiliesT["boxes"][number]) => `${plural(b.count, q.noun.slice(0, -1))}: ${b.says}`;          // (the words under a corner's name, as drawn: their whole width keeps the players' names off them)
+  const under_ = (b: FamiliesT["boxes"][number]) => `${b.count ? plural(b.count, q.noun.slice(0, -1)) : "nobody"}: ${b.says}`;          // (the words under a corner's name, as drawn: their whole width keeps the players' names off them)
   const v = useMemo(() => {
     const cutOff = (list: number[], ref: number) => { const s = [...list].sort((a, b) => a - b), at = (p: number) => s[Math.min(s.length - 1, Math.max(0, Math.round(p * (s.length - 1))))]!; const lo = Math.min(at(0.015), ref), hi = Math.max(at(0.985), ref), pad = (hi - lo || 1) * 0.05; return [lo - pad, hi + pad] as const; };
     const [x0, x1] = cutOff(q.points.map((p) => p.x), q.x_ref), [y0, y1] = cutOff(q.points.map((p) => p.y), q.y_ref), within = (x: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, x));

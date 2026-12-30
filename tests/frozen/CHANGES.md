@@ -81,3 +81,5 @@ Each time the frozen copy (tests/frozen/fixtures.json.gz) is saved again, the re
 - 29 December 2026: deep checks, finds 163 to 298: said as one thing, best only from enough of it, usual as everybody's together, the title race with every side of the league, a stand's usual stand by stand (design/deepcheck/finds.md)
 - 29 December 2026 (the 20-season career): deep checks, finds 163 to 298 (as above)
 - 29 December 2026: a place under the usual counted as it is; splits said in words (only … so far); the squad's best innings and spot as the player's page; the best scoreboard is the sentence's; Next best on Records
+- 30 December 2026: 30 December: one usual for a place in the order, ratings that average 1000, usual scores that never fall, fairer marks for a lone wicket, scout verdicts, and the wordings of finds 323 to 358
+- 30 December 2026 (the 20-season career): 30 December: finds 323 to 358

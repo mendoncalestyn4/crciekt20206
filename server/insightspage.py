@@ -36,7 +36,7 @@ from .cache import aim_fits, kept
 from .leaderspage import _strength_of
 from .teampage import _n, called, choices, fmt, ids_of, pct, seasons_of, secs_of, table, yours
 from ccstats.competitions import ordered as in_order
-from ccstats.stats import a_an, many_times, signed_pct
+from ccstats.stats import a_an, many_times, on_usual, signed_pct
 
 TABS = ["Is this total enough?", "Score to aim for", "Chase calculator", "Home advantage", "Season by season",
         "Breakout players", "Innings by innings", "Career arc", "First-innings lead", "Series momentum", "Rain games",
@@ -178,8 +178,8 @@ def _total(career, sec, season, team, score, mine) -> dict:
     who = "" if team == EVERY else f"{team} "
     band = f"first-innings scores from {sc['low']} to {sc['high']}" if sc.get("band") else ""
     sides = []
-    for key, title in (("batting_first", f"If {who}batted first and made {score:,}"),
-                       ("bowling_first", f"If {who}kept them to {score:,} and {'batted second' if multi else 'chased'}")):
+    for key, title in (("batting_first", f"{team} bat first and make {score:,}" if who else f"Batting first and making {score:,}"),
+                       ("bowling_first", f"{team} keep them to {score:,} and {'bat second' if multi else 'chase'}" if who else f"Keeping them to {score:,} and {'batting second' if multi else 'chasing'}")):
         r = sc.get(key)
         if not r or not r["played"]:
             sides.append(dict(title=title, none="No games with a score like this yet."))
@@ -195,7 +195,7 @@ def _total(career, sec, season, team, score, mine) -> dict:
     out["sides"] = sides
     out["sides_note"] = ("Built from matches whose first-innings score was close to the one you typed "
                          f"(within {counted(sc.get('band', 0), 'run')} either way)."
-                         + (" Multi-day games can be drawn, so each side shows won-drawn-lost." if multi else
+                         + (" Multi-day games can be drawn, so each side shows won–drawn–lost." if multi else
                             " Ties and no-results are left out, so the two sides add up to 100%."))
     # win % batting first, band by band (highest at the top)
     rows = []
@@ -365,8 +365,9 @@ def _aim(career, sec, team, mine) -> dict:
         out["aim"]["note"] = (
             f"Batting first against each side: the total for an even game (wins half the time) and for a 70% chance (wins "
             f"seven times in ten), the same sums as Opponent preview. Mat: {poss(team)} games against them here. Rests on "
-            f"{num(a['games'])} finished games in {sec}; sides batting first against {team} make {_runs(a['my_bowling'])} the "
-            f"usual ({_n(a['my_bowling_n'], 'game')}). Judged from all the others, it would have called {a['right']:.0f}% of "
+            f"{num(a['games'])} finished games in {sec}; "
+            + (f"sides batting first against {team} make {_runs(a['my_bowling'])} the usual ({_n(a['my_bowling_n'], 'game')})." if a["my_bowling_n"] else f"nobody has batted first against {team} here yet.")
+            + f" Judged from all the others, it would have called {a['right']:.0f}% of "
             f"them right (going by the total alone: {a['right_alone']:.0f}%). Playing at home is worth "
             + (f"about {_n(round(home), 'run')} here" if round(home) >= 1 else
                f"about {_n(round(-home), 'run')} less than playing away here" if round(home) <= -1 else "almost nothing here")
@@ -636,7 +637,7 @@ def _innings(career, ticked) -> dict:
         for i, r in enumerate(ib.itertuples()):
             v = float(r.runs_per_wicket)
             rows.append(dict(label=f"{ordinal(int(r.innings))} innings", value=round(v, 2),
-                             text=f"{say_(v)} ({signed_pct((v - first) / first * 100)} v the 1st)" if i and first else say_(v),
+                             text=f"{say_(v)} ({on_usual((v - first) / first * 100)} v the 1st)" if i and first else say_(v),
                              note=f"{r.innings_played} innings · average total {r.average_total:.0f} · run rate "
                                   f"{r.run_rate:.2f} · all out {r.all_out_pct:.0f}%"))
         last = ib.iloc[-1]
@@ -644,7 +645,7 @@ def _innings(career, ticked) -> dict:
         out["innings"] = dict(rows=rows, wear=IK.wear(ib, several), **SG.lines(
             f"Runs per wicket in each innings of the match in {where}" + (", against the usual in the same competition (100%)." if several else "."),
             (f"The {ordinal(int(last.innings))} innings averages {say_(lv)} {'of the usual runs' if several else 'runs'} per wicket against {say_(first)} in the 1st"
-             + (f" ({signed_pct((lv - first) / first * 100)})." if first else ".")),
+             + (f" ({on_usual((lv - first) / first * 100)})." if first else ".")),
             "Shows how much harder batting gets as the pitch wears, which tells you how big a fourth-innings target "
             "really is and whether to bat first.", best_label="Latest innings v the 1st"))
         if dry:

@@ -268,7 +268,7 @@ def _schedule(career, team, tracked, mine_rows, sched, notes, scheduled_any, ctx
             res = f"{stage} to come"
         elif r["kind"] == "tournament":
             gl_ = int(r["games_left"]) if pd.notna(r.get("games_left")) and r.get("games_left") else 0
-            res = f"{gl_} more game{'s' if gl_ != 1 else ''} planned" if gl_ else "games to come"
+            res = f"{gl_} game{'s' if gl_ != 1 else ''} planned" if gl_ else "games to come"
         no = (f"{int(r['no'])}" if r["no"] else "") + (f" · {stage}" if stage else "")
         if stage == "Final" and r["status"] == "played" and r["match_id"] in finals_won:
             no += " 🏆"
@@ -746,7 +746,7 @@ def _wtc(career, team, tracked) -> dict:
     race = FX.wtc_race(career, tracked, team) if len(tracked) else (
         FX.wtc_race(career, FX.track(career, []), team) if team in SN.WTC_TEAMS else None)
     if race is None:
-        return dict(none=f"{team} aren't one of the nine World Test Championship sides, or no WTC Tests have been played yet.")
+        return dict(none="No World Test Championship Tests played yet." if team in SN.WTC_TEAMS else f"{team} aren't one of the nine World Test Championship sides.")
     t = race["table"]
     out = dict(title=f"World Test Championship {race['cycle']}–{str(race['cycle'] + 2)[-2:]}",
                left=f"{team} have {race['remaining']} Test{'s' if race['remaining'] != 1 else ''} left in your schedule",

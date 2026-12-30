@@ -192,7 +192,7 @@ export function DuelBars({ s, what }: { s: Duels; what: string }) {
       <div className="du-r" key={r.label}><PName p={r.label} px={20} />
         <span className="pr-b" title={`${r.label}: ${plural(r.value ?? 0, "time")}${u == null ? "" : `, ${f1(u)} would be usual`}${r.note ? ` · ${r.note}` : ""}`}><i style={{ width: `${((r.value ?? 0) / most) * 100}%` }} />{u != null && <u style={{ left: `${(u / most) * 100}%` }} />}</span>
         <Num v={r.value ?? 0} px={26} /><span className="how" style={{ margin: 0 }}>{u == null ? "" : `usual ${f1(u)}`}</span><span className="du-l"><Luck m={s.lucks?.[i]} /></span></div>); })}</div>
-    <div className="legend"><span><i style={{ background: "var(--led)" }} />{what}</span><span><i className="ln" style={{ background: "var(--ink)", width: 4, height: 16 }} />how often it would usually have been</span></div>
+    <div className="legend"><span><i style={{ background: "var(--led)" }} />{what}</span><span><i style={{ background: "var(--ink)", border: 0, width: 4 }} />how often it would usually have been</span></div>
     <Explain is_={s.is_} best={s.best} best_label={s.best_label} shows={s.shows} for_={s.for_} /></>);
 }
 
@@ -259,7 +259,7 @@ export function Handbook({ h, section }: { h: HandbookT; section: string }) {
           {r.tab && <Link className="lk" to={`${TAB_AT[r.tab] ?? "/insights"}?tab=${encodeURIComponent(r.tab)}&section=${encodeURIComponent(section)}${nat(nation)}`}>Work one out →</Link>}</div>
         {r.why && <div className="note" style={{ marginTop: 4 }}>{r.why}</div>}</div>))}</div>
     {wait.length > 0 && <div style={{ marginTop: 14 }}><div className="k3">Still waiting for more</div>
-      {wait.map((r) => <div className="plain" key={r.key} style={{ margin: "4px 0" }}><b>{r.title}</b>: {r.rests} so far, {r.needs} more needed.</div>)}</div>}
+      {wait.map((r) => <div className="plain" key={r.key} style={{ margin: "4px 0" }}><b>{r.title}</b>: {r.rests} so far, {r.need} more needed.</div>)}</div>}
   </>);
 }
 

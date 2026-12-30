@@ -33,7 +33,7 @@ export function Preview() {
     htp: params.get("htp") ?? "" };
   const qs = Object.entries(want).map(([k, v]) => `${k}=${encodeURIComponent(v)}`).join("&");
   const q = useQuery({ queryKey: ["preview", qs, career?.name], enabled: Boolean(career), retry: false, queryFn: () => get<PreviewPage>(`/api/preview?${qs}`) });
-  const [where, setWhere] = useState(""), [you, setYou] = useState("Home");
+  const [where, setWhere] = useState(""), [picked, setYou] = useState("");
   useReady(Boolean(q.data || q.error || noCareer), qs);
   const d = q.data;
   // once a page is open, keep its picks in the address so a change of one keeps the others
@@ -55,7 +55,7 @@ export function Preview() {
   if (q.error) return <>{head}<div className="grid"><Tile span={12}><Missing why={String(q.error)} /></Tile></div></>;
   if (!d) return <>{head}<div className="empty">Sizing up the opposition…</div></>;
   const h = d.head, b = d.body, m = b?.missing ?? {}, me = d.mine === "—" ? "" : d.mine;
-  const w = where || h?.where_default || "Neutral";
+  const w = where || h?.where_default || "Neutral", you = picked || h?.where_default || "Home";          // (where your next match against them is, by your schedule)
   const aim = h ? <div style={{ marginTop: 8 }}>{h.aim ? (h.aim.none ? <div className="plain">{h.aim.none}</div> : (() => {
               const a = h.aim.venues[w];
               if (!a) return null;

@@ -10,7 +10,7 @@ import numpy as np
 from ccstats import insightlook as IL
 from ccstats import together as TG
 from ccstats.competitions import section_rank
-from ccstats.stats import FEW_IN_100, counted, ordinal, poss, signed_num, times_won, win_pct
+from ccstats.stats import FEW_IN_100, counted, many_times, ordinal, poss, signed_num, times_won, win_pct
 
 from . import styleguide as SG
 from . import whoteams as WT
@@ -156,8 +156,11 @@ def own_home(career, ticked: list[str], team: str, mine: list[str], where: str) 
     h, a = of(d.drop(columns="opp").sum())
     rows = [dict(opp=r["opp"], **dict(zip("ha", of(r)))) for r in d.to_dict("records")]
     def bad(at: str, side: str) -> str:
-        x = sorted([r for r in rows if r[side][2] > r[side][0]], key=lambda r: (r[side][0] - r[side][2], r["opp"]))[:2]
-        named = " and ".join(f"{r['opp']} ({_rec(r[side])})" for r in x)
+        x = sorted([r for r in rows if r[side][2] > r[side][0]], key=lambda r: (r[side][0] - r[side][2], r["opp"]))
+        # (the two worst, and everybody level with the second: three sides stood at 0-2 and two were named, 30 December)
+        edge = x[1][side][0] - x[1][side][2] if len(x) > 1 else None
+        x = [r for i, r in enumerate(x) if i < 2 or r[side][0] - r[side][2] == edge]
+        named = SG.listed([f"{r['opp']} ({_rec(r[side])})" for r in x[:4]]) + (f" and {len(x) - 4} more" if len(x) > 4 else "")
         return f"{at}, {named or 'nobody'} {'have' if x else 'has'} the better of them"
     tell = bad("At home", "h") + "; " + bad("away", "a") + "."
     return dict(out, home=h, away=a, home_pct=pc(h), away_pct=pc(a), rows=rows, tell=tell, **SG.lines(
@@ -233,8 +236,8 @@ def wear(ib, several: bool) -> dict:
         v = float(r.runs_per_wicket)
         ch = (v - first) / first * 100 if first else 0.0
         rows.append(dict(no=int(r.innings), value=f"{v:.0f}%" if several else f"{v:.1f}", change=round(ch), n=int(r.innings_played), total=round(float(r.average_total)), out=round(float(r.all_out_pct))))
-    how = lambda r: "no harder" if not r["change"] else f"{abs(r['change']):,}% {'harder' if r['change'] < 0 else 'easier'}"   # noqa: E731
-    said = [f"the {w} is {how(r)}" for w, r in zip(("second innings", "third", "fourth"), rows[1:])]
+    how = lambda r: "is no harder" if not r["change"] else f"gives {1 + r['change'] / 100:.1f} times the runs a wicket" if many_times(r["change"]) else f"is {abs(r['change']):,}% {'harder' if r['change'] < 0 else 'easier'}"   # noqa: E731
+    said = [f"the {w} {how(r)}" for w, r in zip(("second innings", "third", "fourth"), rows[1:])]
     least = min(rows, key=lambda r: r["n"])
     few = f" Only {counted(least['n'], 'innings')} to go by in the {ordinal(least['no'])} so far." if least["n"] < 5 else ""
     return dict(rows=rows, several=several, tell=_up("Against the first innings, " + SG.listed(said) + ".") + few if said else "")
@@ -289,7 +292,7 @@ def wins(career, ids, ticked: list[str], where: str) -> dict | None:
         tell = (f"{_low(next(iter(same)))[:1].upper() + _low(next(iter(same)))[1:]}, whatever the format." if len(same) == 1 else
                 "; ".join(f"{c['name']}: {_low(c['best'])} ({often(c, c['best'])})" for c in cols[1:]) + ".") + f" {low}: only {often(lead, low)}, so it decides nothing." * (lead["cells"][low] < 56)
     else:
-        second = sorted(lead["cells"], key=lambda k: -lead["cells"][k])[1:2]
+        second = sorted((k for k in lead["cells"] if k != lead["best"]), key=lambda k: -lead["cells"][k])[:1]
         n = lead["games"][lead["best"]]
         tell = (f"{lead['best']} and you win {counted(lead['cells'][lead['best']], 'time')} in 100" if n >= FEW_IN_100 else f"{lead['best']}: the side that did has won {often(lead, lead['best'])} so far") + (
             f"; {_low(second[0])}, {often(lead, second[0]).replace(' in 100', '')}" if second else "") + "."

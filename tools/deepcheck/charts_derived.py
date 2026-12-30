@@ -114,6 +114,9 @@ def splits(look, got):
                 look.eq(f"{which} {s['title']}: only the one", s["best"].startswith(("Only ", "An average only ", "Not enough yet")) and s["shows"].startswith(("Only ", "An average only ", "Not enough", "Too few")), True)
                 continue
             at = f"{which} {s['title']}"
+            if which == "bat" and all(not r["value"] for r in rows) and any(r["value"] == 0 for r in rows):          # (nought in every innings)
+                look.eq(f"{at}: nought each time", s["shows"], "No runs yet.")
+                continue
             if not fair_:
                 look.eq(f"{at}: too few to say", bool(re.search(r"Too few|Not enough", s["shows"])), True)
                 continue

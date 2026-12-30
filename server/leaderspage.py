@@ -516,8 +516,7 @@ def _streaks(career, ids, team, ticked, season) -> dict:
     where = " + ".join(ticked) + (f" {season}" if season else "")
     return dict(streaks=dict(results=rs, streaks=runs, **SG.lines(
         f"Every {team} match in {where} in the order played, the longest winning and losing runs marked.",
-        (f"{w['end'] - w['start'] + 1} in a row, {SG._day(rs[w['start']]['date'])} to {SG._day(rs[w['end']]['date'])}"
-         if w else "No wins yet."),
+        SG.run_said(rs, w) if w else "No wins yet.",
         "Form at a glance: whether they're on a run, and how long their best and worst runs lasted.",
         best_label="Longest winning run")))
 
@@ -770,8 +769,8 @@ def _rank_race(career, sec, elo, hist, follow, mine) -> dict | None:
         days = sorted(hist.date.unique())
         if len(days) < 2:
             return None
-        n = min(10, len(days))
-        points = [(f"{pd.Timestamp(d).day} {pd.Timestamp(d):%b}", pd.Timestamp(d))
+        n, years = min(10, len(days)), pd.Timestamp(days[0]).year != pd.Timestamp(days[-1]).year          # (16 Jun, 1 Mar, 7 Mar: of two years, 30 December)
+        points = [(f"{pd.Timestamp(d).day} {pd.Timestamp(d):{'%b %y' if years else '%b'}}", pd.Timestamp(d))
                   for d in dict.fromkeys(days[round(i * (len(days) - 1) / (n - 1))] for i in range(n))]
         by = "day"
     tables = R.standings(career, sec, [d for _, d in points[:-1]])
@@ -983,8 +982,7 @@ def _pom(career, ids, where) -> dict:
                                      sub=f"{r.rate:.0f}% of games" if r.rate == r.rate else "", hi=False) for r in top.itertuples()],
                           **SG.lines(f"Player of the Match awards in {where}, the most first.",
                                      SG.best_line(zip(p.player, p.awards), fmt=lambda v: counted(v, "award")),
-                                     "Who wins matches on their own most often. Rate = awards as a share of the matches "
-                                     "they played here.", best_label="Most awards"),
+                                     "Who wins matches on their own most often.", best_label="Most awards"),
                           shows=f"{t0.player} has {counted(t0.awards, 'award')} in {counted(t0.matches, 'match')}: "
                                 f"{t0.rate:.0f}% of their games, {int(t0.knockouts) or 'none'} of them in a knockout."),
                 big=table(["Player", "Team", "Knockouts", "Finals"],

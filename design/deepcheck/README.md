@@ -50,7 +50,7 @@ on what, what it found and what was done about it.
 | 17 | Are the chances honest? | **done** | season chances were too sure (finds 169 to 172); now every band within luck (`17.md`); to run once more on the final version |
 | 18 | The rules of each competition | **done** | World Cups by their own stages, the plate group, no phantom games (`18.md`); to run once more on the final version |
 | 19 | Awards and team of the year | **done** | every best eleven and award picked again by separate code: several formats together mixed raw averages (`19.md`, find 177); to run once more on the final version |
-| 28 | The long run | | |
+| 28 | The long run | **done** | two careers grown for five hours each, 72 new cards apiece in bursts, pages opened all the while: memory level, no problem, every page ready within 45 seconds of a burst |
 | 29 | Pulling the plug | **done** | `plug.py`: every change the site can make, stopped at every one of its steps, the program closed or the computer switched off: 792 stops, finds 225 to 229, now nothing is ever left half done (`29.md`) |
 | 30 | Trouble with the disk | **done** | a full disk, a file held by another program: 828 stops, find 230, nothing lost (`29.md`) |
 | 31 | Huge careers | **done** | 60 seasons, 18,212 matches: find 260, then nothing (`31.md`); to run once more on the final version |
@@ -78,7 +78,7 @@ on what, what it found and what was done about it.
 | 41 | Screenshots compared | running |  |
 | 43 | Readable everywhere | | |
 | 46 | Colour-blind eyes | **done** | every two colours of a chart in all 32 looks, for the three kinds of colour blindness: find 251 (`colourblind.py`, now a test), and whole pages looked at as such eyes see them |
-| 47 | "Save picture" on every chart | | |
+| 47 | "Save picture" on every chart | **done** | every chart of every page saved and read back in Chrome, letters compared by where they stand: clean |
 | 48 | Long and odd names | running | careers where nearly everybody has the longest and widest name a card has room for: find 292 |
 | 49 | Browser zoom | | |
 | 50 | Edge and Firefox | running | every page in Edge on Windows and in Firefox: finds 293 and 297 |

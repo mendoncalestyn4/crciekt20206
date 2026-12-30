@@ -6,7 +6,7 @@ import { useQuery } from "@tanstack/react-query";
 import { PlayersHead } from "./Stories";
 import { Fragment, useMemo, useState, type ReactNode } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router";
-import { get, type ByInnings, type DrySpell, type Each, type InningsCol, type InningsMarks, type Lines, type PlayerFiltered, type PlayerPage, type PlayersLanding, type Split, remember } from "../api";
+import { get, type ByInnings, type DrySpell, type Each, type InningsCol, type InningsMarks, type Lines, type LuckMark, type PlayerFiltered, type PlayerPage, type PlayersLanding, type Split, remember } from "../api";
 import { Cut, Drop, Explain, FormatTicks, Hero, howOf, Logo, Luck, MatchLink, Missing, Name, Num, Pick, PName, Sub, Tile, Working } from "../kit/base";
 import { PercentileBars } from "../kit/blocks";
 import { RingList } from "../kit/charts";
@@ -217,7 +217,7 @@ export function PlayerView() {
           {c && c.last10.length > 1 && <Tile span={12} title={`Last ${c.last10.length} innings`} right="every competition" note={NP.lastInningsNote(c)}>
             <div className="row2" style={{ flexWrap: "wrap", gap: 10 }}><span className="l5" style={{ height: 40 }}>{c.last10.map((r, i) => (
               <i key={i} className={r >= 50 ? "g" : ""} style={{ height: Math.max(3, Math.min(40, (r / Math.max(...c.last10, 1)) * 40)) }} title={String(r)} />))}</span>
-              <span className="l5t">{c.last10.join(" ")}</span></div>
+              <span className="l5t">{(c.last10_said ?? c.last10).join(" ")}</span></div>
             <Explain is_={c.last10_is} best={c.last10_best} best_label="Best of them" for_={c.last10_for ?? ""} /></Tile>}
           <Tile span={12} title="Batting · every competition" note={NP.recordNote("bat")}>
             {d.bat_table ? <RecordTable t={d.bat_table} /> : <Missing why={d.missing.bat_table} />}
@@ -385,16 +385,16 @@ function Glance({ kind, d }: { kind: "bat" | "bowl"; d: PlayerPage }) {
   const normal = inn?.views.find((v) => v.key === "normal");
   const nb = inn?.views.find((v) => v.key === "newball");
   const pos = kind === "bat" ? d.batting?.positions : null;
-  const lines: [string, string, string][] = [];
-  if (pos?.best_position) lines.push(["Where to bat them", pos.best ?? `best at no. ${pos.best_position}`, "At each batting position"]);
+  const lines: [string, string, string, (LuckMark | null)?][] = [];
+  if (pos?.best_position) lines.push(["Where to bat them", pos.best ?? `best at no. ${pos.best_position}`, "At each batting position", pos.luck]);
   if (normal?.shows) lines.push([kind === "bat" ? "First or second innings" : "Bowling first or second", normal.shows, "Innings by innings"]);
   if (nb) lines.push(["New ball or later", nb.verdict || nb.shows, "Innings by innings"]);
   if (!lines.length) return null;
   return (
     <Tile span={12} title={kind === "bat" ? "Where to bat them" : "When to bowl them"} right="at a glance" note={<p>The short answer from the boxes further down this tab, each with a button to the full box.</p>}>
-      {lines.map(([k, v, to]) => (
+      {lines.map(([k, v, to, luck]) => (
         <div key={k} className="row2 glance" style={{ gap: 12, alignItems: "baseline", flexWrap: "wrap" }}>
-          <b>{k}:</b><span className="plain" style={{ flex: 1, minWidth: 260 }}>{v}</span>
+          <b>{k}:</b><span className="plain" style={{ flex: 1, minWidth: 260 }}>{v}<Luck m={luck} /></span>
           <button className="btn quiet sm" onClick={() => down(to)}>See it ↓</button></div>))}
     </Tile>
   );

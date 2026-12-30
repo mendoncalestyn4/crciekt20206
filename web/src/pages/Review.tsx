@@ -96,13 +96,14 @@ export function Review() {
                 {" · "}{rv.final.result}{rv.final.pom && <> · Player of the Match <T>{rv.final.pom}</T></>}</div>}
             </Tile>
             <Tile span={7} title="Leading players" note={rv.leaders ? gridNote("The season's top run-scorers and wicket-takers (each with their average), and the breakout batter and bowler: the most improved on their earlier seasons here, in runs added (or runs saved) an innings.", rv.leaders) : undefined}>{rv.leaders ? <Grid t={rv.leaders} /> : <Missing />}</Tile>
-            <Xi xi={rv.xi} />
-            <Tile span={6} title="⭐ Best matches · rated out of 10 for excitement" note={<><p>The season's most exciting games, best first, and its biggest upset (the win the team ratings gave the least chance). {EXCITEMENT}</p>{rv.upset ? <p>Biggest upset: {rv.upset.text}, {rv.upset.why}.</p> : null}</>}>
+            {/* (under the champions, beside the leading players: a hole stood there, 30 December) */}
+            <Tile span={5} title="⭐ Best matches" right="out of 10" note={<><p>The season's most exciting games, best first, and its biggest upset (the win the team ratings gave the least chance). {EXCITEMENT}</p>{rv.upset ? <p>Biggest upset: {rv.upset.text}, {rv.upset.why}.</p> : null}</>}>
               {rv.best ? <Grid t={rv.best} keep={keep} /> : <div className="plain">No matches rated yet.</div>}
               {rv.upset && <div className="plain" style={{ marginTop: 12 }}><b>😱 Biggest upset</b>
                 <div><Link className="lk" to={`/matches/${rv.upset.id}${keep}`}>{rv.upset.text}</Link>, {rv.upset.why}</div></div>}
             </Tile>
-            <Tile span={6} title="📜 Records broken this season" note={rv.records ? gridNote("Every record of this competition that was set or beaten this season: the new holder and figure, against the record before the season.", rv.records, rv.records.note ? <p>{rv.records.note}</p> : null) : undefined}>
+            <Xi xi={rv.xi} />
+            <Tile span={12} title="📜 Records broken this season" note={rv.records ? gridNote("Every record of this competition that was set or beaten this season: the new holder and figure, against the record before the season.", rv.records, rv.records.note ? <p>{rv.records.note}</p> : null) : undefined}>
               {rv.records ? <><Grid t={rv.records} />{rv.records.note && <div className="note">{rv.records.note}</div>}</> : <div className="plain">{rv.records_none}</div>}
             </Tile>
             {rv.report_cards.map((r) => <Tile key={r.team} span={12} title={`📋 ${r.team} report card`} note={<><p>{poss(r.team)} season graded against the average team in this competition this season.</p><p>{GRADES}</p><p>Here: {r.card.map((c) => `${c.subject} ${c.grade}`).join(" · ")}.</p></>}>
@@ -114,7 +115,7 @@ export function Review() {
               <button key={v} className={mv.points === v ? "on" : ""} onClick={() => set({ points: v === "impact" ? "" : v })}>{l}</button>))}</div> : undefined}>
             {mv.none ? <Missing why={mv.none} /> : <>
               {mv.table && <Grid t={mv.table} />}
-              {mv.bars.length > 0 && <LeaderBars rows={mv.bars} value="value" mine={mine} height={Math.max(220, mv.bars.length * 40)} label="Most valuable players" />}
+              {mv.bars.length > 0 && <div style={{ height: 14 }} />}{mv.bars.length > 0 && <LeaderBars rows={mv.bars} value="value" mine={mine} height={Math.max(220, mv.bars.length * 40)} label="Most valuable players" />}
               {mv.best && <Explain {...three(mv)} />}
               <div className="note">{mv.note}</div></>}
           </Tile>}

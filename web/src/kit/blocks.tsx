@@ -2,7 +2,7 @@
 // strip, top-player lists, the player of the match's card and story, the TV-style match summary, the scorecard.
 import { Fragment, useState, type ReactNode } from "react";
 import type { Card, Match, MatchPage, Parts, Pom, Result, SquadRow } from "../api";
-import { ab, day, dayY, f0, f1, f2, fmtOf, initials, ord, overs, score, sgn } from "../format";
+import { ab, day, dayY, f0, f1, f2, fmtOf, initials, ord, overs, score, sgn, plural } from "../format";
 import { useTheme } from "../theme";
 import { Explain, Lamp, Logo, MatchLink, Missing, Name, Num, PName, Tile } from "./base";
 import { FaceToFace, round, TwoRings } from "./matchcharts";
@@ -126,7 +126,7 @@ const which = (m: Match) => {
 /** The TV match summary: a band for each innings with its top batters and bowlers (three each in a one-day game,
  *  one each in a Test), the result, and the player of the match's story beside it. */
 export function MatchSummary({ m, open = false }: { m: Match; open?: boolean }) {
-  const top = isTest(m) ? 1 : 3, n = nth(m);
+  const top = isTest(m) ? 1 : 3, n = nth(m), inBalls = m.section === "The Hundred";          // (the Hundred counts balls: 100, not 16.4 overs)
   const topBat = (c: Card) => c.bat.filter((x) => x.did_bat).sort((a, b) => b.runs - a.runs || a.balls - b.balls).slice(0, top);
   const topBowl = (c: Card) => [...c.bowl].sort((a, b) => b.wickets - a.wickets || a.runs - b.runs).slice(0, top);
   return (
@@ -139,11 +139,11 @@ export function MatchSummary({ m, open = false }: { m: Match; open?: boolean }) 
           <div className="inn" key={c.innings_no}>
             <div className="band"><span style={{ width: HEAD, height: HEAD, display: "grid", placeItems: "center" }}><Logo team={c.team} size={HEAD} fallback /></span>
               <span className="tm">{c.team}</span>
-              <span className="which">{ORD[(n[i] ?? 1) - 1]} innings</span><span className="tot">{sc_(c)}<small>{c.overs} ov</small></span></div>
+              <span className="which">{ORD[(n[i] ?? 1) - 1]} innings</span><span className="tot">{sc_(c)}<small>{inBalls ? plural(c.balls, "ball") : `${c.overs} ov`}</small></span></div>
             <div className="ppl">{Array.from({ length: top }, (_, k) => (
               <Fragment key={k}>
                 <div className="p">{bt[k] && <><span className="nmx" {...opens(bt[k].player)}>{bt[k].player}</span><span className="v">{bt[k].runs}{bt[k].out ? "" : "*"}</span><span className="b">{bt[k].balls}</span></>}</div>
-                <div className="p">{bw[k] && <><span className="nmx" {...opens(bw[k].player)}>{bw[k].player}</span><span className="v">{bw[k].wickets}/{bw[k].runs}</span><span className="b">{overs(bw[k].balls)}</span></>}</div>
+                <div className="p">{bw[k] && <><span className="nmx" {...opens(bw[k].player)}>{bw[k].player}</span><span className="v">{bw[k].wickets}/{bw[k].runs}</span><span className="b">{inBalls ? bw[k].balls : overs(bw[k].balls)}</span></>}</div>
               </Fragment>))}</div>
           </div>); })}
         <div className="resline">{m.result}</div>

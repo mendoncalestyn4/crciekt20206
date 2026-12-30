@@ -389,9 +389,9 @@ def _aim(career, ids, me, opp) -> dict:
                            links=[x["id"] for x in meet]) if meet else None)
     home = a["home"]
     v = next(iter(a["venues"].values()))      # their batting and your bowling are the same wherever it is
-    out["rests"] = (f"Rests on {num(a['games'])} finished games in {a['section']}. {opp} batting first make "
-                    f"{_runs(v['their_batting'])} the usual ({_n(v['their_batting_n'], 'game')}); sides batting first "
-                    f"against {me} make {_runs(v['my_bowling'])} the usual ({_n(v['my_bowling_n'], 'game')}).")
+    out["rests"] = (f"Rests on {num(a['games'])} finished games in {a['section']}. "
+                    + (f"{opp} batting first make {_runs(v['their_batting'])} the usual ({_n(v['their_batting_n'], 'game')}); " if v["their_batting_n"] else f"{opp} haven't batted first here yet; ")
+                    + (f"sides batting first against {me} make {_runs(v['my_bowling'])} the usual ({_n(v['my_bowling_n'], 'game')})." if v["my_bowling_n"] else f"nobody has batted first against {me} here yet."))
     out["few"] = "Few games, treat with care: fewer than 10 games behind part of this." if v["few"] else ""
     out["sure"] = (f"Judged from all the others, it would have called {a['right']:.0f}% of the {num(a['games'])} finished games "
                    f"in {a['section']} right (going by the total alone: {a['right_alone']:.0f}%).")
@@ -651,8 +651,9 @@ def _danger_men(career, ids, opp, where_note) -> dict:
         x["innings"] = [dict(i, date=f"{i['date']:%d %b %y}", text=f"{i['runs']}{'' if i['out'] else '*'} ({i['balls']})")
                         for i in x["innings"]]
         x["spells"] = [dict(w, date=f"{w['date']:%d %b %y}", text=f"{w['wickets']}/{w['runs']}") for w in x["spells"]]
-        x["line"] = (f"{num(round(x['points']))} impact points in {_n(x['matches'], 'match', 'matches')} "
-                     f"({num(round(x['batting']))} batting, {num(round(x['bowling']))} bowling)")
+        both = round(x["batting"]) and round(x["bowling"])          # ("232 impact points (232 batting, 0 bowling)", 30 December)
+        x["line"] = (f"{num(round(x['points']))} impact points in {_n(x['matches'], 'match', 'matches')}"
+                     + (f" ({num(round(x['batting']))} batting, {num(round(x['bowling']))} bowling)" if both else ", all with the ball" if round(x["bowling"]) else ", all with the bat"))
     return dict(none="", season=season, note=note, men=men,
                 shows=f"{poss(opp)} three players with the most impact points in {where_note} in {season} (the points "
                       f"of Season review's MVPs: {PT.rule(kind_of(career.matches[career.matches.section == section]))}), each with their "
@@ -816,8 +817,15 @@ def about_them(career, ids, me, opp, where_note, mu, cur, last=False) -> dict:
         bs = PV.batting_strip(career, ids, opp)
         if not len(bs):
             return None
+        usual_sr = bs.attrs.get("usual_sr")
+
+        def paced(x) -> str:
+            """Their style in words; within a twentieth of the usual pace they're neither fast nor slow (144.9 was "slow" and 146.3 "fast", 30 December)."""
+            if usual_sr and abs(x.strike_rate / usual_sr - 1) <= .05:
+                return "Scores lots, at the usual pace" if str(x.style).startswith("Scores lots") else "Out often, at the usual pace"
+            return x.style
         return table(["Batter", "Runs", "Avg", "SR", "Style"],
-                     [[x.player, int(x.runs), fmt(x.average, 1), fmt(x.strike_rate, 1), x.style] for x in bs.itertuples()],
+                     [[x.player, int(x.runs), fmt(x.average, 1), fmt(x.strike_rate, 1), paced(x)] for x in bs.itertuples()],
                      num={1, 2, 3}, parts=[dict(runs=int(x.runs), outs=int(x.outs), bf=int(x.balls), inns=int(x.innings))
                                            for x in bs.itertuples()])
     part("styles", styles)

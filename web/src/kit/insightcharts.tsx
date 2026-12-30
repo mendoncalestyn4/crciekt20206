@@ -40,7 +40,7 @@ export function LandmarkRoads({ rows, what }: { rows: Landmark[]; what: "runs" |
         <div className={`lm-r${r.closest ? " near" : ""}`} key={r.player} title={`${r.player}: ${n(r.total)} ${unit(r.total)} in ${plural(r.innings, "innings", "innings")}; ${n(r.need)} more for ${n(r.landmark)}${r.when ? `, ${r.when}` : ""}`}>
           <Logo team={r.team} size={42} fallback /><span className="who"><PName p={r.player} px={29} /><small>{n(r.total)} {unit(r.total)}{r.closest ? " · the closest" : ""}</small></span>
           <span className="from">{n(r.start)}</span>
-          <span className="way"><span className="road"><i style={{ width: `${done}%` }} /><b style={{ left: `${done}%` }} /></span>{r.when && <small>{r.when}</small>}</span>
+          <span className="lm-w"><span className="road"><i style={{ width: `${done}%` }} /><b style={{ left: `${done}%` }} /></span>{r.when && <small>{r.when}</small>}</span>
           <svg className="flag" viewBox="0 0 34 44" aria-hidden><path d="M 3 1 V 43 M 3 2 H 32 L 25 10.5 L 32 19 H 3 Z" /></svg>
           <span className="to"><b>{n(r.landmark)}</b><small>{n(r.need)} more, {r.inns === 1 ? "the next innings" : `about ${r.inns} inns`}</small></span>
         </div>); })}

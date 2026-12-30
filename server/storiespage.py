@@ -162,7 +162,7 @@ def _fire(career, ids, hi, ticked) -> dict:
                                        ("bowl", ww, "When they take a haul" if several else f"When they take {haul}+ wickets", "hauls" if several else f"{haul}-wicket hauls", "haul")):
         part = dict(title=title)
         if d.empty:
-            part["none"] = f"Nobody has 3+ {what} yet."
+            part["none"] = f"Nobody has {'made one' if side == 'bat' else 'taken one'} three times yet." if several else f"Nobody has {f'made {big} or more' if side == 'bat' else f'taken {haul} wickets or more'} three times yet."
         else:
             some, least = _enough(d, "times")
             x = some.head(20)
@@ -566,7 +566,7 @@ def _breakers(career, ids, hi) -> dict:
                            num=[0], hi=hi(big.team))
     top = x.iloc[0]
     out.update(SG.lines("Bowlers ranked by the stands of 50 and more they ended.",
-                        f"{SG.with_team(top.bowler, top.team)}, {int(top.broken)} stand{'s' if top.broken != 1 else ''} broken",
+                        SG.best_line([(SG.with_team(r.bowler, r.team), r.broken) for r in t.itertuples()], fmt=lambda v: counted(v, "stand") + " broken"),
                         "Shows who to bring on when a pair gets set: the bowlers who end big partnerships, not just "
                         "the ones who take the tail.", best_label="Most broken"))
     return out

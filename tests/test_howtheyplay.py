@@ -8,6 +8,7 @@ import numpy as np
 import pytest
 
 from ccstats import howtheyplay as HP
+from test_aim import steps
 from ccstats.loader import Career
 from server.app import create_app
 from serverkit import FIXTURES, Live, make_pc
@@ -36,14 +37,12 @@ def test_every_figure_counted_by_hand(career):
             bw, bt = h["bowling"], h["batting"]
             inns = career.innings[career.innings.match_id.isin(mine.match_id)]
             theirs, own = inns[inns.team != team], inns[inns.team == team]
-            # when the wickets come: the middle score at their 1st, 2nd and 3rd wicket, half rounded up
+            # when the wickets come: the usual score at their 1st, 2nd and 3rd wicket, half rounded up
+            fow = career.fow[career.fow.match_id.isin(mine.match_id)]
             for w in (1, 2, 3):
-                xs = []
-                for r in theirs.itertuples():
-                    f = career.fow[(career.fow.match_id == r.match_id) & (career.fow.innings_no == r.innings_no) & (career.fow.wicket == w)]
-                    xs += list(f.score)
-                assert bw["at"][w]["innings"] == len(xs)
-                assert bw["at"][w]["usual"] == (int(np.floor(np.median(xs) + 0.5)) if xs else None)
+                n = int(((fow.team != team) & (fow.wicket == w)).sum())
+                assert bw["at"][w]["innings"] == n
+                assert bw["at"][w]["usual"] == (int(np.floor(steps(fow[fow.team != team], w) + 0.5)) if n else None)
             cheap = 0
             for r in theirs.itertuples():
                 f = career.fow[(career.fow.match_id == r.match_id) & (career.fow.innings_no == r.innings_no) & (career.fow.wicket == 3)]
@@ -66,13 +65,11 @@ def test_every_figure_counted_by_hand(career):
                 if p["balls"]:
                     assert p["strike_rate"] == pytest.approx(x.runs.sum() / x.balls.sum() * 100)
             assert bt["from_fours"] + bt["from_sixes"] + bt["running"] == bt["runs"] == bat.runs.sum()
-            # the usual score at each wicket: rising, and each one the middle score of the innings it fell in
+            # the usual score at each wicket: rising, each step from the innings that lost both
             u = bt["usual"]
-            assert list(u) == list(range(1, len(u) + 1)) and list(u.values()) == sorted(set(u.values()))
+            assert list(u) == list(range(1, len(u) + 1)) and list(u.values()) == sorted(u.values())
             for w, v in u.items():
-                xs = [s for r in own.itertuples() for s in career.fow[(career.fow.match_id == r.match_id)
-                      & (career.fow.innings_no == r.innings_no) & (career.fow.wicket == w)].score]
-                assert v == int(np.floor(np.median(xs) + 0.5)) and len(xs) >= 0.5 * len(own)
+                assert v == int(np.floor(steps(fow[fow.team == team], w) + 0.5)) and ((fow.team == team) & (fow.wicket == w)).sum() >= 0.5 * len(own)
             done += 1
     assert done > 60
 

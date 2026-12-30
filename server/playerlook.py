@@ -263,13 +263,13 @@ def against(career, secs, player: str, ids) -> dict:
             ["a quarter better or more", "better than usual", "about their usual", "13% worse or more"])
     known = [r for r in rows if r["average"] is not None]
     enough = next((x for x in ([r for r in known if r["innings"] >= n] for n in (BL.FEW, 3, 2)) if x), [])
-    hi = max(enough, key=lambda r: (r["ratio"], r["team"])) if enough else None
+    hi = max(enough, key=lambda r: (r["ratio"], r["team"])) if len(enough) > 1 or len(known) == 1 and enough else None          # (the only side met often enough isn't the best one: 62.4, with 87.2 over them all, 30 December)
     lo = min(enough, key=lambda r: (r["ratio"], r["team"])) if len(enough) > 1 else None
     line = lambda r: f"{r['team']}, {f1(r['average'])} in {r['innings']} innings"   # noqa: E731
     return dict(rows=rows, shelves=[dict(name=n, says=s) for n, s in zip(names, says)], own=own, few=BL.FEW, single=single,
                 is_="Every side on a shelf by their average against it, " + ("once they've been out" if own is None else f"beside their usual {f1(own)}") + (" (each competition against its own usual)" if not single else "")
                     + f". A pale one is fewer than {BL.FEW} innings.",
-                best_label="Best against", best=("nobody has got them out yet" if not known else "nobody yet: only once against each") if hi is None else line(hi), best_team=None if hi is None else hi["team"],
+                best_label="Best against", best=("nobody has got them out yet" if not known else "too early to say: only one side met more than twice" if enough else "nobody yet: only once against each") if hi is None else line(hi), best_team=None if hi is None else hi["team"],
                 tell="" if lo is None or hi is None or lo is hi else f"The hardest{'' if lo['innings'] >= BL.FEW else ' so far'}: {line(lo)}{'' if lo['innings'] >= BL.FEW else ', too few to be sure'}.",
                 for_="Shows which opponents they like and which ones keep them quiet.")
 
@@ -296,7 +296,7 @@ def plan(career, secs, player: str, ids=None) -> dict | None:
              "Nothing works on them more than it does on others: the ways out here could all be luck.")
     return dict(cards=cards, tell=tell, is_="Three stages of an innings: how often they get there, how often they're out in it, and the way out that works on them more than on other top-order batters.",
                 best_label="The best way in", best=(lambda c: f"{SAY[c['way']['way']]} when {c['name'].lower()}: {c['way']['n']} of {c['out']}, usually {c['way']['usual']:.0f}%")(
-                    max(real or [c for c in cards if c["way"]], key=lambda c: c["way"]["share"] - c["way"]["usual"])) if any(c["way"] for c in cards) else "nobody has got them out yet",
+                    max(real, key=lambda c: c["way"]["share"] - c["way"]["usual"])) if real else "nothing stands out yet" if any(c["out"] for c in cards) else "nobody has got them out yet",
                 for_="A plan for bowling at this batter, stage by stage (or what to work on, when the batter is yours).")
 
 

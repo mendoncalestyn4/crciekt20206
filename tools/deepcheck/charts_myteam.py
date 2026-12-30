@@ -96,7 +96,7 @@ def season(look, got):
     w = max((b - a + 1 for q, a, b in run if q == "W"), default=0)
     if w:
         n = re.match(r"(\d+)", s["runs_lines"]["best"])
-        look.eq("the longest winning run", int(n[1]) if n else s["runs_lines"]["best"], w)
+        look.eq("the longest winning run", int(n[1]) if n else 1 if s["runs_lines"]["best"].startswith("one win, ") else s["runs_lines"]["best"], w)
 
 
 @check("My team: the ladders", "pages", "/api/myteam")

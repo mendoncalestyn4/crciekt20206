@@ -66,8 +66,30 @@ def test_no_games_means_an_empty_table_not_an_error(career):
 
 
 # --------------------------------------------------------------------------- the usual score at each wicket
+def steps(f, wicket: int) -> float:
+    """The usual score at a wicket: the first one's middle score, then the step between the middle scores of the innings that lost both, wicket by wicket."""
+    rows = [dict(zip(g.wicket, g.score)) for _, g in f.groupby(["match_id", "innings_no"])]
+    at = 0.0
+    for k in range(1, wicket + 1):
+        both = [r for r in rows if k in r and (k == 1 or k - 1 in r)]
+        at += float(np.median([r[k] for r in both])) - (float(np.median([r[k - 1] for r in both])) if k > 1 else 0.0)
+    return at
+
+
+def test_the_usual_score_never_falls_from_one_wicket_to_the_next(career):
+    """A side's opponents "usually" stood at 230/6 and at 197/7: the later wickets' middle scores were of the poorer innings that lost so many (30 December)."""
+    from ccstats import extras as E
+    f = pd.DataFrame([("a", 1, w, s) for w, s in enumerate((60, 120, 180, 230), start=1)] + [("b", 1, w, s) for w, s in enumerate((10, 20, 40, 60, 90, 100), start=1)]
+                     + [("c", 1, w, s) for w, s in enumerate((50, 110, 170, 220), start=1)], columns=["match_id", "innings_no", "wicket", "score"])
+    assert E.usual_falls(f) == {1: 50.0, 2: 110.0, 3: 170.0, 4: 220.0, 5: 250.0, 6: 260.0}
+    assert E.usual_falls(f.iloc[:0]) == {}
+    for sec in career.matches.section.unique():
+        p = E.par_by_wicket(career, ids_of(career, sec)).par
+        assert p.is_monotonic_increasing, sec
+
+
 def test_the_usual_score_at_each_wicket_counted_by_hand(career):
-    """The middle score at each wicket's fall, from the fall-of-wicket lines, for the team and for their opponents in
+    """The usual score at each wicket's fall, from the fall-of-wicket lines, for the team and for their opponents in
     the same games; only wickets that fell in at least 30% of the team's innings."""
     checked = 0
     for sec in career.matches.section.unique():
@@ -85,10 +107,10 @@ def test_the_usual_score_at_each_wicket_counted_by_hand(career):
                     assert row.empty
                     continue
                 r = row.iloc[0]
-                assert r.usual == math.floor(float(np.median(mine)) + 0.5)
+                assert r.usual == math.floor(steps(f[f.team == team], w) + 0.5)
                 assert (r.innings, r.best, r.worst) == (len(mine), max(mine), min(mine))
                 if theirs:
-                    assert r.opp_usual == math.floor(float(np.median(theirs)) + 0.5)
+                    assert r.opp_usual == math.floor(steps(f[f.team != team], w) + 0.5)
                 else:
                     assert pd.isna(r.opp_usual)
                 checked += 1

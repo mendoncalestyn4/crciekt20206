@@ -8,7 +8,7 @@ by are cricket's own rules of thumb, the same for every team, and are written ou
 - attacking: a wicket every 18 balls or fewer (T20), 32 (one-day), 55 (multi-day);
 - squeezing: under 7.5 runs an over (T20), 5.0 (one-day), 3.0 (multi-day);
 - the order in four parts: openers (1-2), top order (3-4), middle order (5-7) and lower order (8-11);
-- the usual score at each wicket: the middle score when it fell, for wickets that fell in at least half their innings,
+- the usual score at each wicket (`extras.usual_falls`), for wickets that fell in at least half their innings,
   stopping where it would dip (each wicket's middle score is of different innings);
 - "blast from the start" when the openers score 10% faster than the middle order, "build, then blast" when the middle
   order scores 10% faster than the openers; a fast start that fades or a slow start with a strong finish when the
@@ -19,6 +19,7 @@ from __future__ import annotations
 import numpy as np
 import pandas as pd
 
+from .extras import usual_falls
 from .stats import kind_of
 
 CHEAP = {"t20": 30, "one": 50, "multi": 75}
@@ -59,10 +60,10 @@ def how_they_play(career, ids, team: str) -> dict:
     # ---- bowling: when the wickets come, from whom, and against whom
     key_t = set(zip(theirs_inn.match_id, theirs_inn.innings_no))
     f_t = fow[np.array([k in key_t for k in zip(fow.match_id, fow.innings_no)], dtype=bool)]
-    at = {}
+    at, stood = {}, usual_falls(f_t)
     for w in (1, 2, 3):
         x = f_t[f_t.wicket == w].score
-        at[w] = dict(usual=int(np.floor(x.median() + 0.5)) if len(x) else None, innings=int(len(x)))
+        at[w] = dict(usual=int(np.floor(stood[w] + 0.5)) if len(x) else None, innings=int(len(x)))
     third = f_t[f_t.wicket == 3].set_index(["match_id", "innings_no"]).score
     n_t = len(theirs_inn)
     cheap = int(sum(1 for k in key_t if k in third.index and third[k] <= CHEAP[kind]))
@@ -104,15 +105,12 @@ def how_they_play(career, ids, team: str) -> dict:
         shape = "blast" if op >= mid * FASTER else "build" if mid >= op * FASTER else "steady"
     key_o = set(zip(own_inn.match_id, own_inn.innings_no))
     f_o = fow[np.array([k in key_o for k in zip(fow.match_id, fow.innings_no)], dtype=bool)]
-    usual = {}
-    for w in range(1, 11):   # wickets that fell in at least half their innings, and only while the score keeps rising
-        x = f_o[f_o.wicket == w].score    # (each wicket's middle score is of different innings, so it can dip)
+    usual, stood = {}, usual_falls(f_o)
+    for w in range(1, 11):   # wickets that fell in at least half their innings
+        x = f_o[f_o.wicket == w].score
         if not len(x) or len(x) < 0.5 * max(len(own_inn), 1):
             break
-        v = int(np.floor(x.median() + 0.5))
-        if usual and v <= usual[w - 1]:
-            break
-        usual[w] = v
+        usual[w] = int(np.floor(stood[w] + 0.5))
     pace = ""
     if all(w in usual for w in (3, 6)):
         early, later = usual[3] / 3, (usual[6] - usual[3]) / 3

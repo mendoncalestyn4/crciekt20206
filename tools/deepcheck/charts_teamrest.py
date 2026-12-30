@@ -105,8 +105,21 @@ def stands(look, b, team, mine):
             look.eq(f"wicket {r['wicket']}, {p['a']} & {p['b']}: runs and best", (p["runs"], p["best"]), (sum(e[1] for e in of), f"{top[1]}{'*' if top[2] else ''}"))
 
 
-def middle(v: list) -> int:
-    return math.floor(median(v) + 0.5)
+def whole(v: float) -> int:
+    return math.floor(v + 0.5)
+
+
+def usual_falls(innings: list[list[int]]) -> dict:
+    """{wicket: the usual score when it falls}, from the scores at each innings' falls: the first wicket's middle score, then for each one the step between the middle scores of the innings that lost
+    both."""
+    out, at = {}, 0.0
+    for k in range(1, 11):
+        both = [f for f in innings if len(f) >= k]
+        if not both:
+            break
+        at += median(f[k - 1] for f in both) - (median(f[k - 2] for f in both) if k > 1 else 0)
+        out[k] = at
+    return out
 
 
 def usual(look, d, team, mine, theirs, one):
@@ -117,12 +130,12 @@ def usual(look, d, team, mine, theirs, one):
         for x in xs:
             for k, (_, s) in enumerate(x.falls, start=1):
                 box[k].append(s)
-    n = len(mine)
+    n, us, them = len(mine), *(usual_falls([[s for _, s in x.falls] for x in xs]) for xs in (mine, theirs))
     want = [k for k in sorted(at) if len(at[k]) >= 0.3 * n]
     look.eq("wicket by wicket: which", [r[0] for r in d["rows"]], [f"{ordinal(k)} wicket" for k in want])
     gaps = {}
     for r, k in zip(d["rows"], want):
-        u, v = middle(at[k]), middle(op[k]) if op[k] else None
+        u, v = whole(us[k]), whole(them[k]) if op[k] else None
         look.eq(f"wicket {k} usually falls at", (num(r[1]), num(r[2]), num(r[4]), num(r[5]), num(r[6])), (u, v, max(at[k]), min(at[k]), len(at[k])))
         look.eq(f"wicket {k}: beside theirs", num(r[3]), None if v is None else u - v)
         if v is not None:

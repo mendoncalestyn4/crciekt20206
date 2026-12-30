@@ -329,11 +329,28 @@ def chasing(career, ids, min_innings: int = 2, who: str | None = None) -> pd.Dat
 # --------------------------------------------------------------------------- #
 
 
+def usual_falls(f: pd.DataFrame) -> dict:
+    """{wicket: the usual score when it falls} for these falls of wickets (match_id, innings_no, wicket, score): the first wicket's middle score, and from there on each wicket adds the step between
+    the two middle scores of the innings that lost both. (Until 30 December every wicket had its own middle score: the later ones only of the poorer innings that lost so many, and so a side's
+    opponents "usually" stood at 230/6 and then at 197/7.)"""
+    p = f.pivot_table(index=["match_id", "innings_no"], columns="wicket", values="score", aggfunc="max") if len(f) else pd.DataFrame()
+    out, at = {}, 0.0
+    for w in p.columns:
+        here = p[w].dropna()
+        if w == 1:
+            at = float(here.median())
+        else:
+            both = p[[w - 1, w]].dropna() if w - 1 in p.columns else here.iloc[:0]
+            at = max(at, float(here.median())) if both.empty else at + float(both[w].median() - both[w - 1].median())
+        out[int(w)] = at
+    return out
+
+
 def par_by_wicket(career, ids) -> pd.DataFrame:
-    """The typical (median) score when each wicket fell in these matches, and
-    in how many innings that wicket fell."""
+    """The usual score when each wicket falls in these matches (`usual_falls`), and in how many innings that wicket fell."""
     f = career.fow[career.fow.match_id.isin(ids)]
-    g = f.groupby("wicket").score.agg(["median", "size"]).reset_index().rename(columns={"median": "par", "size": "innings"})
+    g = f.groupby("wicket").score.agg("size").rename("innings").reset_index()
+    g.insert(1, "par", g.wicket.map(usual_falls(f)).astype(float))
     return g
 
 

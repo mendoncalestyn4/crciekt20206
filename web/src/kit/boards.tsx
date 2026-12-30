@@ -27,7 +27,7 @@ export function Gap({ v, dec = 0, words = ["better", "worse"], none = "as usual"
   if (v == null) return null;
   const said = fx(Math.abs(v), dec), flat = Number(said) === 0 || (least != null && Math.abs(v) < least);
   const c = under(flat ? t.grey : v > 0 ? t.win : t.loss);
-  return <span className="gap" style={{ background: c, color: inkOn(c) }}>{flat ? none : `${v > 0 ? "▲" : "▼"} ${said}${unit} ${words[v > 0 ? 0 : 1]}`}</span>;
+  return <span className="gap" style={{ background: c, color: inkOn(c) }}>{flat ? (Number(said) !== 0 && Math.abs(v) >= Math.max(1, 0.25 * (least ?? 0)) ? "could be luck" : none) : `${v > 0 ? "▲" : "▼"} ${said}${unit} ${words[v > 0 ? 0 : 1]}`}</span>;
 }
 
 /** The colours every picked chart shares: good, bad, and the two sides, each with the words that read on it (`-ink`), and as words themselves (`-t`: deep on a light

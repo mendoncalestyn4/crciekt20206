@@ -130,7 +130,7 @@ def average_side(career, team: str, every: list, where: str) -> dict:
                      f"Shows at a glance where {team} are strong and where they're short.", best_label="Strongest at")
     tell = f"{counted(a, 'round')} to {b}" + (f", {lv} level" if lv else "") + "."
     if lo["pct"] <= -LEVEL:
-        tell += f" The weakest is {lo['word']}: {over(lo['pct'])} than the average side ({lo['mine']} to {lo['usual']})."
+        tell += f" Weakest at {lo['word']}: {over(lo['pct'])} than the average side ({lo['mine']} to {lo['usual']})."
     top = min(rows, key=lambda r: (r["place"], -r["of"]))
     firsts = pd.Series([r["best"]["team"] for r in rows]).value_counts()
     high, low = sum(r["zone"] == "strong" for r in rows), sum(r["zone"] == "weak" for r in rows)
@@ -214,7 +214,7 @@ def expected(career, team: str, rows: list[dict], where: str, order: list[str]) 
     won, exp = sum(g["won"] for g in groups), sum(g["expect"] for g in groups)
     wobble = float(np.sqrt(sum(r["win"] * (1 - r["win"]) for r in rows)))      # how far luck alone usually moves it
     gap = won - exp
-    verdict = ("just about what the ratings say" if abs(gap) <= wobble else f"{abs(gap):.0f} {'more' if gap > 0 else 'fewer'} than the ratings say"
+    verdict = ("just about what the ratings say" if abs(gap) <= wobble else f"{abs(gap):.1f} {'more' if gap > 0 else 'fewer'} than the ratings say"
                + (", far more than luck alone usually moves it" if abs(gap) > 2 * wobble else ""))
     have = [f"{'stronger' if g['key'] == 'up' else 'weaker'} {'sides they won' if not k else 'ones'} {g['won']} of {g['played']} ({g['expect']:.1f}{' to expect' if not k else ''})"
             for k, g in enumerate(g for g in groups if g["key"] != "level" and g["played"])]
@@ -296,7 +296,7 @@ def shelves(career, groups: list, sections: list[str], team: str, where: str) ->
 WAYS = {"sixes_per_match": ("Sixes a match", "sixes a match", 1, "", "Six-hitters", "Along the ground"), "boundary_pct": ("Runs in fours and sixes", "runs in fours and sixes", 0, "%", "Boundary hitters", "Runners between the wickets"),
         "run_rate": ("Runs an over", "runs an over", 2, "", "In a hurry", "Patient"), "top3_pct": ("Runs from the top three", "runs from the top three", 0, "%", "Top-heavy", "Runs from everyone"),
         "bowled_lbw_pct": ("Wickets bowled or lbw", "wickets bowled or lbw", 0, "%", "At the stumps", "Caught, not bowled"), "wkts_per_match": ("Wickets a match", "wickets a match", 1, "", "Wicket-takers", "Short of wickets"),
-        "economy": ("Runs an over given away", "runs an over given away", 2, "", "Attack, and pay for it", "Tight"), "caught_pct": ("Wickets caught", "wickets caught", 0, "%", "Caught, not bowled", "At the stumps")}
+        "economy": ("Runs an over given away", "runs an over given away", 2, "", "Attack and pay for it", "Tight"), "caught_pct": ("Wickets caught", "wickets caught", 0, "%", "Caught, not bowled", "At the stumps")}
 PLAIN_WAY = 0.5        # nearer the average than half the usual spread between sides: like most sides
 
 

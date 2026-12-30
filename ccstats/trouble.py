@@ -96,6 +96,9 @@ def table(career, ids) -> pd.DataFrame:
     return d
 
 
+RESCUE_LEAST = 25          # runs that make an innings a rescue
+
+
 def rescues(career, ids, top: int = 12) -> pd.DataFrame:
     """The best innings played by somebody who came in with the side in trouble: player, team, runs, out, balls, at, down,
     against, date, match_id, section, result (won, lost, drawn, tied, no result: their side's); the most runs first, in several
@@ -103,7 +106,7 @@ def rescues(career, ids, top: int = 12) -> pd.DataFrame:
     from .together import rarity
     b = innings(career, ids)
     b = b.assign(share=rarity(b.runs * 10000.0 - b.balls, b.section)) if len(b) else b.assign(share=np.nan)
-    q = b[b.trouble]
+    q = b[b.trouble & (b.runs >= RESCUE_LEAST)]          # (8 off 10 was one of "the best rescue innings" of a career's four Tests, 30 December)
     m = career.matches.set_index("match_id")
     winner, kind = q.match_id.map(m.winner), q.match_id.map(m.result_type)
     q = q.assign(date=q.match_id.map(m.date),

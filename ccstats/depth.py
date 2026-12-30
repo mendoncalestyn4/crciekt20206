@@ -24,7 +24,7 @@ from . import marks as MK
 from .marks import series_key, series_marks, team_report
 from .players import milestone_watch
 from .records import by_played
-from .stats import left_in_series, on_usual, rest_said, series_score
+from .stats import left_in_series, many_times, on_usual, rest_said, series_score
 
 # (name, roles, job, the Scouting group that fills it, how many usually play)
 ROLES = [("Openers", {"Opener"}, "bat", "Openers", 2),
@@ -34,6 +34,11 @@ ROLES = [("Openers", {"Opener"}, "bat", "Openers", 2),
          ("All-rounders", {"All-rounder"}, "both", "All-rounders", 1),
          ("Bowlers", {"Bowler"}, "bowl", "Bowlers", 4)]
 KNOCKING = 0.25          # a domestic player this much better than your weakest in the role is "knocking on the door"
+
+
+def _better(pct: float) -> str:
+    """"35% better than", and from two and a half times on "2.7 times as good as" (the same candidate was "2.7×" in one message and "170% better" in the next, 30 December)."""
+    return f"{1 + pct / 100:.1f} times as good as" if many_times(pct) else f"{pct:.0f}% better than"
 
 
 def _rating(a: dict, job: str) -> float | None:
@@ -162,7 +167,7 @@ def inbox(career, team: str, series: int = 8, fit_for=None) -> list[dict]:
                     msgs.append(dict(date=when, kind="knocking", title=f"{x['player']} is knocking on the door",
                                      section=section, series=s["label"], player=x["player"], match="",
                                      body=f"{x['raw_bat'] or x['raw_bowl']} for {x['side']} in the last two seasons: "
-                                          f"{x['gain'] * 100:.0f}% better than {v['weakest']}, your weakest of the "
+                                          f"{_better(x['gain'] * 100)} {v['weakest']}, your weakest of the "
                                           f"{grp.lower()} in {section}, even after the conversion."))
         names = {p["player"] for p in s["players"]}
         mw = milestone_watch(career, m[m.section == section].match_id)

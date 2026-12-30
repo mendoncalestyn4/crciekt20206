@@ -128,7 +128,7 @@ export function MatchView() {
   return (
     <>
       <Head title="Matches" crumb={d.kicker} chips={TABS} on={tab} onChip={setTab} />
-      <div className="back"><Link to={`/matches?section=${encodeURIComponent(d.section)}${nation ? `&nation=${encodeURIComponent(nation)}` : ""}`}>← Every {FORMAT[d.section] ?? d.section} match</Link></div>
+      <div className="back"><Link to={`/matches?section=${encodeURIComponent(d.section)}${nation ? `&nation=${encodeURIComponent(nation)}` : ""}`}>← Every {d.section.startsWith("The ") ? `match in ${d.section}` : `${FORMAT[d.section] ?? d.section} match`}</Link></div>
       <div className="grid">
         {tab === 0 && <>
           <Tile span={12}><MatchSummary m={m} />
@@ -224,7 +224,7 @@ export function MatchView() {
             <div className="plain">Each dot is a wicket: the score when it fell. A flat stretch is a collapse; a steep one is a big stand that rebuilt the innings. The last dot
               with a * is where an innings that wasn't all out ended.</div>
             {d.wickets.par ? <div className="plain">Grey dashed line: the usual score when each wicket falls in {d.wickets.section}. Above it is
-              ahead of the game, below it behind. For a late wicket it comes only from the innings that got that far, so it stops where too
+              ahead of the game, below it behind. Each step comes from the innings that got that far, so it stops where too
               few do.</div> : <div className="plain">No usual line yet: too few {FORMAT[d.wickets.section] ?? d.wickets.section} matches to say what's usual.</div>}
             <div className="plain">The scorecard gives the score at each wicket but not the over, so this shows wickets, not overs.</div>
             {d.wickets.innings.some((i) => i.steps.length) && <Explain is_={d.wickets.is_} best={d.wickets.best} best_label={d.wickets.best_label} best_id={d.wickets.best_id} for_={d.wickets.for_} />}

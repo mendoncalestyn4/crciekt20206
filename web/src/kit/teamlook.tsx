@@ -81,9 +81,9 @@ export function HomeAway({ v }: { v: Venues }) {
   const h = pctOf(v.home), a = pctOf(v.away), away = rows.filter((r) => r.neutral.played);
   return (
     <div data-chart style={ink} className="ha">
-      <div className="ha-h"><span /><b>Home</b><span /><b>Away</b><span /></div>
+      {rows.every((r) => !r.home.played && !r.away.played) ? <div className="plain">No match at home or away yet.</div> : <><div className="ha-h"><span /><b>Home</b><span /><b>Away</b><span /></div>
       {rows.map((r) => (<div className="ha-l" key={r.section}><Side c={r.home} /><Row c={r.home} home /><span className="pn ha-n">{rows.length > 1 || r.section.length < 12 ? (r.section.length > 12 ? fmtOf(r.section) : r.section) : fmtOf(r.section)}</span><Row c={r.away} /><Side c={r.away} end /></div>))}
-      {rows.length > 1 && h != null && a != null && <div className="ha-o"><b className="nm">{rnd(h)}%</b><span className="ha-x home"><i style={{ width: `${h}%` }} /></span><span className="pn ha-n">Overall</span><span className="ha-x"><i style={{ width: `${a}%` }} /></span><b className="nm end">{rnd(a)}%</b></div>}
+      {rows.length > 1 && h != null && a != null && <div className="ha-o"><b className="nm">{rnd(h)}%</b><span className="ha-x home"><i style={{ width: `${h}%` }} /></span><span className="pn ha-n">Overall</span><span className="ha-x"><i style={{ width: `${a}%` }} /></span><b className="nm end">{rnd(a)}%</b></div>}</>}
       {v.neutral.played > 0 && <div className="note">On neutral grounds (World Cups, finals and the like): {wdl(v.neutral.won, v.neutral.drawn, v.neutral.lost)}{pctOf(v.neutral) == null ? "" : `, won ${rnd(pctOf(v.neutral)!)}%`}{away.length > 1 ? ` (${away.map((r) => `${fmtOf(r.section)} ${wdl(r.neutral.won, r.neutral.drawn, r.neutral.lost)}`).join(", ")})` : ""}.</div>}
     </div>
   );
@@ -153,7 +153,7 @@ export function RatingLadders({ tiles, team }: { tiles: BannerTile[]; team: stri
 // ------------------------------------------------------------------ 21E · the honours board
 export function HonoursBoard({ h }: { h: HonoursT }) {
   const Rows = ({ rows, ball }: { rows: HonoursT["bat"]; ball?: boolean }) => { const word = ball ? h.haul : h.star, most = Math.max(1, ...rows.map((r) => th(ball ? r.wickets ?? 0 : r.runs ?? 0).length)); return (
-    <>{rows.map((r, i) => (<div className="hob-r" key={r.player}><b className="hob-p">{i + 1}</b><span className="hob-n"><PName p={r.player} px={24} /><small>avg {r.average == null ? "–" : f1(r.average)}{ball ? (h.white ? ` · econ ${f2(r.rate)}` : "") : h.white ? ` · SR ${rnd(r.rate ?? 0)}` : ""}{r.big ? ` · ${plural(r.big, word[0], word[1])}` : ""}</small></span>
+    <>{rows.map((r, i) => (<div className="hob-r" key={r.player}><b className="hob-p">{i + 1}</b><span className="hob-n"><PName p={r.player} px={24} /><small>avg {r.average == null ? "–" : f1(r.average)}{ball ? (h.white ? ` · econ ${f2(r.rate)}` : "") : h.white ? ` · SR ${rnd(r.rate ?? 0)}` : ""}{r.big ? " · " : ""}{r.big ? <span style={{ whiteSpace: "nowrap" }}>{plural(r.big, word[0], word[1])}</span> : null}</small></span>
       <span className="hob-5">{r.last.map(([v, no, mark], k) => <i key={k} className={`m${mark}`} style={{ gridColumn: 6 - r.last.length + k }}>{v}{no ? "*" : ""}</i>)}</span><Flip v={th(ball ? r.wickets ?? 0 : r.runs ?? 0)} px={most > 4 ? 32 : 38} /></div>))}</>); };
   const head = (t: string, unit: string) => <div className="hob-h"><span>{t}</span><small>last five</small><small>{unit}</small></div>;
   return (

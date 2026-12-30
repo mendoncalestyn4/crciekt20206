@@ -413,6 +413,12 @@ def with_team(player, team) -> str:
     return player if not team or f"({team})" in player else f"{player} ({team})"
 
 
+def run_said(rs: list[dict], run: dict) -> str:
+    """The longest winning run in words: "5 in a row, 4 Oct 2027 to 14 Oct 2027", "one win, 18 Oct 2027" (until 30 December "1 in a row, 18 Oct 2027 to 18 Oct 2027")."""
+    n, first, last = run["end"] - run["start"] + 1, _day(rs[run["start"]]["date"]), _day(rs[run["end"]]["date"])
+    return f"one win, {first}" if n == 1 else f"{n} in a row, {first} to {last}"
+
+
 def best_line(rows, fmt=lambda v: f"{v:,.0f}", lower: bool = False, mine: str | None = None, minimum=None) -> str:
     """The "Who's best" line under a chart (your choice of 14 November): the top of all with its number; a chart where
     lower is better names the lowest; ties name up to three, then "and N others"; `minimum` (name, value -> bool) is
@@ -430,7 +436,7 @@ def best_line(rows, fmt=lambda v: f"{v:,.0f}", lower: bool = False, mine: str | 
     who = names[0] if len(names) == 1 else ", ".join(names[:-1]) + " and " + names[-1]
     if len(top) > 3:
         who = ", ".join(names) + f" and {len(top) - 3} other{'s' if len(top) - 3 != 1 else ''}"
-    out = f"{who}, {fmt(rs[0][1])}"
+    out = f"{who}, {fmt(rs[0][1])}" + (" each" if len(top) > 1 else "")
     if mine and mine not in {k for k, _ in top}:
         place = next((i for i, (k, _) in enumerate(rs) if k == mine), None)
         if place is not None:
@@ -585,8 +591,7 @@ def calendar(career, team: str, only=None) -> dict:
                                                                              if (pc := win_pct(rec["won"], rec["lost"], rec["drawn"])) == pc else ""),
                                    "The season at a glance.", "Record"),
                 runs_lines=lines("Every match of the season in order, with the longest winning and losing runs marked.",
-                                 (f"{longest['end'] - longest['start'] + 1} in a row, {_day(rs[longest['start']]['date'])} to "
-                                  f"{_day(rs[longest['end']]['date'])}") if longest else "",
+                                 run_said(rs, longest) if longest else "",
                                  "Shows streaks: how long the good and bad spells lasted.", "Longest winning run"))
 
 
@@ -754,7 +759,7 @@ def match_winners(rs: list[dict], team: str) -> dict:
     else:
         shows = f"{team} have no wins with a player of the match yet."
     dates = [x["date"] for p in players for x in p["matches"]]
-    return dict(players=players, wins=wins, others=others, shows=shows, years=bool(dates) and (pd.Timestamp(max(dates)) - pd.Timestamp(min(dates))).days > 366,
+    return dict(players=players, wins=wins, others=others, shows=shows, years=len({pd.Timestamp(d).year for d in dates}) > 1,
                 for_="Who wins the games: one player carrying the side, or the wins shared around.",
                 lines=lines(f"A cabinet with a place for each of {poss(team)} players of the match in a win, the most first: a cup is one win, with who it was against and what they did.",
                             best_line([(p["player"], len(p["matches"])) for p in players],

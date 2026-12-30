@@ -234,7 +234,7 @@ export function BowlersPlan({ p }: { p: PlanT }) {
       <div className="bpc" key={c.name}><div className={`bpc-h h${i}`}><span className="pn">{c.name}</span><small>{c.span}</small></div>
         {c.way ? <><WayPic way={c.way.way} px={118} /><div className="pn bpc-w" style={{ color: wayOf(c.way.way).c }}>{wayOf(c.way.way).name}</div>
           <div className="bpc-v"><b className="nm" style={{ color: wayOf(c.way.way).c }}>{rnd(c.way.share)}%</b><small>of their wickets here<br />usually {rnd(c.way.usual)}%</small></div>
-          <span className={`luck ${c.way.real ? "real" : "luck"}`}>{c.way.real ? "✔ Real" : "could be luck"}</span></> : <div className="bd-none">{c.reached ? "never out here yet" : "never got here yet"}</div>}
+          <span className={`luck ${c.way.real ? "real" : "luck"}`}>{c.way.real ? "✔ Real" : "could be luck"}</span></> : <div className="bd-none">{c.out ? "no way out stands out" : c.reached ? "never out here yet" : "never got here yet"}</div>}
         <div className="bpc-f">got here {plural(c.reached, "time")}, out here {c.out}{c.way ? <><br />{c.way.n} of {c.out} {c.way.way}</> : null}
           {c.past != null && c.past_usual != null && i < 2 ? <><br />{i ? "goes on to be well set" : "gets past it"} {rnd(c.past * 100)}% of the time, usually {rnd(c.past_usual * 100)}%</> : null}</div></div>))}</div>
       <div className="plain">{p.tell}</div></div>

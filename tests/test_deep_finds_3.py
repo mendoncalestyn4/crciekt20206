@@ -1,0 +1,294 @@
+"""What looking at every page's picture with my own eyes found (design/deepcheck/finds.md, from 323 on; 30 December), each with a test of its own."""
+
+from __future__ import annotations
+
+import re
+from pathlib import Path
+from types import SimpleNamespace
+
+import pandas as pd
+import pytest
+
+from ccstats import attributes as AT
+from ccstats import excitement as X
+from ccstats import fixtures as FX
+from ccstats import goals as GL
+from ccstats import tags as TG
+from ccstats import thenandnow as TN
+from ccstats import worth as WO
+from fakecareer import Book
+from server import insightlook as IL
+from server import matchplanpage as MPP
+from server import round9 as R9
+from server import styleguide as SG
+
+
+def _league(n: int = 24, third=lambda t, k: 14, **who) -> Book:
+    """`n` matches of a T20 league between four sides; `third`: what each side's no. 3 makes in its k-th match."""
+    b, sides, k_ = Book(), "ABCD", dict.fromkeys("ABCD", 0)
+    pairs = [(x, y) for x in sides for y in sides if x != y]
+    for i in range(n):
+        x, y = pairs[i % len(pairs)]
+        b.match(f"m{i:02d}", f"2026-{1 + i // 28:02d}-{1 + i % 28:02d}", x, y, section="Some League", fmt="T20", level="Franchise", winner=(x, y)[i % 2])
+        for no, (t, o) in enumerate(((x, y), (y, x)), start=1):
+            name, runs = f"{t}3", 14
+            got = third(t, k_[t])
+            if isinstance(got, tuple):
+                name, runs = got
+            else:
+                runs = got
+            k_[t] += 1
+            order = [f"{t}1", f"{t}2", name, *(f"{t}{q}" for q in range(4, 12) if f"{t}{q}" != name)]
+            order += [f"{t}3"] if name != f"{t}3" and len(order) < 11 else []
+            b.inns(f"m{i:02d}", no, t, o, [(p, runs if q == 2 else 20 if q < 7 else 6, max(runs * 5 // 7, 4) if q == 2 else 15 if q < 7 else 6, q < 8) for q, p in enumerate(order)])
+            b.bowl(f"m{i:02d}", no, o, t, [(f"{o}{q}", 24, 32, 1) for q in range(7, 12)])
+    return b
+
+
+# --------------------------------------------------------------------------- what a player is worth: one usual for a place in the order
+def test_a_good_batter_at_a_place_isnt_said_to_cost_runs():
+    """A small competition where the players who usually bat at 3 had done badly and the others who came in there well: somebody averaging 52 there "cost 2.6 runs", because what to expect started at
+    the first figure and was set against the second."""
+    def third(t, k):
+        if k % 3 == 2:                               # (every third match the usual no. 6 comes in at 3, and makes plenty)
+            return f"{t}6", 60
+        return 52 if t == "A" else 12
+    c = _league(24, third).career()
+    u, L = WO.usual(c, "Some League"), WO.levels(c, "Some League")
+    raw = 12.0
+    assert u["slot"].avg[3] > 2 * raw                # (the two figures lie far apart)
+    assert L.bat_all["A3"] > 0 > L.bat_all["B3"], L.bat_all[["A3", "B3"]]
+
+
+def test_somebody_nobody_knows_is_worth_about_nothing_in_their_own_place():
+    """What everybody starts from at a place is what's made there, with little behind it: so a player without a record is worth about nothing, wherever they bat."""
+    c = _league(12, lambda t, k: (f"{t}6", 70) if k % 2 else 5).career()
+    u = WO.usual(c, "Some League")
+    for k in range(1, 9):                            # (nobody is out below that in these)
+        a, b = u["place"].loc[k], u["slot"].loc[k]
+        assert abs(a.avg - b.avg) <= .15 * b.avg and abs(a.rpb - b.rpb) <= .15 * b.rpb, k
+
+
+def test_nobody_is_new_in_a_career_that_has_only_begun():
+    """A new batter is expected to start slowly; but in a career's first season everybody has few innings here, and they aren't new."""
+    c = _league(24).career()
+    assert WO.came_later(c, "Some League") == set()
+    L, u = WO.levels(c, "Some League"), WO.usual(c, "Some League")
+    assert abs(L.avg["B1"] / u["slot"].avg[1] - 1) < .03
+    b = _league(24)
+    b.match("late", "2028-01-01", "A", "B", section="Some League", fmt="T20", level="Franchise", winner="A")
+    b.inns("late", 1, "A", "B", [("Fresh Face", 20, 15, True), ("A2", 20, 15, True)])
+    late = b.career()
+    assert WO.came_later(late, "Some League") == {"Fresh Face"}
+    assert WO.levels(late, "Some League").avg["Fresh Face"] < WO.levels(late, "Some League").avg["B1"]
+
+
+# --------------------------------------------------------------------------- the scout's verdict
+def _rated(monkeypatch, bat: dict, bowl: dict, name: str) -> dict:
+    """The report of `name` where these are the overalls out of 20 of everybody rated there."""
+    from ccstats import whatfor as WF
+    attrs = [*dict.fromkeys(AT.BAT + AT.BOWL)]
+    frame = lambda d, col: pd.DataFrame({"overall": d, "place": pd.Series(d, dtype=float).rank(ascending=False, pct=True), col: 200, "s_n": 0, **dict.fromkeys(attrs, 10)})      # noqa: E731
+    t = {"bat": frame(bat, "innings"), "bowl": frame(bowl, "balls"), "kind": "t20"}
+    t["bowl"]["innings"] = 200
+    t["bat"]["balls"] = 5000
+    t["bowl"]["balls"] = 5000
+    monkeypatch.setattr(AT, "table", lambda c, s: t)
+    one = lambda d: round(float(d[name]), 1) if name in d else None      # noqa: E731
+    monkeypatch.setattr(AT, "player", lambda c, s, n: dict(bat=[dict(name="Average", score=10, text="")] if name in bat else [], bowl=[dict(name="Wickets", score=10, text="")] if name in bowl else [],
+                                                          bat_overall=one(bat), bowl_overall=one(bowl), kind="t20", pool={}, short={}))
+    monkeypatch.setattr(AT, "role_labels", lambda *a, **k: pd.DataFrame({"player": [], "role": []}))
+    assert WF
+    return AT.scout_report(_league(2).career(), "Some League", name)
+
+
+def test_the_scouts_verdict_goes_by_the_job_a_player_is_best_at(monkeypatch):
+    others = {f"P{k}": 4.0 + k for k in range(12)}
+    got = _rated(monkeypatch, {**others, "Lyon": 18.0}, {**others, "Lyon": 3.1}, "Lyon")["verdict"]      # (an average of 69: was "a squad all-rounder: does a job")
+    assert got.startswith("One of the best batters") and got.endswith("; bowls too (3.1 out of 20)."), got
+    got = _rated(monkeypatch, {**others, "Both": 17.0}, {**others, "Both": 16.0}, "Both")["verdict"]
+    assert got.startswith("One of the best all-rounders"), got
+
+
+def test_nobody_is_one_of_the_best_below_the_middle(monkeypatch):
+    got = _rated(monkeypatch, {"Only": 2.8, "X": 12.0}, {"Only": 8.7, "Y": 12.0}, "Only")["verdict"]
+    assert got.startswith("A squad"), got
+    got = _rated(monkeypatch, {"Only": 8.0, "X": 12.0}, {"Only": 9.0, "Y": 12.0}, "Only")["verdict"]
+    assert got.startswith("A good, reliable"), got
+
+
+# --------------------------------------------------------------------------- the words
+def test_nobody_opens_the_bowling_in_only_nought_per_cent():
+    c = _league(24).career()
+    said = [t["why"] for p in ("A7", "A8", "A9", "A10", "A11") for t in TG.player_tags(c, list(c.matches.match_id), p, "t20", "bowl")]
+    assert any(re.fullmatch(r"never opened the bowling in their \d+ spells", x) for x in said), said
+    assert not [x for x in said if "only 0%" in x]
+
+
+def test_a_side_ten_down_is_all_out(monkeypatch):
+    plan = dict(none="", unit="over", bowlers=[dict(player="A7", job="bowl", overs=4, balls=24, runs=30, wickets=2.0, economy=7.5, average=15.0, new=True, spells=[])], kind="one", runs=268.0, wickets=9.8, usual=250.0, order=[], others=[],
+                short="", used=[])
+    seen = []
+    monkeypatch.setattr(R9.BP, "plan", lambda *a: plan)
+    for w in (9.8, 8.0):
+        plan["wickets"] = w
+        try:
+            seen.append(R9.bowling_plan(None, "ODIs", "A")["total"])
+        except KeyError as why:
+            pytest.fail(f"the plan's shape has changed: {why}")
+    assert seen == ["268 all out", "268 for 8"]
+    b = Book()
+    b.match("m", "2026-01-01", "A", "B", section="ODIs", fmt="ODI", winner="A")
+    assert X.comeback(20.0, "A 266 all out")[1] == "a comeback from 20% at A 266 all out"
+
+
+def test_goals_are_said_in_whole_sentences():
+    b = Book()
+    for k in range(3):
+        b.match(f"m{k}", f"2024-05-{10 + k}", "England", "India", section="T20Is", fmt="T20I", winner="India")
+        for no, (t, o) in enumerate((("England", "India"), ("India", "England")), start=1):
+            b.inns(f"m{k}", no, t, o, [(f"{t}{q}", 20, 15, True) for q in range(1, 12)])
+            b.bowl(f"m{k}", no, o, t, [(f"{o}{q}", 24, 20, 2) for q in range(7, 12)])
+    c = b.career()
+    none = FX.tracked(c, [], ("England",))
+    say = lambda **g: FX.goal_progress(c, none, dict(team="England", format="T20I", id="g", **g))["text"]      # noqa: E731
+    tons = [say(kind="hauls", player="England1", what="hundreds", target=n, season=2024) for n in (4, 1)]
+    assert tons[0].startswith("0 of 4 hundreds") and tons[1].startswith("No hundred"), tons
+    streak = say(kind="streak", what="wins", target=5, season=2024)
+    assert "Best run that season: 0" not in streak, streak
+    for text in (*tons, streak):
+        assert text.endswith(".") and not text.endswith(".."), text
+    assert GL
+
+
+def test_then_and_now_counts_the_games_without_a_result():
+    b = _league(12)
+    b.match("wet", "2026-03-01", "A", "B", section="Some League", fmt="T20", level="Franchise", result="no result")
+    d = TN.season(b.career(), "Some League", "A", "2026")
+    assert d["no_result"] == 1 and d["matches"] == d["won"] + d["lost"] + d["drawn"] + d["tied"] + d["no_result"]
+
+
+def test_the_best_place_isnt_one_where_nobody_ever_won():
+    b = Book()
+    for k in range(7):
+        b.match(f"m{k}", f"2026-05-{10 + k}", "England", "India", section="Tests", winner="England", country="England")
+    c = b.career()
+    out = SG.venues(SG.results(c, "India", list(c.matches.match_id)), "India")
+    assert out["host_lines"]["best"] == "no win anywhere yet"
+
+
+def test_a_toss_at_a_place_nobody_has_played_at_is_said_once():
+    c = _league(24).career()
+    p = MPP.match_plan(c, list(c.matches.match_id), "A", "B", "the league", True, False)
+    lines = p["toss"]["venues"]["Neutral"]["lines"]
+    assert lines == ["No games on neutral grounds yet."]
+    assert all(len(p["toss"]["venues"][v]["lines"]) == 3 for v in ("Home", "Away"))
+
+
+def test_two_seasons_are_too_few_to_be_going_anywhere():
+    """"Nothing is really going anywhere: it's the same game it was in 2027" stood over a card that said +86%."""
+    chart = lambda n: [dict(id="rpo", label="Runs an over", dec=2, points=[dict(season=str(2027 + k), v=7 + 3.0 * k, matches=10) for k in range(n)])]      # noqa: E731
+    few, many = IL.trends(chart(2)), IL.trends(chart(6))
+    assert few["wall"]["tell"].startswith("Too early to say") and few["wall"]["cards"][0]["says"] == "too early"
+    assert many["wall"]["cards"][0]["says"] == "going up" and "Too early" not in many["wall"]["tell"]
+
+
+def test_a_gap_that_is_only_luck_is_said_to_be_luck():
+    from ccstats import arc
+    r = SimpleNamespace(job="bowl", own=-7.8, usual=4.2, diff=-12.0, verdict="on", from_start=False, first_n=1, last_n=3)
+    assert arc.sentence(r, "Tests").endswith("over the same seasons: a gap no bigger than luck makes in so few innings, so on the usual curve.")
+    near = SimpleNamespace(**{**vars(r), "own": 4.0, "diff": -.2})
+    assert "luck" not in arc.sentence(near, "Tests")
+
+
+# --------------------------------------------------------------------------- the second round of pictures
+def test_no_chart_takes_another_charts_style_by_its_name():
+    """The road of Next landmark was called "way" like the cards of How they get out, whose style squeezed it to nothing: every player's marker stood on the same spot, without a road. A class that is
+    laid out on its own (`.x { … }`) isn't laid out again inside another block (`.y .x { display … }`), unless it's one of those that are meant to be."""
+    rules: dict = {}
+    for name in ("styles.css", "picks.css"):
+        css = re.sub(r"/\*.*?\*/", "", (Path(__file__).parents[1] / "web" / "src" / name).read_text(encoding="utf-8"), flags=re.S)
+        for heads, body in re.findall(r"([^{}]+)\{([^{}]*)\}", css):
+            for one in heads.split(","):
+                parts = re.split(r"[\s>+~]+", one.strip())
+                if m := re.fullmatch(r"\.([\w-]+)", parts[-1]):
+                    rules.setdefault(m[1], []).append((len(parts) > 1, body))
+    both = {c for c, rs in rules.items()
+            if any(not inner and re.search(r"(^|;)\s*(display|padding|justify-items|place-items|align-items|width|height|position|background)\b", b) for inner, b in rs)
+            and any(inner and re.search(r"(^|;)\s*display:", b) for inner, b in rs)}
+    assert both <= {"mark", "bar", "sq", "cell", "savepic", "bd-in"}, both
+
+
+def test_a_leap_is_said_the_same_way_in_every_message():
+    """"2.7× at this level" in one message, "170% better than T Williamson" in the next."""
+    from ccstats.depth import _better
+    assert (_better(35), _better(170.4)) == ("35% better than", "2.7 times as good as")
+
+
+def test_a_tie_for_the_most_is_said_of_each():
+    assert SG.best_line([("A", 1), ("B", 1), ("C", 0)], fmt=lambda v: f"{v:.0f} win") == "A and B, 1 win each"
+    assert SG.best_line([("A", 2), ("B", 1)]) == "A, 2"
+
+
+def test_a_run_of_one_isnt_a_run():
+    rs = [dict(date="2027-10-18"), dict(date="2027-10-20")]
+    assert SG.run_said(rs, dict(start=0, end=0)) == "one win, 18 Oct 2027" and SG.run_said(rs, dict(start=0, end=1)) == "2 in a row, 18 Oct 2027 to 20 Oct 2027"
+
+
+def test_what_wins_games_names_two_different_things():
+    """"Make more big stands: the side that did has won 3 of 3 so far; make more big stands, 3 of 3." """
+    from ccstats.loader import Career
+    c, seen = Career.build("c", [(f.name, f.read_bytes()) for f in sorted((Path(__file__).parent / "fixtures").glob("*.txt"))]), 0
+    for sec, g in c.matches.groupby("section"):
+        got = IL.wins(c, list(g.match_id), [sec], sec)
+        if got and "; " in got["tell"]:
+            first, second = got["tell"].rstrip(".").split("; ")
+            assert first.split(":")[0].split(" and you")[0].lower() != second.split(",")[0].lower(), got["tell"]
+            seen += 1
+    assert seen
+
+
+def test_everybody_level_is_named():
+    """Bengal, Kerala and Vidarbha had all won both their matches at Mumbai, and the first two were named."""
+    b = Book()
+    for k, opp in enumerate(("Bengal", "Kerala", "Vidarbha")):
+        for j in range(2):
+            b.match(f"{opp}{j}", f"2026-01-{1 + 2 * k + j:02d}", "Mumbai", opp, section="Some Shield", fmt="First-class", level="Domestic", winner=opp)
+    tell = IL.own_home(b.career(), ["Some Shield"], "Mumbai", ["Mumbai"], "Some Shield")["tell"]
+    assert tell.startswith("At home, Bengal (0–2), Kerala (0–2) and Vidarbha (0–2) have the better of them"), tell
+
+
+def test_the_calendar_says_what_its_own_letters_stand_for():
+    from server.seasonpage import _letters
+    day = lambda *f: pd.DataFrame({"format": f})      # noqa: E731
+    assert _letters(day("First-class", "T20"), None) == " FC = first-class, 20 = T20." and _letters(day("Test"), day("List A")) == " T = Test, LA = one-day (List A)."
+
+
+def test_a_side_is_told_how_many_matches_it_really_needs():
+    """England had played six and were told they "need 3 matches"."""
+    c = _league(24).career()
+    from ccstats import xray as XR
+    assert XR.needed(c, list(c.matches.match_id), "A") == (8, 12) and XR.needed(c, ["m00", "m01"], "D") == (3, 0)
+    said = R9.xray(c, "A", "Some League", ["1999"])["none"]
+    assert said == ""
+    few = _league(3).career()
+    assert "it takes 3 matches in 2026" in R9.xray(few, "D", "Some League")["none"]
+
+
+def test_a_batter_got_out_isnt_never_out(monkeypatch):
+    """"Never out here yet · got here 4 times, out here 3", and "the best way in: run out" where no way stood out."""
+    from server import playerlook as PLK
+    stage = lambda out, way=None: dict(reached=8, out=out, past=80.0, past_usual=74.0, best=way)      # noqa: E731
+    monkeypatch.setattr(PLK, "mine_of", lambda *a: pd.DataFrame({"runs": [1]}))
+    monkeypatch.setattr(PLK.WK, "kind", lambda *a: "multi")
+    luck = dict(way="run out", n=1, share=.33, usual=.07, surprise=1.0)
+    monkeypatch.setattr(PLK.BL, "stages", lambda *a: [stage(0), stage(3, luck), stage(3)])
+    p = PLK.plan(None, ["Tests"], "X")
+    assert p["best"] == "nothing stands out yet" and "could all be luck" in p["tell"]
+    monkeypatch.setattr(PLK.BL, "stages", lambda *a: [stage(0), stage(6, dict(luck, n=4, share=.67, surprise=3.0)), stage(3)])
+    assert "4 of 6" in PLK.plan(None, ["Tests"], "X")["best"]
+
+
+def test_a_fall_that_ends_nothing_isnt_a_rescue():
+    from ccstats import trouble as TR
+    assert (TR.rescues(_league(24).career(), [f"m{i:02d}" for i in range(24)]).runs >= TR.RESCUE_LEAST).all()

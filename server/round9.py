@@ -276,7 +276,9 @@ def xray(career, team: str, section, seasons: list[str] | None = None) -> dict:
     out = dict(section=key, several=several, comps=in_order(m, list(m.section[(m.home == team) | (m.away == team)].unique())), seasons=every, picked=use if sorted(use) != sorted(opens) else [], shown=use, rows=[], none="")
     x = d[d.team == team] if len(d) else d
     if not len(x):
-        out["none"] = (f"Not enough yet: {team} need {XR.SIDE_FEW} matches in {SG.listed(sorted(use))}, and another side to compare with." if every else "No matches here yet.")
+        need, has = XR.needed(career, ids, team)          # (England had played 6, and were told they "need 3", 30 December)
+        out["none"] = ("No matches here yet." if not every else f"Not enough yet: it takes {need} matches in {SG.listed(sorted(use))}, and {team} have {'played ' + str(has) if has else 'none'}."
+                       if has < need else "Not enough yet: there's no other side with enough matches to compare with.")
         return out
     white = several or KIND.get(m[m.section == asked[0]].format.iloc[0], "one") != "multi"
     rate = "strike rate"
@@ -393,7 +395,7 @@ def handbook(career, section: str) -> dict:
     d = kept(career, ("handbook", section), lambda: HB.rules(career, section))
     said = [r for r in d["rules"] if not r["need"]]
     return dict(rules=d["rules"], matches=d["matches"], kind=d["kind"], proved=len(said), waiting=len(d["rules"]) - len(said),
-                intro=(f"{counted(len(said), 'rule')} proved by the {of_them(d['matches'], f'{as_word(section)} match', f'{as_word(section)} matches')} in your career" + (f", {len(d['rules']) - len(said)} still waiting for more" if len(d["rules"]) > len(said) else "") + "."))
+                intro=(f"{counted(len(said), 'rule') if said else 'No rule yet'} from the {of_them(d['matches'], f'{as_word(section)} match', f'{as_word(section)} matches')} in your career{' (and the other cricket of the same length, where those are too few)' if any(r['n'] > 4 * d['matches'] for r in said) else ''}" + (f", {len(d['rules']) - len(said)} still waiting for more" if len(d["rules"]) > len(said) else "") + "."))
 
 
 # --------------------------------------------------------------------------- N15 · the map
@@ -547,7 +549,7 @@ def pairs(career, ids, section: str, team: str) -> dict:
         note=("How much a pair's own record counts is worked out from every pair here: " + (
             f"pairs in {section} differ by only about {counted(d.attrs['differ'], 'run')} a stand beyond what their two batters add with anybody, so a long record together counts a little and a short one hardly at all."
             if d.attrs["differ"] >= 0.5 else f"pairs in {section} don't differ beyond what their two batters add with anybody, so their record together adds nothing to this."
-            if d.attrs["judged"] >= SN.MIN_PAIRS else f"{section} has too few pairs with a long record to say yet, so only the two batters count.")))
+            if d.attrs["judged"] >= SN.MIN_PAIRS else f"there are too few pairs with a long record in {section} to say yet, so only the two batters count.")))
 
 
 # --------------------------------------------------------------------------- B9 · the bowling plan

@@ -6,6 +6,7 @@ import re
 from collections import Counter
 
 from charts import check
+from charts_teamrest import usual_falls
 
 HOW = {"c": "caught", "b": "bowled", "lbw": "lbw", "run": "run out", "st": "stumped", "hit": "hit wicket"}
 
@@ -141,7 +142,8 @@ def race(look, got):
     for r in w["par"] or []:
         k = (m.section, r["wicket"])
         if k not in t._par:
-            t._par[k] = sorted(s for q in t.pick(section=m.section) for y in q.inns for z, s in y.falls if z == r["wicket"])
-        v = t._par[k]
-        look.eq(f"par at {r['wicket']} how many", r["innings"], len(v))
-        look.eq(f"par at {r['wicket']}", r["par"], (v[(len(v) - 1) // 2] + v[len(v) // 2]) / 2, 0.51)
+            t._par[k] = (sum(len(y.falls) >= r["wicket"] for q in t.pick(section=m.section) for y in q.inns),
+                         usual_falls([[s for _, s in y.falls] for q in t.pick(section=m.section) for y in q.inns])[r["wicket"]])
+        many, v = t._par[k]
+        look.eq(f"par at {r['wicket']} how many", r["innings"], many)
+        look.eq(f"par at {r['wicket']}", r["par"], v, 0.51)
