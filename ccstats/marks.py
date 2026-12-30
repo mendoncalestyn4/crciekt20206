@@ -31,7 +31,7 @@ import pandas as pd
 
 from .analysis import BOWLER_BALLS
 from .records import by_played
-from .stats import BALL_QUOTA, counted, counts_fielding, fielding_credits, KIND, poss
+from .stats import begun_in, BALL_QUOTA, counted, counts_fielding, fielding_credits, KIND, poss
 
 SPEED = 0.5            # how much of the runs above the match's run rate count for a batter (white-ball)
 CATCH = 0.25           # a catch or stumping, in wickets
@@ -70,7 +70,7 @@ def match_values(career, ids=None) -> pd.DataFrame:
         m = m[m.match_id.isin(ids)]
     m = m[m.result_type != "no result"]
     ids = pd.Index(m.match_id)
-    inn = career.innings[career.innings.match_id.isin(ids)]
+    inn = begun_in(career)[begun_in(career).match_id.isin(ids)]
     tot = inn.groupby("match_id").agg(runs_m=("runs", "sum"), wkts_m=("wickets", "sum"), balls_m=("balls", "sum"))
     side = inn.groupby(["match_id", "team"]).agg(runs_own=("runs", "sum"), lost=("wickets", "sum")).reset_index()
     side = side.merge(tot, on="match_id")
@@ -168,7 +168,7 @@ def _rescues(career, ids) -> pd.DataFrame:
     """Top score in an innings whose total was below the match's usual innings (runs when the rest failed): match_id,
     team, player, rescue."""
     b = career.batting[career.batting.match_id.isin(ids) & career.batting.did_bat]
-    inn = career.innings[career.innings.match_id.isin(ids)]
+    inn = begun_in(career)[begun_in(career).match_id.isin(ids)]
     usual = inn.groupby("match_id").runs.mean()
     tot = inn.set_index(["match_id", "innings_no"]).runs
     b = b.assign(total=tot.reindex(pd.MultiIndex.from_frame(b[["match_id", "innings_no"]])).values,

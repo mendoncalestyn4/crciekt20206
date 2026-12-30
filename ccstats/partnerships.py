@@ -17,6 +17,7 @@ import numpy as np
 import pandas as pd
 
 from . import keep as KEEP
+from .stats import begun_in
 
 STAND_COLUMNS = ["match_id", "innings_no", "team", "opposition", "wicket", "runs", "start", "end", "unbroken",
                  "batter1", "batter2", "known"]
@@ -162,7 +163,7 @@ def _all_stands(career) -> pd.DataFrame:
         return pd.DataFrame(columns=STAND_COLUMNS).astype(TYPES)
     st = pd.concat(parts, ignore_index=True)
     first: dict = {}
-    for i, k in enumerate(zip(career.innings.match_id.tolist(), career.innings.innings_no.tolist())):
+    for i, k in enumerate(zip(begun_in(career).match_id.tolist(), begun_in(career).innings_no.tolist())):
         first.setdefault(k, i)
     at = np.fromiter((first[k] for k in zip(st.match_id.tolist(), st.innings_no.tolist())), dtype="int64", count=len(st))
     return st.take(np.argsort(at, kind="stable")).reset_index(drop=True)
@@ -171,7 +172,7 @@ def _all_stands(career) -> pd.DataFrame:
 def _stands_in(career, ids=None) -> pd.DataFrame:
     """Every stand in these matches (all of them when left out), worked out afresh (plain lists, one pass over each table)."""
     cut = (lambda t: t) if ids is None else (lambda t: t[t.match_id.isin(ids)])
-    inn = cut(career.innings)
+    inn = cut(begun_in(career))
     bat = cut(career.batting).sort_values(["match_id", "innings_no", "position"])
     fow = cut(career.fow).sort_values(["match_id", "innings_no", "wicket"])
     falls: dict = {}

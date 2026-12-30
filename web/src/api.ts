@@ -89,7 +89,7 @@ export type Form = { n: number; pct: (number | null)[]; best: number | null; wor
   groups: { series: string; opp: string; start: number; end: number; won: number; lost: number; left?: number }[]; lines?: Three };
 /** A shared piece's three lines under its chart (design/CHART_LINES.md), kept under its own `lines` key. */
 export type Three = { is_: string; best: string; best_label?: string; best_id?: string; for_: string };
-export type Run = { o: Outcome; start: number; end: number };
+export type Run = { o: Outcome; start: number; end: number; n: number };
 export type Calendar = { year: number; start: string; end: string; results: Result[]; best: number | null;
   months: (Record_ & { year: number; month: number; names: string[]; extra: Result[] })[];
   formats: { section: string; kind: "multi" | "one" | "t20" }[]; streaks: Run[]; lines?: Three; record_lines?: Three; runs_lines?: Three };

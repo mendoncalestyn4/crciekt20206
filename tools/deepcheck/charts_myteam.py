@@ -88,12 +88,14 @@ def season(look, got):
     run, runs = [], []
     for i, m in enumerate(ms):
         q = out(m, team)
+        if q == "NR":
+            continue
         if run and run[-1][0] == q:
-            run[-1][2] = i
+            run[-1][2:] = i, run[-1][3] + 1
         else:
-            run.append([q, i, i])
-    look.eq("the runs of results", [(x["o"], x["start"], x["end"]) for x in s["streaks"]], [tuple(x) for x in run if x[0] in ("W", "L")] if len(s["streaks"]) != len(run) else [tuple(x) for x in run])
-    w = max((b - a + 1 for q, a, b in run if q == "W"), default=0)
+            run.append([q, i, i, 1])
+    look.eq("the runs of results", [(x["o"], x["start"], x["end"], x["n"]) for x in s["streaks"]], [tuple(x) for x in run if x[0] in ("W", "L")] if len(s["streaks"]) != len(run) else [tuple(x) for x in run])
+    w = max((n for q, _, _, n in run if q == "W"), default=0)
     if w:
         n = re.match(r"(\d+)", s["runs_lines"]["best"])
         look.eq("the longest winning run", int(n[1]) if n else 1 if s["runs_lines"]["best"].startswith("one win, ") else s["runs_lines"]["best"], w)

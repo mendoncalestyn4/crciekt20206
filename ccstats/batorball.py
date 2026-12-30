@@ -19,7 +19,7 @@ import numpy as np
 import pandas as pd
 
 from .seasonal import april_year
-from .stats import KIND
+from .stats import begun_in, KIND
 
 COST = {"t20": 5.6, "one": 8.8}   # what a wicket is worth in runs of the innings total (measured on 1,042 T20Is, 1,124 ODIs)
 SEASON_MIN = 20                   # innings of a year before it's its own usual (else the competition's, all years)
@@ -30,7 +30,7 @@ COLS = ["match_id", "team", "opposition", "section", "season", "date", "kind", "
 
 def _counted(career) -> pd.DataFrame:
     """The innings a usual is made from: a ball bowled, and a result."""
-    i = career.innings
+    i = begun_in(career)
     return i[(i.balls > 0) & i.match_id.map(career.matches.set_index("match_id").result_type).ne("no result")]
 
 
@@ -78,7 +78,7 @@ def _table(career, ids: set) -> pd.DataFrame:
         return pd.DataFrame(columns=COLS)
     usual = _usuals(career, set(m.section))
     info = m.set_index("match_id")
-    i = career.innings[career.innings.match_id.isin(set(m.match_id)) & (career.innings.balls > 0)].copy()
+    i = begun_in(career)[begun_in(career).match_id.isin(set(m.match_id)) & (begun_in(career).balls > 0)].copy()
     i["kind"] = i.match_id.map(info.format).map(KIND)
     key = list(zip(i.match_id.map(info.section), i.match_id.map(info.date).map(april_year)))
     u = [usual.get(k) for k in key]

@@ -20,7 +20,7 @@ from ccstats import whobatted as WB
 from ccstats import teamreport as TR
 from ccstats import winprob as W
 from ccstats.competitions import shown_name, with_stage
-from ccstats.stats import KIND, counted, ordinal, poss
+from ccstats.stats import begun_in, KIND, counted, ordinal, poss
 from ccstats.competitions import ordered as in_order, section_rank
 
 from . import styleguide as SG
@@ -294,7 +294,7 @@ def _wickets(career, mid: str, row, inns: pd.DataFrame) -> dict:
     par = None
     if len(sec_ids) >= 5:
         p = E.par_by_wicket(career, sec_ids)
-        n_inns = int(career.innings.match_id.isin(sec_ids).sum())
+        n_inns = int(begun_in(career).match_id.isin(sec_ids).sum())
         p = p[p.innings >= 0.3 * n_inns]   # later wickets fall in too few innings for a fair par
         par = [dict(wicket=int(w), par=float(v), innings=int(n)) for w, v, n in zip(p.wicket, p.par, p.innings)]
     big = best = ""

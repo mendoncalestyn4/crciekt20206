@@ -304,7 +304,7 @@ def match_plan(career, ids, me, opp, where_note, mu, cur) -> dict:
         lines = []
         if op["stand"] is not None:
             lines.append(f"Their opening stand averages {op['stand']:.0f} (every side {op['stand_all']:.0f})"
-                         + (f"; most often {op['pair']} ({_n(op['pair_n'], 'stand')}, average {op['pair_avg']:.0f})." if op["pair"] else "."))
+                         + (f"; most often {op['pair']} ({_n(op['pair_n'], 'stand')}, " + (f"average {op['pair_avg']:.0f}" if op["pair_avg"] is not None else "never broken") + ")." if op["pair"] else "."))
         if op["new_ball"]:
             lines.append("Their new ball: " + ", ".join(
                 f"{x['player']} ({_n(x['spells'], 'spell')}, {_n(x['wickets'], 'wicket')}"
@@ -328,7 +328,8 @@ def match_plan(career, ids, me, opp, where_note, mu, cur) -> dict:
                                    lucks=[next(duels) if x.get("got") else None for x in ba]))
             groups.append(dict(title="Your own weak spots", lines=weak_spots(career, ids, me)))
             bp = MP.best_pairs(career, ids, me, mine_side)
-            lines = [f"Opening: {x['pair']}, {x['average']:.0f} a stand ({_n(x['stands'], 'stand')}, best {x['best']})." for x in bp["opening"]]
+            lines = [f"Opening: {x['pair']}, " + (f"average {x['average']:.0f}" if x["average"] is not None else f"{x['runs']:,} runs, never broken") + f" ({_n(x['stands'], 'stand')}, best {x['best']})."
+                     for x in bp["opening"]]
             lines += [f"New ball: {x['pair']}, {x['wpi']:.1f} wickets an innings, economy {x['economy']:.2f} ({_n(x['innings'], 'innings', 'innings')})."
                       for x in bp["new_ball"]]
             if lines:

@@ -579,6 +579,8 @@ def chead(look, got):
     last = ""
     for m in ms:
         o = m.side(team)
+        if o == "N":                 # (nobody won and nobody lost: it neither ends a run nor adds to one)
+            continue
         run = run + 1 if o == last else 1
         last = o
         best_w, best_l = max(best_w, run if o == "W" else 0), max(best_l, run if o == "L" else 0)
@@ -601,8 +603,8 @@ def crest(look, got):
             say = lambda q: " & ".join(f"{x.runs:,}" + ("" if x.all_out else f"/{x.wkts}") for x in m.inns if x.team == q)      # noqa: E731
             look.eq(f"{m.id} scores", (r["us"].replace("d", ""), r["them"].replace("d", "")), (say(team), say(m.other(team))))
         for q in s["streaks"]:
-            outs = {x["outcome"] for x in s["results"][q["start"]: q["end"] + 1]}
-            look.eq("a run is of one kind", outs, {q["o"]})
+            outs = [x["outcome"] for x in s["results"][q["start"]: q["end"] + 1] if x["outcome"] != "NR"]
+            look.eq("a run is of one kind", (set(outs), len(outs)), ({q["o"]}, q["n"]))
     st = b.get("strength")
     if st and st.get("groups"):
         look.eq("every match is against somebody stronger, weaker or level", sum(g["played"] for g in st["groups"]) <= len(ms), True)
@@ -618,7 +620,9 @@ def crest(look, got):
 # ------------------------------------------------------------------ the run
 def every_check() -> dict:
     """All of them, whichever file they're in: {name: (kinds of answer, address, the check)}."""
+    import charts_ahead  # noqa: F401
     import charts_analytics  # noqa: F401
+    import charts_review  # noqa: F401
     import charts_scout  # noqa: F401
     import charts_before  # noqa: F401
     import charts_stands  # noqa: F401
@@ -673,7 +677,7 @@ def one(t, url: str, got, tally: Counter, wrong: list) -> None:
         return
     path = urlparse(url).path
     for n, (_, at, fn) in CHECKS.items():
-        if at and not path.startswith(at):
+        if at and not path.startswith(at.split("?")[0]):
             continue
         try:
             fn(looking(t, url, got, tally, wrong, n), got)

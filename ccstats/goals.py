@@ -469,13 +469,9 @@ def _away_to_come(career, tracked, team: str, fmt: str, year: int) -> list[dict]
 
 def _runs(outcomes: list[str]) -> tuple[int, int]:
     """(longest run of wins, the run going now). A no result doesn't break a run; anything else that isn't a win does."""
-    best = cur = 0
-    for o in outcomes:
-        if o == "NR":
-            continue
-        cur = cur + 1 if o == "W" else 0
-        best = max(best, cur)
-    return best, cur
+    from .stats import result_runs
+    runs = result_runs(outcomes)
+    return max((r["n"] for r in runs if r["o"] == "W"), default=0), runs[-1]["n"] if runs and runs[-1]["o"] == "W" else 0
 
 
 def _run_chance(ps, need: int, now: int) -> float:

@@ -18,7 +18,7 @@ import pandas as pd
 
 from .bygroup import rows_of
 from .insights import first_innings
-from .stats import poss
+from .stats import begun_in, poss
 from .stats import on_day
 
 
@@ -60,7 +60,7 @@ def usual_by_wicket(career, ids, team: str) -> pd.DataFrame:
                               & ((career.matches.home == team) | (career.matches.away == team))].match_id)
     f = career.fow[career.fow.match_id.isin(mids)]
     mine, theirs = f[f.team == team], f[f.team != team]
-    n_inns = career.innings[career.innings.match_id.isin(mids) & (career.innings.team == team)].shape[0]
+    n_inns = begun_in(career)[begun_in(career).match_id.isin(mids) & (begun_in(career).team == team)].shape[0]
     if mine.empty or not n_inns:
         return pd.DataFrame(columns=cols)
     from .extras import usual_falls
@@ -303,8 +303,8 @@ def score_to_aim(career, ids, me: str, opp: str, fits=None) -> dict:
     meet_all = m[((m.home == me) & (m.away == opp)) | ((m.home == opp) & (m.away == me))]
     if length == "multi":
         out["kind"] = "multi"
-        inn = career.innings[career.innings.match_id.isin(meet_all.match_id) & (career.innings.team == me)
-                             & (career.innings.team_innings == 1)]
+        inn = begun_in(career)[begun_in(career).match_id.isin(meet_all.match_id) & (begun_in(career).team == me)
+                             & (begun_in(career).team_innings == 1)]
         for venue in VENUES:
             meet = _at(meet_all, mm, me, venue).sort_values("date", ascending=False, kind="stable")
             games = []
@@ -347,7 +347,7 @@ def score_to_aim(career, ids, me: str, opp: str, fits=None) -> dict:
             res["they_usual"] = int(round(float(a.runs.median()))) if len(a) else None
             res["they_usual_n"] = int(len(a))
         meet = _at(meet_all, mm, me, venue).sort_values("date", ascending=False, kind="stable")
-        inn = career.innings[career.innings.match_id.isin(meet.match_id)]
+        inn = begun_in(career)[begun_in(career).match_id.isin(meet.match_id)]
         # (they did bat first, in a game rain or a tie leaves out here: "never batted first against you" stood over the game itself until 30 December)
         res["they_did"] = bool(((inn.innings_no == 1) & (inn.team == opp)).any())
         res["meetings"] = [dict(id=x, date=on_day(dt), first=_first(inn, x), result=r)

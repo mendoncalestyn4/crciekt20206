@@ -26,7 +26,7 @@ export const COLUMN_WORDS: Record<string, string> = {
   "Away even": "the even-game score away", "Away 70%": "the 70% score away", "Neutral even": "the even-game score on a neutral ground",
   "Neutral 70%": "the 70% score on a neutral ground", "Elo going in": "the team rating just before the match",
   "Thrashing": "won or lost by a big margin for the format", "Comfortable": "a clear but not huge margin", "Scrape": "a close finish",
-  "Avg stand": "the average partnership", "Unbroken": "partnerships still going at the end", "Stands broken (50+)": "partnerships of 50 or more they ended",
+  "Avg stand": "the average partnership", "Runs a stand": "all their runs together over all their stands, unbroken ones too", "Usual there": "what the average pair makes a stand for the same wickets", "Unbroken": "partnerships still going at the end", "Stands broken (50+)": "partnerships of 50 or more they ended",
   "Chased (won/played)": "chases won of chases played", "Defended (won/played)": "totals defended of times defending",
   "Rating at the end": "the team rating at the end of the season", "Near the top": "seasons near the top of the team ratings",
 };

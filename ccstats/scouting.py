@@ -467,7 +467,7 @@ def _last_side(career, ids) -> pd.DataFrame:
 
 def own_numbers(career, team: str, target: str) -> pd.DataFrame:
     """Your players' own numbers in the target competition over its last two seasons (no conversion: it's the real
-    thing), settled the same way, with their roles."""
+    thing), settled the same way, with their roles: whoever is still yours (stillplaying.theirs: a league's last two seasons on the cards can be three years apart)."""
     return _memo(career, ("own", team, target), lambda: _own_numbers(career, team, target))
 
 
@@ -484,6 +484,8 @@ def _own_numbers(career, team: str, target: str) -> pd.DataFrame:
                                 matches=("match_id", "nunique"))
     d = b.add_prefix("bat_").join(k.add_prefix("bowl_"), how="outer").fillna(0)
     d = _settled(d, _base(career, ids), kind, "bat_runs", "bat_balls", "bowl_runs", "bowl_balls")
+    from .stillplaying import theirs
+    d = d[d.index.isin(theirs(career, ids, team))]
     roles = role_labels(career, mine, kind, min_matches=1).set_index("player")
     d = d.join(roles[["role", "usual_position"]], how="left")
     d["keeper"] = d.index.isin(keepers_for(career, team))

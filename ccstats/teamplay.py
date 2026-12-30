@@ -14,7 +14,7 @@ from __future__ import annotations
 import numpy as np
 import pandas as pd
 
-from .stats import KIND, a_an, average, bars_for, series_winners, win_pct
+from .stats import begun_in, KIND, a_an, average, bars_for, series_winners, win_pct
 
 GAME_COLUMNS = ["match_id", "date", "section", "event", "season", "format", "kind", "knockout", "stage", "series_id",
                 "team", "opponent", "venue", "outcome", "batted_first", "first_score", "target", "own_first",
@@ -57,7 +57,7 @@ def _games(career, ids) -> pd.DataFrame:
     m = career.matches[career.matches.match_id.isin(ids)]
     if m.empty:
         return _typed(pd.DataFrame(columns=GAME_COLUMNS))
-    inn = career.innings[career.innings.match_id.isin(m.match_id)]
+    inn = begun_in(career)[begun_in(career).match_id.isin(m.match_id)]
     first = inn[inn.innings_no == 1].set_index("match_id")
     own_first = inn[inn.team_innings == 1].set_index(["match_id", "team"]).runs
     # (looked up as plain dictionaries: the first of any repeated key, as a table's .get would give a Series)
@@ -183,7 +183,7 @@ def target_buckets(career, ids, team: str = "") -> pd.DataFrame:
         return pd.DataFrame()
     multi = is_multi(g)
     if multi:
-        inn = career.innings[career.innings.match_id.isin(g.match_id)]
+        inn = begun_in(career)[begun_in(career).match_id.isin(g.match_id)]
         last = inn[inn.innings_no == 4].set_index("match_id")
         before = inn[inn.innings_no < 4].groupby(["match_id", "team"]).runs.sum()
         rows = []
@@ -319,7 +319,7 @@ def opening_starts(career, ids) -> pd.DataFrame:
     """Each team's first innings of each match with its opening stand, and the result."""
     from . import partnerships as P
     g = games(career, ids)
-    inn = career.innings[career.innings.match_id.isin(ids) & (career.innings.team_innings == 1)]
+    inn = begun_in(career)[begun_in(career).match_id.isin(ids) & (begun_in(career).team_innings == 1)]
     s = P.stands(career, ids)
     open_ = s[s.wicket == 1].set_index(["match_id", "innings_no"]).runs
     inn = inn.assign(opening=[open_.get((a, b), np.nan) for a, b in zip(inn.match_id, inn.innings_no)])
@@ -504,7 +504,7 @@ def situations(career, ids, team: str) -> pd.DataFrame:
 
 def innings_by_number(career, ids) -> pd.DataFrame:
     """Runs per wicket, average total and run rate in the 1st, 2nd, 3rd and 4th innings (multi-day games)."""
-    inn = career.innings[career.innings.match_id.isin(ids)]
+    inn = begun_in(career)[begun_in(career).match_id.isin(ids)]
     m = career.matches[career.matches.match_id.isin(ids)]
     multi = m[m.format.map(KIND) == "multi"].match_id
     inn = inn[inn.match_id.isin(multi)]
@@ -522,7 +522,7 @@ def innings_by_number(career, ids) -> pd.DataFrame:
 
 def follow_on_and_declarations(career, ids, team: str = "") -> pd.DataFrame:
     """Results when a side enforced the follow-on, and when a side declared (by innings)."""
-    inn = career.innings[career.innings.match_id.isin(ids)].sort_values(["match_id", "innings_no"])
+    inn = begun_in(career)[begun_in(career).match_id.isin(ids)].sort_values(["match_id", "innings_no"])
     g = games(career, ids).set_index(["match_id", "team"]).outcome
     rows = []
     for mid, x in inn.groupby("match_id"):
@@ -686,7 +686,7 @@ def chase_comfort(career, ids) -> pd.DataFrame:
             "avg_wickets_in_hand"]
     if m.empty:
         return pd.DataFrame(columns=cols)
-    inn = career.innings[career.innings.match_id.isin(m.match_id)].set_index(["match_id", "team"])
+    inn = begun_in(career)[begun_in(career).match_id.isin(m.match_id)].set_index(["match_id", "team"])
     rows = []
     for r in m.itertuples():
         balls = inn.balls.get((r.match_id, r.winner))

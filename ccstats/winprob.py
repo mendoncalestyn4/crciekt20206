@@ -12,7 +12,7 @@ import numpy as np
 import pandas as pd
 
 from . import winmodel as WM
-from .stats import counted, KIND, never_began
+from .stats import begun_in, counted, KIND, never_began
 from .stats import a_an, poss, series_winners
 from .bygroup import of_match
 
@@ -163,7 +163,7 @@ def first_innings_lead(career, ids) -> pd.DataFrame:
     """For each size of first-innings lead: how often the side with the lead won, drew, lost and tied. (Ties were left out here and counted
     on the tab First-innings lead: a lead of 1–49 won 47% of 64 on the one and 46% of 65 on the other, 30 December.)"""
     m = career.matches[career.matches.match_id.isin(ids) & career.matches.result_type.isin(["win", "draw", "tie"])]
-    inn = career.innings[career.innings.match_id.isin(m.match_id) & (career.innings.team_innings == 1)]
+    inn = begun_in(career)[begun_in(career).match_id.isin(m.match_id) & (begun_in(career).team_innings == 1)]
     first = inn.pivot_table(index="match_id", columns="team", values="runs", aggfunc="sum")
     rows = []
     for r in m.itertuples():

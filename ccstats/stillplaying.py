@@ -96,6 +96,24 @@ def gone(career, team: str, ids=None) -> frozenset[str]:
     return on_career(career, ("gone_to_another", team, ids_key(ids) if ids is not None else None), make)
 
 
+def theirs(career, ids, team: str) -> frozenset[str]:
+    """Whose names a page about the next match may give for a side: everybody who has played for it in one of these competitions in the two years before its last match there, and isn't with
+    another side since (12 seasons in, "Key wicket" and "Go after" named players eight to thirteen years gone: 30 December). `ids`: the matches looked at, so an old season's page keeps the
+    side of that season."""
+    from .keep import ids_key, on_career
+
+    def make():
+        m = career.matches[career.matches.match_id.isin(set(ids)) & ((career.matches.home == team) | (career.matches.away == team))]
+        when, sec = dict(zip(m.match_id, m.date)), dict(zip(m.match_id, m.section))
+        b = career.batting[(career.batting.team == team) & career.batting.match_id.isin(when)][["match_id", "player"]]
+        if b.empty:
+            return frozenset()
+        b = b.assign(date=b.match_id.map(when), section=b.match_id.map(sec))
+        end = b.groupby("section").date.transform("max")
+        return frozenset(b.player[~((end - b.date).dt.days > LONG)]) - gone(career, team, ids)
+    return on_career(career, ("theirs_now", team, ids_key(ids)), make)
+
+
 def fresh(career, section: str, other: str, team: str = "") -> bool:
     """Whether another competition's scorecards are recent enough to say who could come into this side here."""
     return bool((day_of(career, section, team) - day_of(career, other)).days <= LONG)

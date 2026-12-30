@@ -23,7 +23,7 @@ from __future__ import annotations
 import numpy as np
 import pandas as pd
 
-from .stats import Scope, player_tables
+from .stats import begun_in, Scope, player_tables
 
 DECAY = 0.9
 MIN_INNINGS = 5
@@ -127,7 +127,7 @@ def win_sizes(career, m: pd.DataFrame) -> dict[str, float]:
     to spare was no closer than one with eight wickets and none)."""
     from .matchstory import BALLS
     from .stats import KIND
-    last = career.innings[career.innings.match_id.isin(set(m.match_id))].sort_values("innings_no", kind="stable").groupby("match_id").balls.last()
+    last = begun_in(career)[begun_in(career).match_id.isin(set(m.match_id))].sort_values("innings_no", kind="stable").groupby("match_id").balls.last()
     kind, quota, won = m.format.map(KIND).fillna("one"), m.format.map(BALLS).astype(float), m.winner.fillna("") != ""
     left = ((quota - m.match_id.map(last)).clip(lower=0) / quota).fillna(0)
     by_wickets = np.where((kind != "multi") & quota.notna() & ~m.rain.fillna(False).astype(bool), m.margin_wickets / 10 + 4 * left, m.margin_wickets / 6)
@@ -537,7 +537,7 @@ def team_totals(career, ids, upto=None) -> pd.DataFrame:
     played = pd.concat([m.home, m.away]).value_counts()
     b = career.batting[career.batting.match_id.isin(mids) & career.batting.did_bat]
     runs = b.groupby("team").runs.sum()
-    inn = career.innings[career.innings.match_id.isin(mids)]
+    inn = begun_in(career)[begun_in(career).match_id.isin(mids)]
     wkts = inn.groupby("opposition").wickets.sum()      # the wickets each side took: its opponents' innings
     d = pd.DataFrame({"team": played.index, "matches": played.values.astype(int)})
     d["runs"] = d.team.map(runs).fillna(0).astype(int)

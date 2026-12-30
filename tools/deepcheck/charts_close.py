@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import math
+import re
 from collections import Counter, defaultdict
 
 from charts import check, ordinal, per
@@ -232,6 +233,9 @@ def pairs(look, got):
             q = r["player"]
             look.eq(f"{q} {part['what']}", (r["now"], r["innings"], r["before"], r["innings_before"]), (*now[q], *was.get(q, [0, 0])))
             look.eq(f"{q} the change", (r["change"], r["new"]), (now[q][0] - was.get(q, [0, 0])[0], q not in was))
+        if not BEFORE and (g := re.search(r"(?:^|; )([^;]+?) took the biggest step up with the " + ("bat" if part["what"] == "runs" else "ball"), p["tell"], re.I)):
+            up = {q["player"]: q["change"] for q in part["rows"] if q["innings_before"] and q["now"] / q["innings"] > q["before"] / q["innings_before"]}
+            look.eq(f"the biggest step up, {part['what']}", up.get(g[1]), max(up.values(), default=None))
         vals = [r["now"] for r in part["rows"]]
         look.eq(f"the most {part['what']} first", vals, sorted(vals, reverse=True))
         # nobody with more is left out, unless they're there for the other job (a bowler's runs, a batter's wickets)

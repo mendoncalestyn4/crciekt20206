@@ -13,7 +13,7 @@ import numpy as np
 import pandas as pd
 
 from .records import by_played
-from .stats import counted, KIND, series_score
+from .stats import begun_in, counted, KIND, series_score
 
 BARS = {"t20": dict(runs=1500, wickets=75, pom=10), "one": dict(runs=2500, wickets=100),
         "multi": dict(runs=4000, wickets=150)}
@@ -203,7 +203,7 @@ def _firsts(career, team: str) -> pd.DataFrame:
 
     opp = m.away.where(m.home == team, m.home)
     m = m.assign(opp=opp, won=m.winner == team)
-    inns = career.innings[career.innings.match_id.isin(m.match_id)]
+    inns = begun_in(career)[begun_in(career).match_id.isin(m.match_id)]
     by_id = m.set_index("match_id")
     margin = lambda r: (f"by {counted(r.margin_runs, 'run')}" if pd.notna(r.margin_runs) and r.margin_runs and not r.innings_win   # noqa: E731
                         else f"by an innings and {counted(r.margin_runs, 'run')}" if r.innings_win and pd.notna(r.margin_runs)

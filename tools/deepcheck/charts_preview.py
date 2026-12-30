@@ -160,9 +160,10 @@ def about(look, got):
             x = each[r[0]]
             w = lambda ids: per(sum(res[i] == "W" for i in ids), sum(res[i] in "WLD" for i in ids), 100)      # noqa: E731
             a, z = w([i for i, v in x.items() if v >= DECENT[kind]]), w([i for i, v in x.items() if v < DECENT[kind]])
-            look.eq(f"{r[0]} matches", r[1], len(x))
-            look.text(f"{r[0]} when", r[2], a, 0, "%")
-            look.text(f"{r[0]} when not", r[3], z, 0, "%")
+            look.eq(f"{r[0]} matches and good ones", (r[1], r[2]), (len(x), sum(v >= DECENT[kind] for v in x.values())))
+            look.text(f"{r[0]} when", r[3], a, 0, "%")
+            look.text(f"{r[0]} when not", r[4], z, 0, "%")
+            look.text(f"{r[0]} gap", r[5], a - z, 0)
     a = b.get("attack")
     if a and a.get("rows"):
         by = defaultdict(list)

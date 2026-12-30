@@ -15,7 +15,7 @@ from __future__ import annotations
 
 import pandas as pd
 
-from .stats import counted, a_an, series_winners
+from .stats import begun_in, counted, a_an, series_winners
 from .stats import on_day
 
 LEAD_BANDS = [(1, 49, "1–49"), (50, 99, "50–99"), (100, 199, "100–199"), (200, 10_000, "200 or more")]
@@ -29,7 +29,7 @@ def _leads(career, ids) -> pd.DataFrame:
     """Each multi-day match with both first innings: leader, lead, and how it ended for the leader (W / D / L; a tie is neither won nor lost, so it's left out, as in every
     win percentage: until 25 December one was called drawn here)."""
     m = career.matches[career.matches.match_id.isin(set(ids)) & career.matches.result_type.isin(["win", "draw", "tie"])]      # (a tie is a game with a lead too: left out until 30 December)
-    inn = career.innings[career.innings.match_id.isin(set(m.match_id))]
+    inn = begun_in(career)[begun_in(career).match_id.isin(set(m.match_id))]
     one = inn[inn.innings_no == 1].set_index("match_id")
     two = inn[inn.innings_no == 2].set_index("match_id")
     both = one.index.intersection(two.index)

@@ -646,11 +646,14 @@ def _arc(career, ticked, mine, team="") -> dict:
             chart["none"] = (f"Not enough players with {ARC.LEAST}+ innings in two seasons in a row yet "
                              f"({ARC.MIN_PLAYERS} needed for each step).")
         else:
-            big = max(((ln["name"], p) for ln in lines for p in ln["points"][1:]), key=lambda x: abs(x[1]["v"]))
+            # (from steps enough players took: "+12.5 by the 13th season" was three of them, 30 December)
+            steps = [(ln["name"], p) for ln in lines for p in ln["points"][1:]]
+            enough = min(10, max(p["players"] for _, p in steps))
+            big = max((x for x in steps if x[1]["players"] >= enough), key=lambda x: abs(x[1]["v"]))
             chart.update(**SG.lines(
                 f"How {title.lower()} usually changes over a career in {where}: the average change from each season to the "
                 f"next, added up from the 1st season ({unit}).",
-                f"{big[0]}: {big[1]['text']} by the {big[1]['label']}",
+                f"{big[0]}: {big[1]['text']} by the {big[1]['label']} (from {counted(big[1]['players'], 'player')})",
                 "Tells you whether a young player's dip is normal, whether your stars are at the age they usually peak, "
                 "and who is beating the usual curve.", best_label="Biggest change"))
         out["arc_charts"].append(chart)

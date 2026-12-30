@@ -14,7 +14,7 @@ from . import insights as I
 from . import teamplay as TP
 from . import together as TG
 from . import whatfor as WF
-from .stats import Scope, player_tables
+from .stats import begun_in, Scope, player_tables
 
 BAND = 10            # % of the usual total in one band
 NEAR = 5             # and either side of the share asked about
@@ -189,7 +189,7 @@ def innings_by_number(career, ids) -> pd.DataFrame:
     each = []
     for _, own in TG.apart(career, ids):
         d = TP.innings_by_number(career, own)
-        inn = career.innings[career.innings.match_id.isin(set(own))]
+        inn = begun_in(career)[begun_in(career).match_id.isin(set(own))]
         usual = inn.runs.sum() / max(inn.wickets.sum(), 1)
         if len(d) and usual:
             w = inn.groupby("innings_no").wickets.sum()

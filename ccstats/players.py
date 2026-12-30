@@ -17,7 +17,7 @@ import pandas as pd
 
 from .bygroup import each, most_often, of_match, of_matches, of_player, places, rows_of
 from .keep import _for_these
-from .stats import KIND, average, bars_for, win_pct
+from .stats import begun_in, KIND, average, bars_for, win_pct
 
 SHRINK = {"t20": 8, "one": 6, "multi": 5}  # dismissals of "average" added when settling an average
 RELIABLE = {"t20": 15, "one": 12, "multi": 10}  # dismissals before an average is called reliable
@@ -64,7 +64,7 @@ def _result_of(career, frame: pd.DataFrame) -> pd.Series:
 def _all_innings(career) -> pd.DataFrame:
     b = career.batting[career.batting.did_bat]
     m = career.matches.set_index("match_id")
-    tot = career.innings.set_index(["match_id", "innings_no"]).runs
+    tot = begun_in(career).set_index(["match_id", "innings_no"]).runs
     b = b.assign(date=b.match_id.map(m.date), season=b.match_id.map(m.season), section=b.match_id.map(m.section),
                  result=_result_of(career, b),
                  team_total=tot.reindex(pd.MultiIndex.from_arrays([b.match_id, b.innings_no])).to_numpy())
@@ -600,7 +600,7 @@ def adjusted_averages(career, ids, min_innings: int = 5) -> pd.DataFrame:
     innings to stand on its own).  Tagged 'reliable' once there are enough dismissals."""
     kind = kind_of_ids(career, ids)
     inn = innings(career, ids)
-    allinn = career.innings[career.innings.match_id.isin(ids)]
+    allinn = begun_in(career)[begun_in(career).match_id.isin(ids)]
     conceded = allinn.groupby("opposition").agg(r=("runs", "sum"), w=("wickets", "sum"))
     rpw = allinn.runs.sum() / max(allinn.wickets.sum(), 1)
     attack = (conceded.r / conceded.w.replace(0, np.nan)).fillna(rpw)  # runs per wicket each side's bowlers give away
@@ -624,7 +624,7 @@ def adjusted_bowling(career, ids, min_innings: int = 5) -> pd.DataFrame:
     a side that scores more per wicket are worth more), and settled."""
     kind = kind_of_ids(career, ids)
     sp = spells(career, ids)
-    allinn = career.innings[career.innings.match_id.isin(ids)]
+    allinn = begun_in(career)[begun_in(career).match_id.isin(ids)]
     scored = allinn.groupby("team").agg(r=("runs", "sum"), w=("wickets", "sum"))
     rpw = allinn.runs.sum() / max(allinn.wickets.sum(), 1)
     bat = (scored.r / scored.w.replace(0, np.nan)).fillna(rpw)
@@ -655,7 +655,7 @@ def what_wins(career, ids) -> pd.DataFrame:
     m = career.matches[career.matches.match_id.isin(ids) & (career.matches.winner != "")]
     if m.empty:
         return pd.DataFrame(columns=["measure", "games", "won_pct", "better"])
-    inn = career.innings[career.innings.match_id.isin(m.match_id)]
+    inn = begun_in(career)[begun_in(career).match_id.isin(m.match_id)]
     bat = career.batting[career.batting.match_id.isin(m.match_id) & career.batting.did_bat]
     bowl = career.bowling[career.bowling.match_id.isin(m.match_id)]
     st_ = P.stands(career, m.match_id)
@@ -690,12 +690,15 @@ def expected_wins(career, ids) -> pd.DataFrame:
     """Pythagorean expected wins: each team's share of runs (per wicket in
     multi-day cricket) turned into an expected win %, with the power that fits
     these matches best.  Wins above expected = luck in close games, or knowing
-    how to win them."""
+    how to win them.  Out of the games one of the two sides won (`decided`): a draw
+    was won by nobody, so nobody was due it (counted as a game to win, every draw
+    was bad luck for both sides: with 20 of 62 drawn, all six sides of a Sheffield
+    Shield had "won fewer than they deserve", until 30 December)."""
     from .teamplay import games, record
     g = games(career, ids)
     if g.empty:
         return pd.DataFrame(columns=["team", "played", "decided", "won", "expected", "luck", "win_pct", "expected_pct"])
-    inn = career.innings[career.innings.match_id.isin(ids)]
+    inn = begun_in(career)[begun_in(career).match_id.isin(ids)]
     multi = (g.kind == "multi").mean() > 0.5
     rows = []
     made: dict = {}             # {a match: [(side, runs, wickets) of each innings]}
@@ -707,9 +710,9 @@ def expected_wins(career, ids) -> pd.DataFrame:
         if multi:
             rf, ra = rf / max(wf, 1), ra / max(wa, 1)
         rec = record(t)
-        if rec["decided"] and ra > 0:       # (a side with nothing but ties and washouts has nothing to expect: "won 0 of 0, expected nan" until 25 December)
-            rows.append(dict(team=team, played=rec["played"], decided=rec["decided"], won=rec["won"],
-                             win_pct=rec["win_pct"], rf=rf, ra=ra))
+        n = rec["won"] + rec["lost"]
+        if n and ra > 0:       # (a side with nothing but ties, draws and washouts has nothing to expect: "won 0 of 0, expected nan" until 25 December)
+            rows.append(dict(team=team, played=rec["played"], decided=n, won=rec["won"], win_pct=rec["won"] / n * 100, rf=rf, ra=ra))
     if not rows:
         return pd.DataFrame(columns=["team", "played", "decided", "won", "expected", "luck", "win_pct", "expected_pct"])
     d = pd.DataFrame(rows)
@@ -958,7 +961,9 @@ def knocking(career, ids, team: str, share: float = 0.4, job=None) -> pd.DataFra
     """Players who played under `share` of the team's games here but did well
     when they did: runs per innings or wickets per innings above the team's
     regulars' (more games) median. `job`: a player's name to "bat", "bowl" or "both", what they're in a side for: a bowler is
-    here on wickets alone and a batter on runs alone (the owner, 23 December: "the bowlers get bowlers stats only")."""
+    here on wickets alone and a batter on runs alone (the owner, 23 December: "the bowlers get bowlers stats only"), and so is the bar: a bowler is held
+    against the regular bowlers (with the batters who send down an odd over among them, "regulars" took 0.3 wickets an innings and every bowler on the
+    fringe beat that, until 30 December). A side with no regular at that job (they take turns): everybody who does it for them."""
     tm = career.matches[career.matches.match_id.isin(ids) & ((career.matches.home == team) | (career.matches.away == team))]
     n = len(tm)
     if not n:
@@ -970,18 +975,23 @@ def knocking(career, ids, team: str, share: float = 0.4, job=None) -> pd.DataFra
     wpi = w.groupby("player").wickets.mean()
     regular = games[games >= n * share].index
     # the regulars who batted (or bowled): one who never did has no figure to set the bar (all their games abandoned)
-    bar_r = rpi.reindex(regular).dropna().median()
-    bar_w = wpi.reindex(regular).dropna().median()
+    does_ = {p: job(p) if job else "both" for p in games.index}
+    bars = {}
+    for what, per, other in (("bat", rpi, "bowl"), ("bowl", wpi, "bat")):
+        at_it = [p for p in per.index if does_.get(p) != other]
+        those = [p for p in at_it if p in set(regular)]
+        bars[what] = (per.reindex(those or at_it).dropna().median(), "regulars" if those else "the side's " + ("batters" if what == "bat" else "bowlers"))
+    (bar_r, r_who), (bar_w, w_who) = bars["bat"], bars["bowl"]
     rows = []
     for p, k in games.items():
         if k >= n * share:
             continue
-        why, does = [], job(p) if job else "both"
+        why, does = [], does_[p]
         r, wk = rpi.get(p, np.nan) if does != "bowl" else np.nan, wpi.get(p, np.nan) if does != "bat" else np.nan
         if np.isfinite(r) and np.isfinite(bar_r) and r > bar_r and b[(b.player == p) & b.did_bat].shape[0] >= 1:
-            why.append(f"{r:.1f} runs an innings (regulars {bar_r:.1f})")
+            why.append(f"{r:.1f} runs an innings ({r_who} {bar_r:.1f})")
         if np.isfinite(wk) and np.isfinite(bar_w) and wk > bar_w:
-            why.append(f"{wk:.1f} wickets an innings (regulars {bar_w:.1f})")
+            why.append(f"{wk:.1f} wickets an innings ({w_who} {bar_w:.1f})")
         if why:
             rows.append(dict(player=p, games=int(k), runs_per_inns=r, wkts_per_inns=wk, why=" · ".join(why)))
     return pd.DataFrame(rows, columns=["player", "games", "runs_per_inns", "wkts_per_inns", "why"]) \

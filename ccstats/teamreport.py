@@ -11,7 +11,7 @@ import pandas as pd
 
 from . import fixtures as FX
 from .playerdeep import match_impact
-from .stats import average, counted, series_score, win_pct
+from .stats import begun_in, average, counted, series_score, win_pct
 from .bygroup import of_match
 
 
@@ -41,7 +41,7 @@ def _figures(career, ids, team: str) -> pd.DataFrame:
     spells = spells.assign(x=[f"{x.wickets}/{x.runs} ({over(int(x.balls))} ov)" for x in spells.itertuples()]).groupby(["match_id", "player"], sort=False).x.agg(" & ".join).rename("bowl_said").reset_index()
     d = d.merge(said, on=["match_id", "player"], how="left").merge(spells, on=["match_id", "player"], how="left")
     d = d.merge(bat, on=["match_id", "player"], how="left").merge(bowl, on=["match_id", "player"], how="left")
-    d = d.fillna({"balls_faced": 0, "balls_bowled": 0, "bat_said": "", "bowl_said": ""})
+    d = d.astype({"bat_said": object, "bowl_said": object}).fillna({"balls_faced": 0, "balls_bowled": 0, "bat_said": "", "bowl_said": ""})          # (nobody batted: the column was one of numbers)
     d["balls_faced"] = d.balls_faced.astype(int)
     d["balls_bowled"] = d.balls_bowled.astype(int)
     d["out"] = d.out.eq(True)   # didn't bat: not out (eq, not fillna: pandas warns about filling a mixed column)
@@ -139,7 +139,7 @@ def series_review(career, match_ids, team: str, earlier: int = 3) -> dict | None
     # the side's series before this one in the format
     def team_line(mids) -> dict:
         g = m[m.match_id.isin(mids)]
-        inn = career.innings[career.innings.match_id.isin(mids)]
+        inn = begun_in(career)[begun_in(career).match_id.isin(mids)]
         mine, theirs = inn[inn.team == team], inn[inn.team != team]
         won, lost, _ = series_score(g, team)       # (the series' score: a super-over win counts)
         return dict(games=len(g), won=won, lost=lost,

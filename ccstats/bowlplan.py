@@ -14,6 +14,7 @@ import numpy as np
 from . import jobs as J
 from . import worth as W
 from .competitions import HUNDRED
+from .stats import begun_in
 
 # over by over for five bowlers A (new ball) to E, nobody twice running, everybody's full spell: 20 overs, 50 overs, and a
 # Hundred's twenty sets of five balls
@@ -67,7 +68,7 @@ def plan(career, section: str, team: str, players: list[str] | None = None) -> d
     jobs = ["New ball", "New ball", "First change", "First change", "Then"]
     hundred = bool(len(m)) and m.format.iloc[0] == HUNDRED
     if kind == "multi":
-        i = career.innings[career.innings.match_id.isin(set(m.match_id)) & (career.innings.balls > 0)]
+        i = begun_in(career)[begun_in(career).match_id.isin(set(m.match_id)) & (begun_in(career).balls > 0)]
         length = float(i[i.all_out.astype(bool)].balls.mean() / 6) if i.all_out.any() else 90.0
         share = np.array(SPELL[:len(line)])
         balls = [int(round(x)) * 6 for x in share / share.sum() * length]

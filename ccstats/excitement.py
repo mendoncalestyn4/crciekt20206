@@ -40,7 +40,7 @@ import pandas as pd
 
 from . import winmodel as WM
 from . import winprob as W
-from .stats import a_an, bars_for, counted, often, poss, round_half, series_score, series_winner
+from .stats import begun_in, a_an, bars_for, counted, often, poss, round_half, series_score, series_winner
 
 START, DRAMA, STAKES, SHOW = 1.0, 9.2, 1.0, 0.5
 FINISH, TWISTS, COMEBACK = 0.74, 0.5, 0.62        # how much of the drama each can make up on its own
@@ -337,7 +337,7 @@ def rate(career, ids) -> pd.DataFrame:
         return pd.DataFrame(columns=RATING_COLUMNS)
     kind = W.kind_of_ids(career, ids)
     of = set(m.match_id)
-    inns = {k: g for k, g in career.innings[career.innings.match_id.isin(of)].sort_values("innings_no", kind="stable").groupby("match_id")}
+    inns = {k: g for k, g in begun_in(career)[begun_in(career).match_id.isin(of)].sort_values("innings_no", kind="stable").groupby("match_id")}
     falls: dict = {}
     fow = career.fow[career.fow.match_id.isin(of)].sort_values("wicket", kind="stable")
     for mid, no, wk, sc in zip(fow.match_id, fow.innings_no, fow.wicket, fow.score):

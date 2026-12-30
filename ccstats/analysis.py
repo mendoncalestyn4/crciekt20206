@@ -13,7 +13,7 @@ import numpy as np
 import pandas as pd
 
 from .bygroup import Grouped, beside_match, got_out, of_matches, of_player, rows_of
-from .stats import begun, win_pct
+from .stats import begun_in, win_pct
 
 _UNDECIDED = {"draw": "drawn", "tie": "tied"}
 MATCH_COLS = ["match_id", "date", "season", "section", "format", "home", "away", "winner", "result_type", "neutral",
@@ -296,7 +296,7 @@ def team_matches(career, ids, team: str) -> pd.DataFrame:
     m["venue"] = np.where(m.neutral, "neutral", np.where(m.home == team, "home", "away"))
     m["outcome"] = np.select([m.winner == team, m.winner == m.opponent, m.result_type == "draw", m.result_type == "tie"],
                              ["W", "L", "D", "T"], "NR")
-    inn = career.innings[career.innings.match_id.isin(m.match_id)]
+    inn = begun_in(career)[begun_in(career).match_id.isin(m.match_id)]
     for side, label in ((True, "for"), (False, "against")):
         x = inn[(inn.team == team) == side].groupby("match_id")
         m[f"runs_{label}"] = m.match_id.map(x.runs.sum())
@@ -316,23 +316,16 @@ def team_record(tm: pd.DataFrame) -> dict:
 
 
 def streaks(outcomes: list[str]) -> dict:
-    """Current streak and the longest winning / losing runs."""
-    best_w = best_l = run = 0
-    last = None
-    for o in outcomes:
-        run = run + 1 if o == last else 1
-        last = o
-        if o == "W":
-            best_w = max(best_w, run)
-        if o == "L":
-            best_l = max(best_l, run)
-    current = (last, run) if last else (None, 0)
-    return {"current": current, "longest_win": best_w, "longest_loss": best_l, "last5": outcomes[-5:]}
+    """Current streak and the longest winning / losing runs (stats.result_runs)."""
+    from .stats import result_runs
+    runs = result_runs(outcomes)
+    most = lambda o: max((r["n"] for r in runs if r["o"] == o), default=0)          # noqa: E731
+    return {"current": (runs[-1]["o"], runs[-1]["n"]) if runs else (None, 0), "longest_win": most("W"), "longest_loss": most("L"), "last5": outcomes[-5:]}
 
 
 def opening_partnerships(career, ids, team: str) -> pd.DataFrame:
     """Opening stands with the two openers' names (positions 1 and 2)."""
-    inn = career.innings[career.innings.match_id.isin(ids) & (career.innings.team == team)]
+    inn = begun_in(career)[begun_in(career).match_id.isin(ids) & (begun_in(career).team == team)]
     inn = inn[(inn.balls > 0) | (inn.runs > 0) | (inn.wickets > 0)]           # (an innings that never began has no opening stand, as in partnerships.py)
     bat = career.batting.set_index(["match_id", "innings_no", "position"]).player
     fow1 = career.fow[career.fow.wicket == 1].set_index(["match_id", "innings_no"]).score
@@ -369,7 +362,7 @@ def collapses(career, ids, team: str, wickets: int = 4, runs: int = 30) -> pd.Da
 def _collapses(career, ids, team: str, wickets: int = 4, runs: int = 30) -> pd.DataFrame:
     """Innings where the team lost `wickets` or more for `runs` or fewer (the
     longest such run in each innings)."""
-    inn = career.innings[career.innings.match_id.isin(ids) & (career.innings.team == team)]
+    inn = begun_in(career)[begun_in(career).match_id.isin(ids) & (begun_in(career).team == team)]
     # (only these matches' falls: grouping the whole career's was most of the time for one match)
     fow = career.fow[career.fow.match_id.isin(inn.match_id)].groupby(["match_id", "innings_no"])
     out = []
@@ -564,7 +557,7 @@ def nrr_innings(career, ids) -> pd.DataFrame:
                        & (career.matches.result_type != "no result")]
     if m.empty:
         return pd.DataFrame(columns=NRR_COLUMNS)
-    inn = career.innings[career.innings.match_id.isin(m.match_id)].sort_values(["match_id", "innings_no"])
+    inn = begun_in(career)[begun_in(career).match_id.isin(m.match_id)].sort_values(["match_id", "innings_no"])
     bw = career.bowling[career.bowling.match_id.isin(m.match_id)]
     most = bw.groupby(["match_id", "innings_no"]).balls.max()  # the most balls any one bowler sent down
     # (plain dictionaries, one pass over each table: a match's details, its innings in order)
@@ -636,7 +629,7 @@ def team_table(career, ids, venue: str = "all") -> pd.DataFrame:
                                 drawn=("drawn", "sum"), tied=("tied", "sum"), limited=("limited", "all"))
     whole = sides[(sides.result_type != "no result") & ~sides._rain.astype(bool)][["match_id", "_team"]]
     keys = sides[["match_id", "_team"]]
-    inn = begun(career.innings[career.innings.match_id.isin(ids)])[["match_id", "team", "opposition", "innings_no", "runs", "wickets", "balls"]]
+    inn = begun_in(career)[begun_in(career).match_id.isin(ids)][["match_id", "team", "opposition", "innings_no", "runs", "wickets", "balls"]]
     bat = inn.merge(keys, left_on=["match_id", "team"], right_on=["match_id", "_team"])
     bowl = inn.merge(keys, left_on=["match_id", "opposition"], right_on=["match_id", "_team"])
     first = bat[bat.innings_no == 1].merge(whole, on=["match_id", "_team"])

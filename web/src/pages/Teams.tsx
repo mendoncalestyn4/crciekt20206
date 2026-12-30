@@ -140,7 +140,7 @@ function Body({ tab, b, team, keep, race, scope }: { tab: string; b: TeamBody; t
         {va.formats.length < 2 && <div className="note">Tick more formats at the top to see them side by side, with a table of the same measures in each.</div>}</Tile>
       {va.table && <Tile span={12} title="The same measures, in every format" right="against the average side of each" note={NT.table(va, team)}><EveryFormat d={va} /><Explain {...three(va.table)} /></Tile>}</>
       : <Tile span={12} title="Against the average side">{m.vs_average ? <Missing why={m.vs_average} /> : <div className="plain">{va?.none ?? "No matches yet."}</div>}</Tile>}
-    <Tile span={12} title="Runs of results" right="every match in order" note={chartNote(b.streaks, <>Every match in the order played: a green square won, red lost, grey drawn, tied or no result. The longest winning and losing runs are marked, and the run they're on now is at the end.</>)}>
+    <Tile span={12} title="Runs of results" right="every match in order" note={chartNote(b.streaks, <>Every match in the order played: a green square won, red lost, grey drawn, tied or no result. The longest winning and losing runs are marked, and the run they're on now is at the end. A draw or a tie ends a run; a match without a result is skipped.</>)}>
       {b.streaks ? <><Streaks cal={b.streaks} /><Explain {...three(b.streaks)} /></>
         : m.streaks ? <Missing why={m.streaks} /> : <div className="plain">No matches yet.</div>}</Tile>
     <Tile span={12} title="What should have happened, and what did" right="against stronger and weaker sides" note={b.strength ? NT.expected(b.strength, team) : undefined}>

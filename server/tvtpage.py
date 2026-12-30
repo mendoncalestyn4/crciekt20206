@@ -12,7 +12,7 @@ import pandas as pd
 from ccstats import analysis as A
 from ccstats import teamlook as TL
 from ccstats import teamplay as TP
-from ccstats.stats import as_read, as_word, counted, many_times, on_usual, player_tables, poss, signed_num
+from ccstats.stats import begun_in, as_read, as_word, counted, many_times, on_usual, player_tables, poss, signed_num
 
 from . import styleguide as SG
 from . import versuslook as VLK
@@ -89,7 +89,7 @@ def page(career, section: str, season: str, a: str, b: str, which: str, ground: 
         return SG.clean(out)
     # (a match abandoned without a ball bowled has no players to compare: found on the owner's save, the Super Smash's
     # only meeting at one side's ground, washed out, gave "nan% of Auckland Aces' batters")
-    inn = career.innings
+    inn = begun_in(career)
     played = set(inn.match_id[inn.balls > 0])
     lost_a = len(ids_a) and not any(i in played for i in ids_a)
     lost_b = len(ids_b) and not any(i in played for i in ids_b)
@@ -146,7 +146,7 @@ def _body(career, here, base_scope, scope_for, a, b, ids_a, ids_b, venue_a, venu
         rec["ch_pct"] = row_.ch_win_pct if row_ is not None else np.nan
 
     def high_total(team, ids):
-        i = career.innings[career.innings.match_id.isin(ids) & (career.innings.team == team)]
+        i = begun_in(career)[begun_in(career).match_id.isin(ids) & (begun_in(career).team == team)]
         return int(i.runs.max()) if len(i) else 0
 
     def games_of(team, venue, opp) -> str:

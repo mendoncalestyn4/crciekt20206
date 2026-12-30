@@ -19,7 +19,7 @@ import pandas as pd
 from .bygroup import ANY, of_match, of_matches, of_player, rows_of
 from . import hidden
 from . import realluck as RL
-from .stats import KIND, average, counted, often, series_winners
+from .stats import begun_in, KIND, average, counted, often, series_winners
 from .stats import on_day
 
 VENUES = ("home", "away", "neutral")
@@ -123,7 +123,7 @@ def toss(career, ids, me: str, opp: str) -> dict:
 # --------------------------------------------------------------------------- totals
 def _first_totals(career, g: pd.DataFrame, innings_no: int = 1) -> pd.DataFrame:
     """The totals of that innings of the match in these games, with who batted and whether they won."""
-    inn = career.innings[career.innings.match_id.isin(set(g.match_id)) & (career.innings.innings_no == innings_no)]
+    inn = begun_in(career)[begun_in(career).match_id.isin(set(g.match_id)) & (begun_in(career).innings_no == innings_no)]
     w = g.set_index("match_id").winner
     return inn.assign(won=inn.team.values == w.reindex(inn.match_id).values)
 
@@ -422,7 +422,7 @@ def collapses_and_tail(career, ids, team: str) -> dict:
     fall of the 7th wicket to the end of the innings, theirs against everyone's, when bowled out."""
     from .extras import opponent_preview
     ids = set(ids)
-    inn = career.innings[career.innings.match_id.isin(ids)]
+    inn = begun_in(career)[begun_in(career).match_id.isin(ids)]
     fow = career.fow[career.fow.match_id.isin(ids)] if getattr(career, "fow", None) is not None else None
     out = dict(collapses=0, innings=int((inn.team == team).sum()), tail=None, tail_all=None, tail_n=0)
     try:
@@ -453,25 +453,34 @@ def scorers(career, ids, team: str, players: list[str]) -> dict:
     return dict(fast=fast, anchors=anchors)
 
 
+def _stand_avg(s) -> float | None:
+    """What these stands average, as everywhere on the site (partnerships.by_wicket): their runs over the ones that were broken; None when none was. (Until 30 December this page took the
+    runs a stand, so the same opening stand had two averages on two tabs.)"""
+    broken = int((~s.unbroken.astype(bool)).sum()) if len(s) else 0
+    return float(s.runs.sum()) / broken if broken else None
+
+
 def openers(career, ids, team: str) -> dict:
     """Their openers both ways: the opening stand (their usual against everyone's, and their most used pair) and their
     new-ball bowlers (the first two on), with their figures in those spells."""
     from .partnerships import stands
+    from .stillplaying import theirs
     ids = set(ids)
+    now = theirs(career, ids, team)          # (a pair that stopped opening for them eight years ago was "their most used": only names still theirs)
     s = stands(career, ids)
     first = s[(s.wicket == 1)] if len(s) else s
     out = dict(stand=None, stand_all=None, pair=None, pair_n=0, pair_avg=None, new_ball=[])
     if len(first):
         mine = first[first.team == team] if "team" in first.columns else first.iloc[0:0]
-        out.update(stand=float(mine.runs.mean()) if len(mine) else None, stand_all=float(first.runs.mean()))
-        named = mine[mine.known] if len(mine) else mine      # (a stand the scorecard can't name is no pair)
+        out.update(stand=_stand_avg(mine), stand_all=_stand_avg(first))
+        named = mine[mine.known & mine.batter1.isin(now) & mine.batter2.isin(now)] if len(mine) else mine      # (a stand the scorecard can't name is no pair)
         if len(named):
             pairs = named.assign(pair=[" & ".join(sorted([str(a), str(b)])) for a, b in zip(named.batter1, named.batter2)])
-            top = pairs.groupby("pair").runs.agg(["size", "mean"]).sort_values(["size", "mean"], ascending=False)
-            out.update(pair=top.index[0], pair_n=int(top["size"].iloc[0]), pair_avg=float(top["mean"].iloc[0]))
+            top = pairs.groupby("pair").runs.agg(["size", "sum"]).sort_values(["size", "sum"], ascending=False, kind="stable")
+            out.update(pair=top.index[0], pair_n=int(top["size"].iloc[0]), pair_avg=_stand_avg(pairs[pairs.pair == top.index[0]]))
     w = career.bowling[career.bowling.match_id.isin(ids) & (career.bowling.balls > 0)]
     w = w.assign(order=w.groupby(["match_id", "innings_no"]).cumcount() + 1)
-    nb = w[(w.team == team) & (w.order <= 2)]
+    nb = w[(w.team == team) & (w.order <= 2) & w.player.isin(now)]
     for p, g in nb.groupby("player"):
         out["new_ball"].append(dict(player=p, spells=len(g), wickets=int(g.wickets.sum()),
                                     economy=float(g.runs.sum() / g.balls.sum() * 6) if g.balls.sum() else None))
@@ -521,9 +530,10 @@ def best_pairs(career, ids, team: str, players: list[str] | None = None) -> dict
             f = f[f.batter1.isin(players) & f.batter2.isin(players)]
         if len(f):
             f = f.assign(pair=[" & ".join(sorted([str(a), str(b)])) for a, b in zip(f.batter1, f.batter2)])
-            t = f.groupby("pair").runs.agg(["size", "mean", "max"])
-            t = t[t["size"] >= 3].sort_values("mean", ascending=False, kind="stable")
-            out["opening"] = [dict(pair=k, stands=int(r["size"]), average=float(r["mean"]), best=int(r["max"]))
+            t = f.assign(broken=~f.unbroken.astype(bool)).groupby("pair").agg(size=("runs", "size"), runs=("runs", "sum"), broken=("broken", "sum"), max=("runs", "max"))
+            t["mean"] = t.runs / t.broken.where(t.broken > 0)
+            t = t[t["size"] >= 3].sort_values(["mean", "runs"], ascending=False, kind="stable", na_position="first")
+            out["opening"] = [dict(pair=k, stands=int(r["size"]), average=float(r["mean"]) if r["mean"] == r["mean"] else None, runs=int(r["runs"]), best=int(r["max"]))
                               for k, r in t.head(3).iterrows()]
     w = career.bowling[career.bowling.match_id.isin(ids) & (career.bowling.balls > 0)]
     w = w.assign(order=w.groupby(["match_id", "innings_no"]).cumcount() + 1)
@@ -727,6 +737,7 @@ def _plan_review(career, match_id: str, team: str, fit_for=None) -> dict | None:
     # what the plan said is worked out on the competition as it stood that morning: on the whole career, whose series marks and jobs know what came after, "had to prove
     # themselves" named other players than the plan had (25 December: in 7 of 12 matches looked back at)
     from . import asof
+    from .stillplaying import theirs
     then = asof.before(career, r.date, r.section)
     points: list[dict] = []
     res = "won" if r.winner == team else "lost" if r.winner == opp else "drawn" if r.result_type == "draw" else "tied"
@@ -738,7 +749,7 @@ def _plan_review(career, match_id: str, team: str, fit_for=None) -> dict | None:
         """Your bowlers who have got `p` out most here before this match (the owner, 18 December: "how can I improve
         it"), as words."""
         bb = of_player(career, "batting", p, set(ids), only="out")
-        mine_bowlers = set(career.bowling[career.bowling.match_id.isin(set(ids)) & (career.bowling.team == team)].player)
+        mine_bowlers = theirs(career, ids, team)          # (whoever is still yours: "have them ready" named a bowler six years gone)
         n = bb[bb.bowler.isin(mine_bowlers)].bowler.value_counts().head(2)
         if len(n):
             return (f"Your bowlers who have got {p} out most here: "
@@ -747,7 +758,7 @@ def _plan_review(career, match_id: str, team: str, fit_for=None) -> dict | None:
         inns = career.batting[career.batting.match_id.isin(set(ids)) & (career.batting.player == p)
                               & career.batting.did_bat & (career.batting.opposition == team)]
         outs = int(inns.out.sum())
-        return (f"None of your bowlers has got {p} out here yet" + (f": {p} averages {inns.runs.sum() / outs:.0f} against you."
+        return (f"None of the bowlers you have now has got {p} out here yet" + (f": {p} averages {inns.runs.sum() / outs:.0f} against you."
                                                                      if outs else "."))
 
     # the toss

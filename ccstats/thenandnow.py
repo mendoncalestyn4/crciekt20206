@@ -3,7 +3,7 @@
 bowling, the leading players, and who has come in and gone out of the side."""
 
 from __future__ import annotations
-from .stats import win_pct
+from .stats import begun_in, win_pct
 
 AGO = (1, 3, 5)
 
@@ -33,7 +33,7 @@ def season(career, section: str, team: str, s) -> dict:
     ids = set(g.match_id)
     done = g[g.result_type != "no result"]
     won, lost = int((done.winner == team).sum()), int((done.loser == team).sum())
-    inn = career.innings[career.innings.match_id.isin(ids)]
+    inn = begun_in(career)[begun_in(career).match_id.isin(ids)]
     bat_i, bowl_i = inn[inn.team == team], inn[inn.opposition == team]
     rate = lambda d: (d[d.counted_in_balls.astype(bool)].runs.sum() * 6 / d[d.counted_in_balls.astype(bool)].balls.sum()  # noqa: E731
                       if d[d.counted_in_balls.astype(bool)].balls.sum() else None)

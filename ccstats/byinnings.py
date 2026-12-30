@@ -20,7 +20,7 @@ from .bygroup import got_out, rows_of
 from .keep import ids_key, on_career
 from .parser import balls_to_overs
 from .players import SHRINK
-from .stats import best_and_worst, places_together
+from .stats import begun_in, best_and_worst, places_together
 
 SAVE_RATE = 3.0          # runs an over needed in the time left from which the 4th innings is batting to save
 TEST_OVERS = 450         # five days of 90 overs
@@ -65,7 +65,7 @@ def match_length(career, section: str) -> float:
     games. Before that, five days for a Test, and otherwise the shortest of three, four or five days that its longest
     game fits in (tour matches are often three-day games, the county and Ranji games four)."""
     m = career.matches[career.matches.section == section]
-    inn = career.innings[career.innings.match_id.isin(m.match_id)]
+    inn = begun_in(career)[begun_in(career).match_id.isin(m.match_id)]
     if inn.empty:
         return float(DAYS[1])
     by = inn.groupby("match_id")
@@ -80,7 +80,7 @@ def match_length(career, section: str) -> float:
 def slots(career, ids, kind: str) -> pd.DataFrame:
     """Every innings in these matches with its slot: match_id, innings_no, slot, and for a 4th innings the target, the
     overs left and the rate needed."""
-    inn = career.innings[career.innings.match_id.isin(set(ids))]
+    inn = begun_in(career)[begun_in(career).match_id.isin(set(ids))]
     cols = ["match_id", "innings_no", "slot", "target", "left", "rate"]
     if kind != "multi":
         inn = inn[inn.innings_no.isin([1, 2])]
@@ -186,7 +186,7 @@ def spells(career, ids, sl: pd.DataFrame) -> pd.DataFrame:
     w = career.bowling[career.bowling.match_id.isin(set(ids))]
     w = w.assign(order=w.groupby(["match_id", "innings_no"]).cumcount() + 1)
     w = w[w.balls > 0].merge(sl[["match_id", "innings_no", "slot"]], on=["match_id", "innings_no"])
-    balls = career.innings.set_index(["match_id", "innings_no"]).balls.replace(0, np.nan)
+    balls = begun_in(career).set_index(["match_id", "innings_no"]).balls.replace(0, np.nan)
     # (exactly a tenth on average is a tenth, however the last digit of the sum falls: it falls differently from one Python to the next, 25 December)
     w["share"] = w.balls.values / balls.reindex(pd.MultiIndex.from_frame(w[["match_id", "innings_no"]])).values
     w["main"] = w.player.map(w.groupby("player").share.mean() >= MAIN_SHARE - 1e-9).fillna(False).astype(bool)

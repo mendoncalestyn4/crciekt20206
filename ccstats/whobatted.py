@@ -26,6 +26,7 @@ from functools import lru_cache
 import numpy as np
 
 from .partnerships import every_order
+from .stats import begun_in
 
 MOST = 1024      # orders looked at (ten wickets can't give more)
 WEIGHT = 0.5     # how much of the comparison counts (runs and balls say partly the same thing), from the played innings
@@ -180,7 +181,7 @@ def name_stands(career, rows) -> list[dict]:
         ids = {k[0] for k in need}
         bat = career.batting[career.batting.match_id.isin(ids) & career.batting.did_bat.astype(bool)].sort_values("position", kind="stable")
         fow = career.fow[career.fow.match_id.isin(ids)].sort_values("wicket", kind="stable")
-        inn = career.innings[career.innings.match_id.isin(ids)]
+        inn = begun_in(career)[begun_in(career).match_id.isin(ids)]
         order: dict = {}
         for r in bat.itertuples():
             order.setdefault((r.match_id, r.innings_no), []).append((r.player, int(r.runs), int(r.balls), bool(r.out), str(r.how_out)))

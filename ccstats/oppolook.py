@@ -10,6 +10,7 @@ import pandas as pd
 from .batterlook import beyond_chance
 from .deepbat import by_place
 from .keep import matches_of, on_career
+from .stats import begun_in
 
 WAYS = ("caught", "bowled", "lbw", "run out", "stumped")
 STRAIGHT = ("bowled", "lbw")
@@ -68,14 +69,16 @@ def ways(career, parts, team: str) -> dict | None:
 
 # --------------------------------------------------------------------------- 65B · batter by batter
 def eleven(career, parts, team: str) -> tuple | None:
-    """(the last match, its batting order [(place, player)]) of a side in these competitions."""
+    """(the last match, its batting order [(place, player)]) of a side in these competitions: whoever is still theirs (with another side since: nobody you'll meet in it)."""
+    from .stillplaying import theirs
     b = career.batting
     b = b[b.match_id.isin({i for _, x in parts for i in x}) & (b.team == team) & b.position.between(1, 11)]
     if b.empty:
         return None
     m = career.matches[career.matches.match_id.isin(set(b.match_id))].sort_values(["date", "match_id"], kind="stable").iloc[-1]
     x = b[b.match_id == m.match_id].sort_values(["innings_no", "position"], kind="stable").drop_duplicates("player").sort_values("position", kind="stable")
-    return m, [(int(p), q) for p, q in zip(x.position, x.player)]
+    now = theirs(career, [i for _, ids in parts for i in ids], team)
+    return m, [(int(p), q) for p, q in zip(x.position, x.player) if q in now]
 
 
 def aims(career, parts, team: str) -> dict | None:
@@ -127,8 +130,9 @@ def usual_parts(career, section: str) -> dict:
 
 
 def parts_of(career, parts, team: str, best: int = 3) -> dict | None:
-    """Top order, middle order and tail: the runs, their share, the usual side's, and who made the most of them there."""
-    d = _theirs(career, parts, team)
+    """Top order, middle order and tail: the runs, their share, the usual side's, and who of the players still theirs made the most of them there."""
+    from .stillplaying import theirs
+    d, now = _theirs(career, parts, team), theirs(career, [i for _, ids in parts for i in ids], team)
     whole = float(d.runs.sum())
     if not whole:
         return None
@@ -136,7 +140,7 @@ def parts_of(career, parts, team: str, best: int = 3) -> dict | None:
     rows = []
     for key, a, b in PARTS:
         x = d[d.part == key]
-        who = x.groupby("player").runs.sum().sort_values(ascending=False, kind="stable")
+        who = x[x.player.isin(now)].groupby("player").runs.sum().sort_values(ascending=False, kind="stable")
         rows.append(dict(part=key, runs=int(x.runs.sum()), share=float(x.runs.sum()) / whole, usual=float(sum(usual_parts(career, s).get(key, 0.0) * r for s, r in by.items()) / whole),
                          who=[(p, int(r)) for p, r in who.items() if r > 0][:best]))
     return dict(rows=rows, runs=int(whole))
@@ -165,6 +169,7 @@ def three(career, parts, team: str, me: str = "") -> dict | None:
     got = eleven(career, parts, team)
     if got is None:
         return None
+    from .stillplaying import theirs
     d, outs = _theirs(career, parts, team), _mine(career, parts, team)
     side = d.groupby(["match_id", "innings_no"]).runs.sum()
     ours: set = set()
@@ -174,7 +179,7 @@ def three(career, parts, team: str, me: str = "") -> dict | None:
         if len(w):
             late = career.matches[career.matches.match_id.isin(set(w.match_id))].sort_values(["date", "match_id"], kind="stable").match_id.iloc[-1]
             xi = set(career.batting.player[(career.batting.match_id == late) & (career.batting.team == me)])
-            ours = xi or set(w.player[w.match_id == late])
+            ours = (xi or set(w.player[w.match_id == late])) & theirs(career, [i for _, x in parts for i in x], me)
     rows = []
     for place, p in got[1]:
         x = d[d.player == p]
@@ -204,7 +209,7 @@ def _made(career, section: str) -> pd.DataFrame:
     def make():
         d = _bats(career, section)
         g = d.assign(sixes=d.sixes * 6, fours=d.fours * 4).groupby(["match_id", "innings_no", "team"], as_index=False)[["sixes", "fours", "runs"]].sum()
-        t = career.innings[["match_id", "innings_no", "runs"]].rename(columns={"runs": "total"})
+        t = begun_in(career)[["match_id", "innings_no", "runs"]].rename(columns={"runs": "total"})
         g = g.merge(t, on=["match_id", "innings_no"], how="left")
         return g.assign(run=g.runs - g.sixes - g.fours, extras=(g.total - g.runs).clip(lower=0), section=section)
     return on_career(career, ("runs_made_how", section), make)

@@ -223,8 +223,8 @@ def stories(look, got):
             g = by[frozenset(two_of(q["Pair"])), q["Team"]]
             look.eq(f"{q['Pair']} stands", int(num(q["Stands"])), len(g))
             if g:
-                look.text(f"{q['Pair']} average stand", str(q["Avg stand"]), sum(x[1] for x in g) / len(g), 1)
-                look.text(f"{q['Pair']} usual stand", str(q["Usual stand"]), sum(mean[x[0]] for x in g) / len(g), 1)
+                look.text(f"{q['Pair']} average stand", str(q["Runs a stand"]), sum(x[1] for x in g) / len(g), 1)
+                look.text(f"{q['Pair']} usual stand", str(q["Usual there"]), sum(mean[x[0]] for x in g) / len(g), 1)
 
 
 @check("Hall: the firsts", "pages", "/api/hall")

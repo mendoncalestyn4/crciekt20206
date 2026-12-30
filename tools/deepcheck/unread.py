@@ -161,7 +161,7 @@ def main() -> None:
             seen = Seen()
             w = wrap(got, "", seen)
             for name, (_, where, fn) in CHECKS.items():
-                if name not in GENERAL and look.path.startswith(where or ""):
+                if name not in GENERAL and look.path.startswith((where or "").split("?")[0]):
                     try:
                         fn(charts.looking(t, url, got, Counter(), [], name), w)
                     except Exception:      # noqa: BLE001  (charts.py says which couldn't look)

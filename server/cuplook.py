@@ -7,7 +7,7 @@ import pandas as pd
 
 from ccstats import matchstory as MS
 from ccstats import tables as T
-from ccstats.stats import counted
+from ccstats.stats import begun_in, counted
 
 from . import styleguide as SG
 from .cache import kept
@@ -19,7 +19,7 @@ BESIDE = "Plate Final"          # (on nobody's road to the cup)
 def game(career, r) -> dict:
     """A knockout game: both sides in the order they batted (score, runs, whether they went through), the player of the match, the best with the bat and with the ball in one innings, and how it
     was won, with the balls left when a full one-day or T20 chase had some."""
-    inn = career.innings[career.innings.match_id == r.match_id].sort_values("innings_no", kind="stable")
+    inn = begun_in(career)[begun_in(career).match_id == r.match_id].sort_values("innings_no", kind="stable")
     sides = list(dict.fromkeys([*inn.team, r.home, r.away]))[:2]
     say = lambda i: (f"{i.runs:,}" if i.all_out else f"{i.runs:,}/{i.wickets}{'d' if i.declared else ''}")        # noqa: E731
     teams = [dict(team=t, score=" & ".join(say(i) for i in inn[inn.team == t].itertuples()) or "–", runs=int(inn[inn.team == t].runs.sum()), won=t == r.through) for t in sides]

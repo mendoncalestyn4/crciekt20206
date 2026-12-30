@@ -126,7 +126,8 @@ export function formNote(fs: NonNullable<MyTeam["forms"]>): ReactNode {
 
 export function streaksNote(label: string): ReactNode {
   return <P>Every match of the {label || "season"} in the order played, all formats together: a green square won, red lost,
-    grey drawn, tied or no result. The longest winning and losing runs are marked, and the run you're on now is at the end.</P>;
+    grey drawn, tied or no result. The longest winning and losing runs are marked, and the run you're on now is at the end. A draw or a tie ends a run; a match
+    without a result is skipped.</P>;
 }
 
 export function scoresNote(rs: Result[]): ReactNode {

@@ -298,11 +298,11 @@ def _pairs(career, ids, hi, ticked) -> dict:
         out["chem_none"] = "No pair has 3 named stands yet."
     else:
         x = chem.head(15)
-        out["chem"] = table(["Pair", "Team", "Stands", "Avg stand", "Usual stand", "To expect"],
+        out["chem"] = table(["Pair", "Team", "Stands", "Runs a stand", "Usual there", "To expect"],
                             [[r.pair, r.team, int(r.stands), f"{r.average:.1f}", f"{r.expected:.1f}", _pct_s(r.chemistry)] for r in x.itertuples()],
                             num=[2, 3, 4, 5], hi=hi(x.team))
         out["chem"]["luck"] = R9.pair_marks(career, tuple(ids), [tuple(two_of(r.pair)) for r in x.itertuples()], list(x.team))
-        out["chem"]["note"] = (f"Usual stand: what the average pair makes for the same wickets {'in the same competitions' if several else 'here'}, so an opening pair is compared "
+        out["chem"]["note"] = (f"Runs a stand: all their runs together over all their stands, the unbroken ones too (their average, in the table above, leaves those out of the count). Usual there: what the average pair makes a stand for the same wickets {'in the same competitions' if several else 'here'}, so an opening pair is compared "
                                "with opening stands. To expect: how much more than that their next stands should bring; most of a short record together is luck, so usual stands "
                                "are added to it. +10% is a tenth more than the usual pair.")
     sp = TD.sr_pressure(career, ids)

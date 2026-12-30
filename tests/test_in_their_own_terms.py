@@ -195,6 +195,13 @@ def test_the_fringe_on_plain_averages():
     assert set(got) == {"Takes four", "Makes eighty"} and got["Takes four"] == "4.0 wickets an innings (regulars 1.0)" and "80.0 runs an innings" in got["Makes eighty"], got
     before = {r.player: r.why for r in PL.knocking(c, c.matches.match_id, "A").itertuples()}
     assert "40.0 runs an innings" in before["Bowls and bats"]
+    # (find 476: "regulars 0.3 wickets an innings", the batters' odd overs among them: a bowler is held against the regular bowlers)
+    for k in range(6):
+        b.bowl(f"m{k}", 2, "A", "B", [(f"A{i}", 6, 5, 0) for i in (1, 2, 3, 5, 6)])
+    c = b.career()
+    job.update({f"A{i}": "bat" for i in range(1, 8)}, **{f"A{i}": "bowl" for i in range(8, 12)})
+    got = {r.player: r.why for r in PL.knocking(c, c.matches.match_id, "A", job=job.get).itertuples()}
+    assert got["Takes four"] == "4.0 wickets an innings (regulars 1.0)" and "regulars 20.0" in got["Makes eighty"], got
 
 
 def test_a_players_page_tells_a_bowlers_story_in_wickets(two, job):

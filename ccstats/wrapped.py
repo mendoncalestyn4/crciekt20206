@@ -12,7 +12,7 @@ from . import analysis as A
 from . import excitement as X
 from . import mvp as MV
 from . import partnerships as PS
-from .stats import left_in_series, series_score
+from .stats import left_in_series, longest_run, result_runs, series_score
 from .stats import on_day
 
 SLIDES = ["record", "runs", "wickets", "score", "bowling", "stand", "streak", "win", "game", "player"]
@@ -179,17 +179,9 @@ def _wrap(career, ids: set, team: str, rt: pd.DataFrame, mvp: pd.DataFrame, base
         out["stand"] = dict(runs=int(s.runs), wicket=int(s.wicket), unbroken=bool(s.unbroken),
                             pair=PS.pair_name(s), against=s.opposition, date=_date(s.date), id=s.match_id)
 
-    # the longest unbroken run of wins, in date order (any other result ends it), with when it began and ended
-    best, run, start = (0, None, None), 0, None
-    for r in tm.itertuples():
-        if r.outcome == "W":
-            run, start = run + 1, start if run else r.date
-            if run > best[0]:
-                best = (run, start, r.date)
-        else:
-            run = 0
-    if best[0]:
-        out["streak"] = dict(wins=best[0], start=_date(best[1]), end=_date(best[2]))
+    # the longest run of wins, in date order, with when it began and ended
+    if best := longest_run(result_runs(tm.outcome), "W"):
+        out["streak"] = dict(wins=best["n"], start=_date(tm.date.iloc[best["start"]]), end=_date(tm.date.iloc[best["end"]]))
 
     won = tm[tm.outcome == "W"]
     if len(won):

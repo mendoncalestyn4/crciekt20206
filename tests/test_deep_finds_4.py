@@ -387,3 +387,217 @@ def test_a_finalist_was_never_out_before_the_final():
         pytest.skip("this kind of season has no race")
     mine = h[(h.team == "Somerset") & (h.date < "2026-07-20")]
     assert len(mine) and not mine.out.any() and (mine.title > 0).all()
+
+
+def test_a_washed_out_match_neither_ends_a_run_nor_adds_to_one():
+    """The season's story said "no two wins in a row yet" for W, no result, W, and the Inbox, the fixtures, the goals and the rivalries counted two: one rule on every page (find 469)."""
+    from ccstats import analysis as A
+    from ccstats import goals as G
+    from ccstats import leaders as L
+    from ccstats import planning as PLN
+    from ccstats import wrapped as W
+    from ccstats.stats import longest_run, result_runs
+    from server import styleguide as SG
+    o = ["L", "W", "NR", "W", "NR", "T", "NR"]
+    runs = result_runs(o)
+    assert [(r["o"], r["start"], r["end"], r["n"]) for r in runs] == [("L", 0, 0, 1), ("W", 1, 3, 2), ("T", 5, 5, 1)] and longest_run(runs, "W")["n"] == 2 and longest_run(runs, "D") is None
+    assert result_runs(["NR", "NR"]) == [] and A.streaks(["NR"])["current"] == (None, 0)
+    b = Book()
+    for i, w in enumerate(("Essex", "Kent", None, "Kent", "Essex", "Kent", "Kent", None)):
+        b.match(f"m{i}", f"2026-05-{i + 1:02d}", "Kent", "Essex", section="One-Day Cup", fmt="List A", level="Domestic", winner=w or "", result="win" if w else "no result")
+    c = b.career()
+    ids = c.matches.match_id
+    t = L.longest_runs(c, ids).set_index("team")
+    assert (t.win_run["Kent"], t.now_run["Kent"], t.now_outcome["Kent"], t.lose_run["Essex"], str(t.win_from["Kent"])[:10], str(t.win_to["Kent"])[:10]) == (2, 2, "W", 2, "2026-05-02", "2026-05-04")
+    rs = SG.in_played_order(c, SG.results(c, "Kent", ids))
+    said = [r["outcome"] for r in rs]
+    assert A.streaks(said)["longest_win"] == G._runs(said)[0] == 2 and A.streaks(said)["current"] == ("W", 2) and G._runs(said)[1] == PLN._run(said, lambda x: x == "W") == 2
+    assert SG.run_said(rs, longest_run(result_runs(said), "W")) == "2 in a row, 2 May 2026 to 4 May 2026"
+    assert W.career_wrapped(c, "Kent")["streak"]["wins"] == 2
+
+
+def test_nobody_is_a_breakout_who_got_worse(monkeypatch):
+    """"Breakout batter: −5.3 runs added an innings (was −3.2)", and a bowler could be one with the bat (find 468)."""
+    from ccstats import insights as I
+    from ccstats import seasonal as SN
+    from ccstats import whatfor as WF
+    b = Book()
+    for i, (h, a) in enumerate((("Kent", "Essex"), ("Essex", "Kent"))):
+        b.match(f"m{i}", f"202{6 + i}-05-01", h, a, section="One-Day Cup", fmt="List A", level="Domestic", winner=h)
+        for no, (t, o) in enumerate(((h, a), (a, h)), start=1):
+            b.inns(f"m{i}", no, t, o, [(f"{t}{q}", 10 + q, 20, True) for q in range(1, 12)])
+            b.bowl(f"m{i}", no, o, t, [(f"{o}{q}", 60, 40, 2) for q in range(7, 12)])
+    c = b.career()
+    row = lambda p, jump: dict(player=p, now_innings=6, now=-5.3, before_innings=6, before=-5.3 - jump, jump=jump, fade=9.0, teams="Kent")   # noqa: E731
+    monkeypatch.setattr(WF, "only", lambda career, secs, side, d: d[~d.player.isin(["A bowler"] if side == "bat" else ["A batter"])].reset_index(drop=True))
+    said = lambda *rows: (monkeypatch.setattr(I, "breakouts", lambda *a, **k: (pd.DataFrame(rows), pd.DataFrame(rows))), SN.season_review(c, "One-Day Cup", "2027"))[1]   # noqa: E731
+    worse = said(row("A batter", -2.1), row("A bowler", -3.0))
+    assert not len(worse["breakout_bat"]) and not len(worse["breakout_bowl"])
+    better = said(row("A bowler", 4.0), row("A batter", 2.0))
+    assert list(better["breakout_bat"].player) == ["A batter"] and list(better["breakout_bowl"].player) == ["A bowler"]
+
+
+def _old_and_new() -> Book:
+    """Kent v Essex, eight matches in 2026 with an old hand on each side, eight in 2031 without them; one of Kent's of 2031 plays for Surrey since."""
+    b = Book()
+    for y, old in ((2026, True), (2031, False)):
+        for i in range(8):
+            mid, first, second = f"m{y}{i}", ("Kent" if i % 2 else "Essex"), ("Essex" if i % 2 else "Kent")
+            b.match(mid, f"{y}-05-{i + 1:02d}", first, second, section="One-Day Cup", fmt="List A", level="Domestic", winner="Kent" if i % 4 else "Essex")
+            for no, (t, o) in enumerate(((first, second), (second, first)), start=1):
+                names = lambda s: [f"{s[0]} Old", *(f"{s[0]} P{q}" for q in range(2, 12))] if old else [f"{s[0]} New", *(f"{s[0]} P{q}" for q in range(2, 12))]      # noqa: E731
+                bats = [(p, (80 if (q == 0 and i % 3) else 12 + q + i), 40, q != 10) for q, p in enumerate(names(t))]
+                b.inns(mid, no, t, o, bats)
+                b.bowl(mid, no, o, t, [(p, 60, 30 + 9 * q, 2) for q, p in enumerate([names(o)[0], *names(o)[6:]][:6])])
+    b.match("x", "2031-06-20", "Surrey", "Essex", section="One-Day Cup", fmt="List A", level="Domestic", winner="Essex")
+    b.inns("x", 1, "Surrey", "Essex", [("K P2", 50, 60, True), *((f"S P{q}", 10, 20, True) for q in range(2, 11))])
+    b.inns("x", 2, "Essex", "Surrey", [("E New", 90, 60, True), *((f"E P{q}", 20, 20, q < 9) for q in range(2, 11))])
+    return b
+
+
+def test_a_plan_for_the_next_match_names_only_players_who_are_still_there(monkeypatch):
+    """Twelve seasons in, "Key wicket" and "Go after" named players eight to thirteen years gone, the danger man had stopped nine years before, and the best pairs of today were
+    history (find 470)."""
+    from ccstats import matchplan as MP
+    from ccstats import oppolook as OL
+    from ccstats import preview as PV
+    from ccstats import scouting as SC
+    from ccstats import stillplaying as SP
+    from server import plannerpage as PG
+    c = _old_and_new().career()
+    ids = set(c.matches.match_id)
+    now = SP.theirs(c, ids, "Kent")
+    assert "K New" in now and "K P3" in now and not {"K Old", "K P2"} & now, "somebody years gone, or with another side since, is no part of the side now"
+    then = set(c.matches.match_id[c.matches.season == "2026"])
+    assert {"K Old", "K P2"} <= SP.theirs(c, then, "Kent"), "a page on an old season keeps the side of that season"
+    for f in (PV.key_wicket, PV.attack_to_target, PV.batting_strip):
+        assert len(d := f(c, ids, "Essex")) and "E Old" not in set(d.player), f.__name__
+        assert "K P2" not in set(f(c, ids, "Kent").player), f.__name__
+    mu = PV.matchups(c, ids, "Kent", "Essex", now=True)
+    assert not {"K Old", "E Old", "K P2"} & {p for d in mu.values() for x in (d.bowler, d.player) for p in x}
+    op = MP.openers(c, ids, "Essex")
+    assert "Old" not in str(op["pair"]) and "E Old" not in [x["player"] for x in op["new_ball"]]
+    assert not {"E Old"} & {p for r in OL.parts_of(c, [("One-Day Cup", tuple(ids))], "Essex")["rows"] for p, _ in r["who"]}
+    assert "K Old" not in SC.own_numbers(c, "Kent", "One-Day Cup").index and "K P2" not in SC.own_numbers(c, "Kent", "One-Day Cup").index
+    t = PG._bowling(c, ids, "Kent", "One-Day Cup", False)["plan"]
+    grey = [r[0] for r, d in zip(t["rows"], t["dim"]) if d]
+    assert "K Old" in grey and t["dim"] == sorted(t["dim"]) and "Greyed out" in t["note"]
+    pairs = pd.DataFrame([dict(pair=p, team="Kent", stands=5, runs=300 - i, best=80, broken=5, big_stands=1, average=60.0) for i, p in
+                          enumerate(["K Old & K P3", "K New & K P2", "K New & K P3", *(f"K P{q} & K P{q + 1}" for q in range(3, 11))])])
+    monkeypatch.setattr(PG.PL, "batting_pairs", lambda *a, **k: pairs)
+    for k in ("batting", "bowling"):
+        t = PG._pairs(c, ids, "Kent", "One-Day Cup", False)[k]
+        assert t["dim"] == sorted(t["dim"]) and all(d == bool({"K Old", "K P2"} & set(r[0].split(" & "))) for r, d in zip(t["rows"], t["dim"])), k
+
+
+def test_two_good_days_make_nobody_the_key_wicket():
+    """"Key wicket: West Indies win 100% when they make 50+": in two matches of ten, above somebody with 66 of 99 (find 471)."""
+    from ccstats import preview as PV
+    b = Book()
+    for i in range(40):
+        won = i % 2 == 0
+        b.match(f"m{i:02d}", f"2026-{4 + i // 28:02d}-{i % 28 + 1:02d}", "Kent", "Essex", section="One-Day Cup", fmt="List A", level="Domestic", winner="Kent" if won else "Essex")
+        bats = [("Steady", 60 if (won or i % 8 == 1) else 5, 50, True), ("Usual", 10, 20, True)]
+        if i < 9:
+            bats.append(("Brief", 70 if i in (0, 2) else 3, 30, True))
+        b.inns(f"m{i:02d}", 1, "Kent", "Essex", bats)
+        b.inns(f"m{i:02d}", 2, "Essex", "Kent", [("Other", 20, 30, True)])
+    c = b.career()
+    kw = PV.key_wicket(c, set(c.matches.match_id), "Kent")
+    assert list(kw.player)[:2] == ["Steady", "Brief"] and kw.win_good.tolist()[1] == 100.0 and kw.good.tolist()[:2] == [25, 2]
+    assert "Key wicket: Steady" in " ".join(PV.game_plan(c, set(c.matches.match_id), "Essex", "Kent"))
+
+
+def test_a_stand_that_is_level_is_no_soft_spot():
+    """"Their softest stand is the 2nd wicket, 0% on every team's here" (find 471)."""
+    from server import previewpage as PP_
+    c = _old_and_new().career()
+    ids = tuple(c.matches.match_id)
+    from ccstats import extras as E
+    from ccstats import preview as PV
+    pv = E.opponent_preview(c, ids, "Essex")
+    real = PV.weak_spot
+    for vs, say in ((-0.3, "No soft spot: the least strong stand is the 2nd wicket, level with every team's here."), (-12.0, "Their softest stand is the 2nd wicket, −12% on every team's here."),
+                    (6.0, "No soft spot: every stand is better than other sides'")):
+        PV.weak_spot = lambda *a, vs=vs: pd.DataFrame([dict(wicket=1, average=40.0, stands=8, all=30.0, vs=33.0), dict(wicket=2, average=30.0, stands=8, all=30.0, vs=vs)])
+        try:
+            t = PP_._team_talk(c, ids, "Essex", pv)
+        finally:
+            PV.weak_spot = real
+        assert t["tell"].startswith(say), t["tell"]
+        assert "E Old" not in [x["player"] for x in t["batters"] + t["bowlers"]]
+
+
+def test_an_opening_stand_has_one_average_on_every_page(career):
+    """The match plan took the runs a stand and About them the runs over the stands that were broken: the same opening stand averaged 38 on one tab and 41 on the next (find 473)."""
+    from ccstats import matchplan as MP
+    from ccstats import partnerships as P
+    from ccstats import preview as PV
+    seen = 0
+    for sec, m in career.matches.groupby("section"):
+        ids = set(m.match_id)
+        s = P.stands(career, ids)
+        if s.empty:
+            continue
+        for team in sorted(set(m.home) | set(m.away)):
+            op, ws = MP.openers(career, ids, team), PV.weak_spot(career, ids, team).set_index("wicket")
+            if 1 in ws.index:
+                seen += 1
+                assert (op["stand"], op["stand_all"]) == pytest.approx((ws.average[1], ws["all"][1])), (sec, team)
+            for x in MP.best_pairs(career, ids, team)["opening"]:
+                a, b = x["pair"].split(" & ")
+                mine = s[(s.wicket == 1) & (s.team == team) & s.batter1.isin([a, b]) & s.batter2.isin([a, b])]
+                want = P.by_wicket(mine).average.iloc[0]
+                assert x["average"] == pytest.approx(want) if want == want else x["average"] is None, (sec, team, x)
+    assert seen
+    never = pd.DataFrame([dict(runs=40, unbroken=True), dict(runs=20, unbroken=True)])
+    assert MP._stand_avg(never) is None and MP._stand_avg(never.assign(unbroken=[True, False])) == 60 and MP._stand_avg(never.iloc[:0]) is None
+
+
+def test_a_draw_is_nobodys_bad_luck():
+    """Expected wins were out of the drawn matches too: with 20 of 62 drawn, all six sides of a Sheffield Shield "won fewer than they deserve" (find 474). One side's luck is another's: it evens out."""
+    from ccstats import players as PL
+    b, sides, n = Book(), ["Kent", "Essex", "Surrey", "Sussex"], 0
+    for a in range(4):
+        for z in range(a + 1, 4):
+            for k in range(4):
+                n += 1
+                drawn = k % 2 == 1
+                b.match(f"m{n:02d}", f"2026-{4 + n // 28:02d}-{n % 28 + 1:02d}", sides[a], sides[z], section="County Championship", fmt="First-class", level="Domestic",
+                        winner="" if drawn else sides[a] if k == 0 else sides[z], result="Match drawn" if drawn else "won")
+                for no, t, o in ((1, sides[a], sides[z]), (2, sides[z], sides[a]), (3, sides[a], sides[z]), (4, sides[z], sides[a])):
+                    b.inns(f"m{n:02d}", no, t, o, [(f"{t} P{q}", 25 + (k == 0 and t == sides[a]) * 5 + (k == 2 and t == sides[z]) * 5, 60, True) for q in range(1, 11)])
+    c = b.career()
+    e = PL.expected_wins(c, set(c.matches.match_id)).set_index("team")
+    assert list(e.decided) == [6] * 4 and e.won.sum() == 12, "12 of the 24 matches had a winner"
+    assert abs(e.luck.sum()) < 0.5 and e.luck.max() >= 0, e.luck.to_dict()
+
+
+def test_a_step_up_is_doing_more_each_time(monkeypatch):
+    """"M Harvey took the biggest step up with the bat, 65 runs to 143": from 4 innings and then from 12, 16 a time and then 12 (find 475)."""
+    from server import upclose as US
+    row = lambda p, now, n, before, m: dict(player=p, now=now, before=before, innings=n, innings_before=m)          # noqa: E731
+    got = dict(bat=[row("More Goes", 143, 12, 65, 4), row("Better", 120, 6, 80, 6), row("New", 300, 9, 0, 0)], bowl=[row("Slower", 12, 9, 10, 5)])
+    monkeypatch.setattr(US.UC, "two_seasons", lambda *a: got)
+    monkeypatch.setattr(US, "_played", lambda c, t, s, team: list(range(10)))
+    tell = lambda: US._pairs(None, ["One-Day Cup"], "Kent", "2027", ["2027", "2026"], "")["tell"]          # noqa: E731
+    assert tell() == "Better took the biggest step up with the bat, 80 runs to 120."
+    got["bat"] = got["bat"][:1]
+    assert tell() == "Those with more than the season before have had more innings for it: nobody is doing more each time."
+    got["bat"], got["bowl"] = [row("Down", 40, 6, 80, 6)], []
+    assert tell() == "Nobody has done more than the season before."
+
+
+def test_every_list_of_competitions_has_the_agreed_order():
+    """Tests, ODIs, T20Is, then franchise leagues, then domestic, on My team's banner too (it went by the games of the season, find 480)."""
+    from server import myteam as MY
+    from server import styleguide as SG
+    b, n = Book(), 0
+    for sec, fmt, many in (("Tests", "Test", 1), ("ODIs", "ODI", 3), ("T20Is", "T20I", 5)):
+        for _ in range(many):
+            n += 1
+            b.match(f"m{n}", f"2026-05-{n:02d}", "India", "England", section=sec, fmt=fmt, winner="India")
+            for no, t, o in ((1, "India", "England"), (2, "England", "India")):
+                b.inns(f"m{n}", no, t, o, [(f"{t} P{q}", 25, 30, True) for q in range(1, 11)])
+    c = b.career()
+    assert [t["section"] for t in MY.banner(c, "India", SG.calendar(c, "India"))["tiles"]] == ["Tests", "ODIs", "T20Is"]

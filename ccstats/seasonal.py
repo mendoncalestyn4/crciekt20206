@@ -13,7 +13,7 @@ import pandas as pd
 from . import points as PT
 from . import records as RC
 from .players import innings, kind_of_ids, spells
-from .stats import average, counted, bars_for, counts_fielding, kind_of, rest_said, series_score
+from .stats import begun_in, average, counted, bars_for, counts_fielding, kind_of, rest_said, series_score
 from .bygroup import of_match
 
 # --------------------------------------------------------------------------- #
@@ -647,7 +647,7 @@ def table_extras(career, ids, table: pd.DataFrame, label: str) -> pd.DataFrame:
     g_ = own_table(career, every, label, set(table.team)) if len(every) else None
     m = g_.games.sort_values(["date", "match_id"]) if g_ is not None else every
     # (runs an over of the games its net run rate counts: not those a Super Six's sides brought along)
-    inn = career.innings[career.innings.match_id.isin(m.match_id) & ~career.innings.match_id.isin(g_.brought if g_ is not None else ())]
+    inn = begun_in(career)[begun_in(career).match_id.isin(m.match_id) & ~begun_in(career).match_id.isin(g_.brought if g_ is not None else ())]
     rows = []
     last_day = m.date[~m.match_id.isin(g_.brought)].max() if g_ is not None else m.date.max()
     before_ids = every[every.date < last_day].match_id
@@ -726,7 +726,7 @@ def _series_won(t: pd.DataFrame) -> dict:
 
 def _runs_per_wicket_ratio(career, t: pd.DataFrame) -> dict:
     """{team: runs scored per wicket lost, divided by runs given away per wicket taken} in these matches."""
-    inn = career.innings[career.innings.match_id.isin(t.match_id)]
+    inn = begun_in(career)[begun_in(career).match_id.isin(t.match_id)]
     out = {}
     for team in set(t.home) | set(t.away):
         mine, theirs = inn[inn.team == team], inn[(inn.opposition == team)]
@@ -807,6 +807,7 @@ def season_review(career, section: str, season: str, my_teams: list | None = Non
     from . import insights as I
     from . import myteam as MT
     from . import players as PL
+    from . import whatfor as WF
     from .extras import honours
     from .stats import Scope, player_tables
     m = career.matches
@@ -839,8 +840,8 @@ def season_review(career, section: str, season: str, my_teams: list | None = Non
                                                  "old_value"])
     out["first_season"] = not (m[(m.section == section)].date < start).any()
     bb, bw = I.breakouts(career, section, season)
-    out["breakout_bat"] = bb.head(1) if len(bb) else bb
-    out["breakout_bowl"] = bw.head(1) if len(bw) else bw
+    # the ones Insights → Breakout players begins with: better than before, batters on their batting and bowlers on their bowling (30 December: "breakout batter, −5.3 an innings (was −3.2)")
+    out["breakout_bat"], out["breakout_bowl"] = (WF.only(career, [section], k, d[d.jump > 0]).head(1) if len(d) else d for k, d in (("bat", bb), ("bowl", bw)))
     cards = {}
     for t in my_teams or []:
         if t in set(m[m.match_id.isin(ids)].home) | set(m[m.match_id.isin(ids)].away):

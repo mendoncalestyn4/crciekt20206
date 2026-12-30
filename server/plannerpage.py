@@ -4,6 +4,8 @@ partnerships work. Every number comes from the same engine functions with the sa
 
 from __future__ import annotations
 
+import pandas as pd
+
 from ccstats import knocking as KN
 from ccstats import players as PL
 from ccstats import preview as PV
@@ -158,6 +160,9 @@ def _batting(career, ids, team, only_recent) -> dict:
     return out
 
 
+GREYED = " Greyed out: not in the side here in the last two years, or with another one now."
+
+
 def _bowling(career, ids, team, section, picked) -> dict:
     out, part = _parts()
     part("real_plan", lambda: R9.bowling_plan(career, section, team))      # round 9: who bowls when, and what it should cost
@@ -169,8 +174,8 @@ def _bowling(career, ids, team, section, picked) -> dict:
         if bp.empty:
             return dict(none="No bowler has bowled 30+ balls yet.")
         by_avg = bp.attrs.get("by_average", False)
-        # (for every season together: those still playing first, whoever has stopped greyed out under them; it's the next game that's planned)
-        now = set(bp.player) if picked else SP.playing(career, section, team)
+        # (for every season together: those still yours first, whoever has stopped or gone greyed out under them; it's the next game that's planned)
+        now = SP.theirs(career, ids, team)
         rows = list(bp[bp.player.isin(now)].itertuples()) + list(bp[~bp.player.isin(now)].itertuples())
         t = table(["Bowler", "Inns", "Wkts", "Top 3", "4–7", "8–11", "Avg" if by_avg else "Econ", "SR", "Use as"],
                   [[r.player, int(r.innings), int(r.wickets), int(r.top), int(r.middle), int(r.tail),
@@ -184,7 +189,7 @@ def _bowling(career, ids, team, section, picked) -> dict:
                      "off." if by_avg else
                      f"Section average: economy {bp.attrs['economy']:.2f}, strike rate {bp.attrs['strike_rate']:.1f}. Top-order "
                      "hunters for the new ball; tail cleaners to finish an innings off; the cheap ones for the overs you need "
-                     "to control.") + (" Greyed out: not playing any more." if any(t["dim"]) else "")
+                     "to control.") + (GREYED if any(t["dim"]) else "")
         return t
     part("plan", plan)
     return out
@@ -216,16 +221,30 @@ def _knocking(career, ids, team, section, picked) -> dict:
 def _pairs(career, ids, team, section, picked) -> dict:
     out, part = _parts()
     part("expected", lambda: R9.pairs(career, tuple(ids), section, team))             # round 9: the stand to expect
+    now = SP.theirs(career, ids, team)
+
+    def first(d):
+        """The 15 on the page: the pairs you still have both of first, then the ones that are history (it's the next game that's planned)."""
+        both = [all(p in now for p in x.split(" & ")) for x in d.pair]
+        return pd.concat([d.assign(both=both)[lambda x: x.both], d.assign(both=both)[lambda x: ~x.both]]).head(15)
+
+    def greyed(t, d):
+        t["dim"] = [not x for x in d.both]
+        t["note"] = GREYED.strip() if any(t["dim"]) else ""
+        return t
 
     def bat():
         bp = PL.batting_pairs(career, ids, team)
         if bp.empty:
             return dict(none="No pairs with 2+ stands yet.")
-        return table(["Pair", "Stands", "Runs", "Avg", "Best", f"{bp.attrs.get('stand', 50)}+"],
-                     [[r.pair, int(r.stands), int(r.runs), fmt(r.average, 1), int(r.best), int(r.big_stands)]
-                      for r in bp.head(15).itertuples()], num={1, 2, 3, 4, 5},
-                     parts=[dict(runs=int(r.runs), outs=int(r.broken), inns=int(r.stands), what="stands")
-                            for r in bp.head(15).itertuples()])
+        big = bp.attrs.get("stand", 50)
+        bp = first(bp)
+        t = table(["Pair", "Stands", "Runs", "Avg", "Best", f"{big}+"],
+                  [[r.pair, int(r.stands), int(r.runs), fmt(r.average, 1), int(r.best), int(r.big_stands)]
+                   for r in bp.itertuples()], num={1, 2, 3, 4, 5},
+                  parts=[dict(runs=int(r.runs), outs=int(r.broken), inns=int(r.stands), what="stands")
+                         for r in bp.itertuples()])
+        return greyed(t, bp)
     part("batting", bat)
 
     def bowl():
@@ -233,10 +252,10 @@ def _pairs(career, ids, team, section, picked) -> dict:
         if wp.empty:
             return dict(none="No pairs yet.")
         least = enough(wp.innings)            # (three innings together don't put a pair on top)
-        wp = wp[wp.innings >= least]
-        return table(["Pair", "Inns", "Wkts", "Wkts/inns", "Econ"],
-                     [[r.pair, int(r.innings), int(r.wickets), f"{r.per_innings:.1f}", fmt(r.economy, 2)] for r in wp.head(15).itertuples()],
-                     num={1, 2, 3, 4}, parts=[dict(bruns=int(r.runs), bballs=int(r.balls), wkts=int(r.wickets), binns=int(r.innings))
-                                              for r in wp.head(15).itertuples()])
+        wp = first(wp[wp.innings >= least])
+        return greyed(table(["Pair", "Inns", "Wkts", "Wkts/inns", "Econ"],
+                            [[r.pair, int(r.innings), int(r.wickets), f"{r.per_innings:.1f}", fmt(r.economy, 2)] for r in wp.itertuples()],
+                            num={1, 2, 3, 4}, parts=[dict(bruns=int(r.runs), bballs=int(r.balls), wkts=int(r.wickets), binns=int(r.innings))
+                                                     for r in wp.itertuples()]), wp)
     part("bowling", bowl)
     return out

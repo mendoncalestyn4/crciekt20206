@@ -9,6 +9,7 @@ from the same scope, so an IPL ranking is measured against the IPL.
 from __future__ import annotations
 
 import re
+import weakref
 from dataclasses import dataclass, field
 
 import numpy as np
@@ -389,7 +390,7 @@ def finished_chase(career, rows: pd.DataFrame, kind: str = "") -> pd.Series:
     from .keep import on_career
 
     def of_each():      # {match: (the runs it takes there, its last innings, who won it: None unless it was won outright)}
-        last = dict(career.innings.groupby("match_id").innings_no.max())
+        last = dict(begun_in(career).groupby("match_id").innings_no.max())
         fmt, winner, how = (of_matches(career, c) for c in ("format", "winner", "result_type"))      # (a tie settled by a super over isn't a chase seen home)
         return {i: (FINISH_RUNS.get(KIND.get(f), np.inf), last.get(i, -1), winner[i] if how[i] == "win" else None) for i, f in fmt.items()}
     of, never = on_career(career, ("finished_at",), of_each), (np.inf, -1, None)
@@ -837,6 +838,26 @@ def on_day(d, rest: str = "%b %Y") -> str:
     return "" if t is None or t != t else f"{t.day} {t.strftime(rest)}"
 
 
+def result_runs(outcomes) -> list[dict]:
+    """The same result in a row, the one rule of every page: [{o, start, end, n}], start and end where its first and last match stand, n how many of them. A match without a result is skipped:
+    nobody won it and nobody lost it, so it neither ends a run nor adds to one (until 30 December a washed-out match ended a winning run on the team pages, the records and the season's
+    story, and not in the Inbox, the fixtures, the goals and the rivalries). A draw or a tie is a result: it ends one."""
+    out: list[dict] = []
+    for i, o in enumerate(outcomes):
+        if o == "NR":
+            continue
+        if out and out[-1]["o"] == o:
+            out[-1].update(end=i, n=out[-1]["n"] + 1)
+        else:
+            out.append(dict(o=o, start=i, end=i, n=1))
+    return out
+
+
+def longest_run(runs: list[dict], o: str) -> dict | None:
+    """The longest of these runs of this result; of two as long, the earlier."""
+    return max((r for r in runs if r["o"] == o), key=lambda r: (r["n"], -r["start"]), default=None)
+
+
 def win_pct(won, lost, drawn=0) -> float:
     """The share of the matches won, %, out of those won, lost or drawn: a tie or a match without a result is neither a win nor a defeat, so it's left out,
     on every page (25 December: a side's big "Win %" counted them as not won and the tables below it left them out: 40% and 42% for the same season)."""
@@ -939,6 +960,24 @@ def left_out(tied: int, no_result: int) -> str:
 def begun(inn: pd.DataFrame) -> pd.DataFrame:
     """The innings in which a ball was bowled. A match washed out after the toss has one of 0/0 on its card, and it stood among a competition's highest totals (25 December)."""
     return inn[(inn.balls > 0) | (inn.runs > 0) | (inn.wickets > 0)]
+
+
+_BEGUN: dict = {}        # {the table's place in memory: (the table, those that began)}, of the careers open now
+
+
+def begun_in(career) -> pd.DataFrame:
+    """The career's innings in which a ball was bowled: what every count goes by. `career.innings` itself is what the cards list, for a match's own page: an abandoned game lists one of 0/0 that
+    never began, and it counted as one of a side's matches with the ball, in the usual score at each wicket, in the matches rated for excitement and in what a player is worth (30 December;
+    nothing else reads `career.innings`: tests/test_never_began.py)."""
+    i = career.innings
+    kept = _BEGUN.get(id(i))
+    if kept is not None and kept[0]() is i:
+        return kept[1] if kept[1] is not None else i
+    for k in [k for k, v in list(_BEGUN.items()) if v[0]() is None]:
+        _BEGUN.pop(k, None)
+    own = begun(i)
+    _BEGUN[id(i)] = (weakref.ref(i), None if len(own) == len(i) else own)        # (None: every one began, and the table is used as it is)
+    return i if len(own) == len(i) else own
 
 
 def a_day(text):

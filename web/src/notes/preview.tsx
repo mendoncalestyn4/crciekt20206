@@ -131,8 +131,9 @@ export const talk = (b: Body): ReactNode => chartNote(b.talk,
   <>Red: runs by their batters in their last 10 games here, with their last five scores (the latest on the right). Blue: wickets by their bowlers in those games. Green: their average stand for each of the 1st to 6th wickets (runs of
     every stand, unbroken ones too, ÷ the stands that were broken) against every team's for the same wicket; after the 6th it's the tail, never called a weak spot. The red ring is the weakest. Hover a bar for more.</>);
 
-export const keyWicket = (b: Body): ReactNode => gridNote(<>Their batters (5+ innings) whose score decides their results: the team's win % when they
-  make a decent score (20 in T20, 30 in one-day, 50 in a Test) against when they don't; Gap is the difference in points. The top one is lit up.</>,
+export const keyWicket = (b: Body): ReactNode => gridNote(<>Their batters (5+ matches batted in, still in the side) whose score decides their results: the team's win % when they
+  make a decent score (20 in T20, 30 in one-day, 50 in a Test, both innings together) against when they don't; Gap is the difference in points. The order goes by the gap after 10
+  matches at the side's usual win % are added to both halves, so two good days don't put anybody on top. The top one is lit up.</>,
   b.key_wicket);
 
 export const attack = (b: Body): ReactNode => gridNote(<>Their regular bowlers (60+ balls here), most expensive first: by economy in limited-overs

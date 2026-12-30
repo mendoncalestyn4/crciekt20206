@@ -85,7 +85,8 @@ def expected(look, got):
         return
     team, ms = got["team"], look.games(got)
     k = known_about(ms)
-    now = {p: at for p, at in side_now(look.t, ms, team).items() if at <= 7}
+    from charts_ahead import gone
+    now = {p: at for p, at in side_now(look.t, ms, team).items() if at <= 7 and p not in gone(look.t, team)}               # (with another side since: nobody of theirs)
     if not d.get("rows"):
         look.eq("nobody to pair", bool(now) and len(now) > 1 and bool(k["usual"]), False)
         return

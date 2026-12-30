@@ -225,8 +225,8 @@ export const wins = (d: AnalyticsPage): ReactNode => chartNote(d.wins,
     bowling figures, fewer extras, fewer wickets lost…) is compared between the two sides; the number is how many times in 100 the side that
     did better at it won (games level on it left out). 50 is a coin toss; the greener, the more it decides; ★ is what decides most in that competition. Test cards don't give dot balls. What you can't tell from it is which came first: sides that are winning also lose fewer wickets.</>);
 
-const LUCK = "Deserved wins come from the share of all runs in its games that a team scored (per wicket in multi-day cricket), fitted to these games";
-export const luck = (d: AnalyticsPage): ReactNode => chartNote(d.luck, <>{LUCK}{(d.ticked?.length ?? 1) > 1 ? ", each competition apart and then added up" : ""}. The figure is matches won minus matches deserved. A draw is a match that wasn't won; a tie is left out.
+const LUCK = "Deserved wins come from the share of all runs in its games that a team scored (per wicket in multi-day cricket), fitted to these games, out of the games one of the two sides won";
+export const luck = (d: AnalyticsPage): ReactNode => chartNote(d.luck, <>{LUCK}{(d.ticked?.length ?? 1) > 1 ? ", each competition apart and then added up" : ""}. The figure is matches won minus matches deserved. Only matches one of the two sides won are counted: a draw or a tie was nobody's to win, so it's nobody's luck.
   Sides with hardly a match stand last in the middle.</>);
 export const dial = (d: AnalyticsPage): ReactNode => chartNote(d.dial, <>{LUCK}. The needle is the side you pick: right of the blue part it has won more than one match more than it deserved, left of it more than one fewer. The lists are the four furthest each way, of the sides with enough
   matches.</>);

@@ -27,7 +27,7 @@ from . import racelook as RL
 from . import styleguide as SG
 from .cache import kept
 from .teampage import fmt, table
-from ccstats.stats import counted, kind_of, num, series_score, signed_num
+from ccstats.stats import begun_in, counted, kind_of, num, series_score, signed_num
 from ccstats.stats import on_day
 
 LIMITED_NOTE = (" Net run rate: runs scored per over minus runs conceded per over; a side bowled out counts as having used "
@@ -178,7 +178,7 @@ def _score(inn, mid, team) -> str:
 def _body(career, event, season, ids) -> dict:
     m = career.matches
     here = m[m.match_id.isin(ids)]
-    inn = career.innings[career.innings.match_id.isin(ids)]
+    inn = begun_in(career)[begun_in(career).match_id.isin(ids)]
     out, part = _parts()
     bilateral = here.competition.iloc[0] in T.BILATERAL
     limited = here.format.iloc[0] in T.LIMITED

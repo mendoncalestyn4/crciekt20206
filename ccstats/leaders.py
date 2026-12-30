@@ -17,7 +17,7 @@ import numpy as np
 import pandas as pd
 
 from . import deep as D
-from .stats import POSITION_GROUPS, Baseline, Scope, Stat, player_tables, rank, stat_definitions
+from .stats import POSITION_GROUPS, Baseline, Scope, Stat, longest_run, player_tables, rank, result_runs, stat_definitions
 
 DISCS = ("Batting", "Bowling")
 # the minimum to qualify, in balls faced or bowled, for each kind of cricket (the old site's lists)
@@ -204,7 +204,7 @@ def outcome_of(m: pd.DataFrame, team: str) -> pd.Series:
 
 def longest_runs(career, ids) -> pd.DataFrame:
     """Every team's longest winning and losing runs in these matches, and the run it's on, counted as the Teams page
-    counts them: the matches in the order played, a run being the same result in a row (anything else ends it).
+    counts them: the matches in the order played, a run being the same result in a row (stats.result_runs: a match without a result is skipped).
     team, played, won, lost, win_run, win_from, win_to, lose_run, lose_from, lose_to, now_outcome, now_run."""
     from .records import by_played
     m = by_played(career, career.matches[career.matches.match_id.isin(set(ids))])
@@ -213,21 +213,13 @@ def longest_runs(career, ids) -> pd.DataFrame:
         g = m[(m.home == team) | (m.away == team)]
         o = list(outcome_of(g, team))
         d = list(g.date)
-        best = {"W": (0, None, None), "L": (0, None, None)}
-        i = 0
-        while i < len(o):
-            j = i
-            while j + 1 < len(o) and o[j + 1] == o[i]:
-                j += 1
-            n = j - i + 1
-            if o[i] in best and n > best[o[i]][0]:   # equal runs: the earlier one stays
-                best[o[i]] = (n, d[i], d[j])
-            last = (o[i], n)
-            i = j + 1
+        runs = result_runs(o)
+        best = {k: (r["n"], d[r["start"]], d[r["end"]]) if (r := longest_run(runs, k)) else (0, None, None) for k in "WL"}
+        last = (runs[-1]["o"], runs[-1]["n"]) if runs else ("", 0)
         rows.append(dict(team=team, played=len(o), won=o.count("W"), lost=o.count("L"),
                          win_run=best["W"][0], win_from=best["W"][1], win_to=best["W"][2],
                          lose_run=best["L"][0], lose_from=best["L"][1], lose_to=best["L"][2],
-                         now_outcome=last[0] if o else "", now_run=last[1] if o else 0))
+                         now_outcome=last[0], now_run=last[1]))
     out = pd.DataFrame(rows, columns=["team", "played", "won", "lost", "win_run", "win_from", "win_to", "lose_run",
                                       "lose_from", "lose_to", "now_outcome", "now_run"])
     return out.sort_values(["win_run", "played", "team"], ascending=[False, False, True]).reset_index(drop=True)

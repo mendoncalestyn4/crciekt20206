@@ -19,7 +19,7 @@ from . import hidden
 from .bygroup import of_player
 from . import names as NM
 from .competitions import KNOWN
-from .stats import FORMAT_GAME, a_day, counted, ordinal, poss, the_counted
+from .stats import begun_in, FORMAT_GAME, a_day, counted, ordinal, poss, the_counted
 from .stats import on_day
 
 FORMATS = ["Test", "ODI", "T20I", "T20", "The Hundred", "List A", "First-class"]
@@ -492,7 +492,7 @@ def _scores(career) -> dict:
     from .keep import on_career
 
     def make():
-        i = career.innings.sort_values("innings_no", kind="stable")
+        i = begun_in(career).sort_values("innings_no", kind="stable")
         out: dict = {}
         for mid, team, runs, wkts, all_out, declared in zip(*(i[c].tolist() for c in ("match_id", "team", "runs", "wickets", "all_out", "declared"))):
             out.setdefault((mid, team), []).append(f"{runs:,}" if all_out else f"{runs:,}/{wkts}{'d' if declared else ''}")
@@ -1148,9 +1148,9 @@ def key_battle(career, team: str, opp: str, fmt: str) -> list[str]:
     m = career.matches
     pool = m[m.match_id.isin(set(ids)) & (((m.home == team) & (m.away == opp)) | ((m.home == opp) & (m.away == team)))].match_id
     try:
-        mu = PV.matchups(career, ids, team, opp, everywhere=False)
+        mu = PV.matchups(career, ids, team, opp, everywhere=False, now=True)
         if all(mu[k].empty for k in mu):
-            mu, pool = PV.matchups(career, ids, team, opp, everywhere=True), m.match_id
+            mu, pool = PV.matchups(career, ids, team, opp, everywhere=True, now=True), m.match_id
     except Exception as e:  # noqa: BLE001 - no meetings yet
         hidden.note(e, f"the next match: who has got whom out ({team} v {opp}, {fmt})")
         return []
@@ -1177,8 +1177,10 @@ def players_to_watch(career, team: str, fmt: str, last: int = 10) -> dict:
     m = career.matches
     from .records import by_played
     mine = by_played(career, m[(m.format == fmt) & ((m.home == team) | (m.away == team))].sort_values("date", kind="stable")).tail(last).match_id
-    b = career.batting[career.batting.match_id.isin(mine) & (career.batting.team == team) & career.batting.did_bat]
-    w = career.bowling[career.bowling.match_id.isin(mine) & (career.bowling.team == team)]
+    from .stillplaying import theirs
+    now = theirs(career, format_ids(career, team, fmt), team)          # (nobody who is with another side since)
+    b = career.batting[career.batting.match_id.isin(mine) & (career.batting.team == team) & career.batting.did_bat & career.batting.player.isin(now)]
+    w = career.bowling[career.bowling.match_id.isin(mine) & (career.bowling.team == team) & career.bowling.player.isin(now)]
     return dict(bat=b.groupby("player").runs.sum().sort_values(ascending=False, kind="stable").head(2),
                 bowl=w.groupby("player").wickets.sum().sort_values(ascending=False, kind="stable").head(2), matches=len(mine))
 

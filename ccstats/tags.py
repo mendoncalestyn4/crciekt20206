@@ -10,6 +10,7 @@ import pandas as pd
 
 from .bygroup import got_out, of_player
 from .keep import on_career
+from .stats import begun_in
 
 MIN = 5            # innings (or spells) before a tag is given
 MIN_WKTS = 10      # wickets before a wicket tag is given
@@ -34,7 +35,7 @@ def player_tags(career, ids, player: str, kind: str, job: str = "both") -> list[
         if fifties + hundreds >= 5 and hundreds / (fifties + hundreds) >= 0.4:
             out.append(dict(tag="Converts", why=f"{hundreds} of their {fifties + hundreds} fifties went on to a hundred"))
         if kind != "multi":
-            i = career.innings
+            i = begun_in(career)
             inn = on_career(career, ("batted_first_at",), lambda: {(m, n): f == True for m, n, f in zip(i.match_id.tolist(), i.innings_no.tolist(), i.batting_first.tolist())})   # noqa: E712
             first = np.array([inn.get(k, False) for k in zip(b.match_id.tolist(), b.innings_no.tolist())], dtype=bool)
             a1, a2 = _avg(b[first]), _avg(b[~first])

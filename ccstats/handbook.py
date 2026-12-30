@@ -12,7 +12,7 @@ from math import sqrt
 import numpy as np
 import pandas as pd
 
-from .stats import KIND, a_an, as_word, counted
+from .stats import begun_in, KIND, a_an, as_word, counted
 
 NEED = 20            # matches before a rule is said at all
 OWN = 60             # last innings (or first-innings leads) before a multi-day competition speaks for itself
@@ -148,7 +148,7 @@ def follow_ons(career, section: str) -> dict:
     out = {}
     for own, g in ((True, here), (False, multi)):
         info = g[g.result_type.isin(["win", "draw"])].set_index("match_id")            # (a tie is neither won nor lost)
-        i = career.innings[career.innings.match_id.isin(set(info.index))].sort_values(["match_id", "innings_no"])
+        i = begun_in(career)[begun_in(career).match_id.isin(set(info.index))].sort_values(["match_id", "innings_no"])
         got = {True: [], False: []}
         for mid, x in i.groupby("match_id"):
             t, r = x.team.tolist(), x.runs.tolist()
@@ -227,7 +227,7 @@ def wicket_worth(career, ids) -> tuple[float, int] | None:
     """What a wicket is worth in runs of an innings total here, from innings that weren't all out (their runs against the
     balls they used and the wickets they lost), and how many innings it rests on."""
     m = career.matches[career.matches.match_id.isin(set(ids)) & (career.matches.result_type != "no result")]
-    i = career.innings[career.innings.match_id.isin(set(m.match_id)) & ~career.innings.all_out.astype(bool) & (career.innings.balls > 0)]
+    i = begun_in(career)[begun_in(career).match_id.isin(set(m.match_id)) & ~begun_in(career).all_out.astype(bool) & (begun_in(career).balls > 0)]
     if len(i) < 60:
         return None
     X = np.c_[np.ones(len(i)), i.wickets, i.balls].astype(float)
@@ -240,7 +240,7 @@ def _wicket(career, ids, kind: str, section: str) -> dict:
     title, why = "What a wicket is worth", "What a risk costs: a shot that adds fewer runs than this isn't worth your wicket."
     if not got:
         m = career.matches[career.matches.match_id.isin(set(ids))]
-        i = career.innings[career.innings.match_id.isin(set(m.match_id)) & ~career.innings.all_out.astype(bool) & (career.innings.balls > 0)]
+        i = begun_in(career)[begun_in(career).match_id.isin(set(m.match_id)) & ~begun_in(career).all_out.astype(bool) & (begun_in(career).balls > 0)]
         return _few("wicket", title, len(i), 60, "innings", why)
     v, n = got
     return _rule("wicket", title, f"A wicket costs a side about {counted(max(round(v), 0), 'run')} of its total.", n, "very sure" if n >= 600 else "fairly sure" if n >= 200 else "a hint",
@@ -252,7 +252,7 @@ def stand_worth(career, ids) -> tuple[list[float], pd.DataFrame] | None:
     broken). A stand still going when the innings ended counts its runs, and nobody as having broken it. None with fewer than
     60 innings."""
     m = career.matches[career.matches.match_id.isin(set(ids)) & (career.matches.result_type != "no result")]
-    i = career.innings[career.innings.match_id.isin(set(m.match_id)) & (career.innings.balls > 0)]
+    i = begun_in(career)[begun_in(career).match_id.isin(set(m.match_id)) & (begun_in(career).balls > 0)]
     if len(i) < 60:
         return None
     f = career.fow[career.fow.match_id.isin(set(m.match_id))].sort_values(["match_id", "innings_no", "wicket"])
@@ -271,9 +271,9 @@ def _stands(career, ids, section: str) -> dict:
     got = stand_worth(career, ids)
     if not got:
         m = career.matches[career.matches.match_id.isin(set(ids))]
-        return _few("wicket", title, int((career.innings[career.innings.match_id.isin(set(m.match_id))].balls > 0).sum()), 60, "innings", why)
+        return _few("wicket", title, int((begun_in(career)[begun_in(career).match_id.isin(set(m.match_id))].balls > 0).sum()), 60, "innings", why)
     adds, s = got
-    top, n = s[s.k <= 6], int((career.innings[career.innings.match_id.isin(set(ids))].balls > 0).sum())
+    top, n = s[s.k <= 6], int((begun_in(career)[begun_in(career).match_id.isin(set(ids))].balls > 0).sum())
     off = 196 * float(top.runs.std()) / sqrt(max(top.broken.sum(), 1)) / max(top.runs.sum() / max(top.broken.sum(), 1), 1)
     left = lambda d: int(round(sum(adds[d:])))   # noqa: E731
     return _rule("wicket", title, f"One of the first six wickets is worth about {counted(sum(adds[:6]) / 6, 'run')}, one of the last four about {sum(adds[6:]) / 4:.0f}. "

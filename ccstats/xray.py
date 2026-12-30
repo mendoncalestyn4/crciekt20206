@@ -14,7 +14,7 @@ import pandas as pd
 
 from . import jobs as J
 from .batorball import COST
-from .stats import KIND
+from .stats import begun_in, KIND
 
 SIDE_MIN = 8         # matches in the period for a side to be compared
 SIDE_FEW = 3         # and when fewer than four sides have that many
@@ -58,7 +58,7 @@ def table(career, ids) -> pd.DataFrame:
     each = []
     for _, own in parts:
         d = _one(career, own)
-        inn = career.innings[career.innings.match_id.isin(set(own))]
+        inn = begun_in(career)[begun_in(career).match_id.isin(set(own))]
         per = inn.runs.sum() / max(2 * inn.match_id.nunique(), 1)            # what a side makes in a match there
         if len(d) and per:
             each.append(d.assign(w=d.worth / per * 100 * d.matches, due_a=d.o * d.R / d.O, due_r=d.b * d.R / d.B))

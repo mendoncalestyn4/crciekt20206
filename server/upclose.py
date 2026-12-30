@@ -193,12 +193,15 @@ def _pairs(career, ticked, team, season, seasons, where) -> dict | None:
     for job, word in (("bat", "runs"), ("bowl", "wickets")):
         rows = [dict(r, change=r["now"] - r["before"], new=not r["innings_before"]) for r in t[job]]
         parts.append(dict(what=word, rows=rows))
-    up = [max((r for r in p["rows"] if not r["new"]), key=lambda r: r["change"], default=None) for p in parts]
+    # (a step up is doing more each time too: "65 runs to 143" was called the biggest, from 4 innings and then 12, 16 a time and then 12, 30 December)
+    better = lambda r: not r["new"] and r["innings"] and r["now"] * r["innings_before"] > r["before"] * r["innings"]          # noqa: E731
+    up = [max((r for r in p["rows"] if better(r)), key=lambda r: r["change"], default=None) for p in parts]
+    more = any(r["change"] > 0 and not r["new"] for p in parts for r in p["rows"])
     say = [f"{r['player']} took the biggest step up with the {tool}, {counted(r['before'], p['what'][:-1])} to {r['now']:,}" for r, p, tool in zip(up, parts, ("bat", "ball")) if r and r["change"] > 0]
     n = [len(x) for x in ids]
     fair = f" {season} has {counted(n[0], 'match')} so far and {before} had {n[1]}, so compare what they did, not only how much." if n[0] < 0.7 * n[1] else ""
     top = [p["rows"][0] for p in parts if p["rows"]]
-    tell = "; ".join(say) + "." if say else "Nobody has done more than the season before."
+    tell = "; ".join(say) + "." if say else "Those with more than the season before have had more innings for it: nobody is doing more each time." if more else "Nobody has done more than the season before."
     return dict(parts=parts, now=season, before=before, tell=tell[:1].upper() + tell[1:] + fair, **SG.lines(
         f"{poss(team)} leading run-scorers and wicket-takers of {season} in {called(career, ticked)}: the solid bar is {season}, the pale one {before}, and the label how much more or less.",
         "; ".join(f"{r['player']}, {counted(r['now'], p['what'][:-1])} ({r['before']:,} before)" for r, p in zip(top, [p for p in parts if p["rows"]])), "Who has stepped up, and who has gone quiet.", best_label="The most"))

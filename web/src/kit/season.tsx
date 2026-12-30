@@ -126,7 +126,7 @@ export function Ladder({ s, team }: { s: Series; team: string }) {
 }
 
 const WORD: Record<Outcome, [string, string]> = { W: ["win", "wins"], L: ["defeat", "defeats"], D: ["draw", "draws"], T: ["tie", "ties"], NR: ["no result", "no results"] };
-const lenOf = (r: Run) => r.end - r.start + 1;
+const lenOf = (r: Run) => r.n;          // (a match without a result in the middle of it is skipped: it's not one of them)
 const wordOf = (r: Run) => WORD[r.o][lenOf(r) > 1 ? 1 : 0];
 
 const MANY = 60;       // matches: a season's fit as lamps, thirteen years of them get a line a year
@@ -161,7 +161,7 @@ export function Streaks({ cal }: { cal: Pick<Calendar, "results" | "streaks"> })
   const cur = runs[runs.length - 1], lw = longest("W"), ll = longest("L");
   const multi = new Set(rs.map((x) => x.date.slice(0, 4))).size > 1, dd = dayer(rs.map((x) => x.date));   // years shown when it runs over more than one
   const span = (r: Run) => (r.start === r.end ? dd(rs[r.start]!.date) : `${dd(rs[r.start]!.date)} – ${dd(rs[r.end]!.date)}`);
-  const who = (r: Run) => [...new Set(rs.slice(r.start, r.end + 1).map((x) => ab(x.opp)))].join(", ");
+  const who = (r: Run) => [...new Set(rs.slice(r.start, r.end + 1).filter((x) => x.outcome === r.o).map((x) => ab(x.opp)))].join(", ");
   const card = (title: string, r: Run | undefined, none: string) => (
     <div className="bf-side"><div className="k">{title}</div>
       {r ? <><div className="big"><Num v={lenOf(r)} px={52} /><small>{wordOf(r)} in a row</small></div><div className="note" style={{ marginTop: 0 }}>{span(r)} · v {who(r)}</div></>
@@ -207,7 +207,7 @@ export function Streaks({ cal }: { cal: Pick<Calendar, "results" | "streaks"> })
   const up = new Set([lw, ll].flatMap((r) => (r && lenOf(r) > 1 ? Array.from({ length: Math.floor(r.end / cols) - Math.floor(r.start / cols) + 1 }, (_, k) => Math.floor(r.start / cols) + k) : [])));   // the lines with a bracket
   return (
     <>
-      <div className="trio">{card("The run you're on", cur, "No matches yet.")}{card("Longest winning run", lw, "No wins yet.")}{card("Longest losing run", ll, "No defeats yet.")}</div>
+      <div className="trio">{card("The run you're on", cur, rs.length ? "No match with a result yet." : "No matches yet.")}{card("Longest winning run", lw, "No wins yet.")}{card("Longest losing run", ll, "No defeats yet.")}</div>
       {rs.length > MANY ? <ByYear rs={rs} lw={lw} ll={ll} /> :
       <div className="strip" data-chart ref={strip} style={{ gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))` }}>
         {segs.map((s, i) => <div className="brk" key={i} style={{ left: s.left, width: s.width, top: s.top, borderColor: s.colour }}>

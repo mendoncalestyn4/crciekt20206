@@ -30,7 +30,7 @@ from ccstats import seasonal as SN
 from ccstats import teamplay as TP
 from ccstats import winprob as WP
 from ccstats.competitions import shown_name, with_stage
-from ccstats.stats import counted, ordinal, poss, signed_num
+from ccstats.stats import begun_in, counted, ordinal, poss, signed_num
 from ccstats.competitions import ordered as in_order, section_rank
 
 from . import round9 as R9
@@ -111,8 +111,9 @@ def banner(career, team: str, cal: dict | None = None, sched: list | None = None
         y, rs = cal["year"], cal["results"]
         label = f"Apr {y} – Mar {y + 1}"
         played = {r["section"] for r in rs}
-        # the competitions played this season first (most games first), then the rest
-        bn = sorted(bn, key=lambda b: (b["section"] not in played, -sum(r["section"] == b["section"] for r in rs)))
+        # (in the order competitions have everywhere, Tests, ODIs, T20Is first: by how many games of this season, ODIs stood before Tests here alone, 30 December)
+        at = {s: i for i, s in enumerate(in_order(career.matches, [b["section"] for b in bn]))}
+        bn = sorted(bn, key=lambda b: at[b["section"]])
         bn = [dict(b, record=_season_record([r for r in rs if r["section"] == b["section"]]), season=label,
                    position=b["position"] if b["section"] in played else None) for b in bn]
     tiles, caps = [], []
@@ -633,8 +634,8 @@ def whole_career(career) -> dict:
     latest results anywhere are on Matches)."""
     m = career.matches
     return dict(matches=len(m), sections=int(m.section.nunique()), seasons=int(m.season.nunique()),
-                players=int(career.batting.player.nunique()), runs=int(career.innings.runs.sum()),
-                wickets=int(career.innings.wickets.sum()), headlines=E.headlines(career))
+                players=int(career.batting.player.nunique()), runs=int(begun_in(career).runs.sum()),
+                wickets=int(begun_in(career).wickets.sum()), headlines=E.headlines(career))
 
 
 def selection(career, team: str) -> dict:

@@ -25,7 +25,7 @@ import numpy as np
 import pandas as pd
 
 from . import timeleft as TL
-from .stats import KIND
+from .stats import begun_in, KIND
 
 BESIDE = 25          # matches of the same kind of cricket beside a competition's own usual
 FIRST = 12           # and innings of the usual below beside those of a career's first matches
@@ -48,7 +48,7 @@ def points(career) -> pd.DataFrame:
     the innings began), lead (the lead of the side batting, now), gone (overs bowled in the match so far, the innings taken at a steady rate),
     final and balls (the innings' own, never used but to learn what innings add), result (W, D, L, T for the side batting), section, kind, rain."""
     m = career.matches[career.matches.result_type != "no result"]
-    i = career.innings[career.innings.match_id.isin(set(m.match_id))].sort_values(["match_id", "innings_no"], kind="stable")
+    i = begun_in(career)[begun_in(career).match_id.isin(set(m.match_id))].sort_values(["match_id", "innings_no"], kind="stable")
     i = i[["match_id", "innings_no", "team", "runs", "balls"]].reset_index(drop=True)
     info = m.set_index("match_id")
     one = i.groupby("match_id").team.transform("first")

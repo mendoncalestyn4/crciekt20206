@@ -9,7 +9,7 @@ import pandas as pd
 
 from . import analysis as A
 from . import competitions as C
-from .stats import on_top, rest_said, series_winners
+from .stats import begun_in, on_top, rest_said, series_winners
 
 LIMITED = {"T20", "T20I", "ODI", "List A", "The Hundred"}
 KNOCKOUT_ORDER = ["Plate Final", "Quarter-final", "Qualifier 1", "Eliminator", "Qualifier 2", "Semi-final", "Final"]
@@ -84,7 +84,7 @@ def draw_leads(career, ids) -> dict:
     """{match id: the side with the first-innings lead} for these drawn matches (first_innings_lead)."""
     m = career.matches
     drawn = m.match_id[m.match_id.isin(ids) & (m.result_type == "draw")]
-    inn = career.innings[career.innings.match_id.isin(drawn)]
+    inn = begun_in(career)[begun_in(career).match_id.isin(drawn)]
     return {mid: first_innings_lead(g) for mid, g in inn.groupby("match_id")}
 
 
@@ -220,7 +220,7 @@ def _counting(career, m: pd.DataFrame) -> dict:
         kind = "Bilateral series" if comp in ("Test", "ODI", "T20I") else "Tour games and World XI games"
         rule_text, pts = (f"{kind} have no league table, so this is each team's record in them, ordered by "
                           "wins, then fewest defeats" + (", then net run rate." if fmt in LIMITED else ".")), {}
-    inn = career.innings[career.innings.match_id.isin(m.match_id)]
+    inn = begun_in(career)[begun_in(career).match_id.isin(m.match_id)]
     return dict(bilateral=bilateral, limited=fmt in LIMITED, rule=rule_text, pts=pts, began=dict(zip(inn.match_id[inn.innings_no == 1], inn.team[inn.innings_no == 1])),
                 leads=draw_leads(career, m.match_id) if "draw_lead" in pts else {})
 

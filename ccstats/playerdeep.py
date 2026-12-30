@@ -13,7 +13,7 @@ import pandas as pd
 from .bygroup import of_player
 from . import points as PT
 from .players import innings, kind_of_ids, spells
-from .stats import KIND, series_score
+from .stats import begun_in, KIND, series_score
 
 # --------------------------------------------------------------------------- #
 # 89 · danger zones
@@ -289,7 +289,7 @@ def _achievements(career, ids) -> pd.DataFrame:
         x = g[(g.n >= 2) & (g.fives >= 2)]
         add(x, "Five-for in both innings", _in_each_innings(mw, x, [f"{a}/{c}" for a, c in zip(mw.wickets, mw.runs)]))
     # ---- carried the bat: an opener not out when the innings was all out
-    inn = career.innings[career.innings.match_id.isin(ids)][["match_id", "innings_no", "all_out", "runs"]]
+    inn = begun_in(career)[begun_in(career).match_id.isin(ids)][["match_id", "innings_no", "all_out", "runs"]]
     cand = b[(b.position <= 2) & ~b.out & (b.kind != "t20")].merge(inn.rename(columns={"runs": "total"}),
                                                                     on=["match_id", "innings_no"])
     x = cand[cand.all_out.astype(bool)]

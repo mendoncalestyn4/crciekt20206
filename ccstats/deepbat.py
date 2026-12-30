@@ -9,7 +9,7 @@ import numpy as np
 import pandas as pd
 
 from .keep import ids_key, matches_of, on_career
-from .stats import win_pct
+from .stats import begun_in, win_pct
 
 FEW = 20           # innings of a side in these matches before they have a usual of their own; under it the whole competition's
 GROUP = 10         # innings in one of the three groups (fail, do their job, shine) before that group has one
@@ -44,7 +44,7 @@ def innings(career, section: str, ids=None, venue: str = "all") -> pd.DataFrame:
         run = b.runs.to_numpy(dtype=float)
         b = b[["match_id", "innings_no", "team"]].assign(first=run * first, gone=b.out.astype(int).to_numpy() * first, mid=run * mid, tail=run * ~(first | mid), later=(~first).astype(int))
         d = b.groupby(["match_id", "innings_no", "team"], as_index=False)[["first", "gone", "mid", "tail", "later"]].sum()
-        d = d.merge(career.innings[["match_id", "innings_no", "runs"]].rename(columns={"runs": "total"}), on=["match_id", "innings_no"], how="left")
+        d = d.merge(begun_in(career)[["match_id", "innings_no", "runs"]].rename(columns={"runs": "total"}), on=["match_id", "innings_no"], how="left")
         m = career.matches.set_index("match_id").loc[d.match_id]
         won, kind = m.winner.fillna("").to_numpy(), m.result_type.to_numpy()
         d["o"] = np.select([won == d.team.to_numpy(), won != "", kind == "draw", kind == "tie"], ["W", "L", "D", "T"], "NR")
@@ -171,7 +171,7 @@ def free(career, parts: list[tuple[str, list]], team: str, venue: str = "all") -
     no bowler is charged with, stand beside them."""
     each = []
     for s, ids in parts:
-        i = _here(career, career.innings, ids, "opposition", venue)
+        i = _here(career, begun_in(career), ids, "opposition", venue)
         if len(i):
             g = i.groupby("opposition").agg(n=("match_id", "nunique"), wides=("wides", "sum"), no_balls=("no_balls", "sum"), byes=("byes", "sum"), leg_byes=("leg_byes", "sum"))
             each.append(g.assign(due=(g.wides.sum() + g.no_balls.sum()) / g.n.sum() * g.n))
@@ -194,7 +194,7 @@ def free(career, parts: list[tuple[str, list]], team: str, venue: str = "all") -
 # --------------------------------------------------------------------------- 71B · given and got
 def given(career, ids, team: str) -> pd.DataFrame:
     """Each match's wides and no-balls, the latest first: gave (the side's bowlers) and got (the other side's), with the opponent, the result and the match."""
-    i = career.innings[career.innings.match_id.isin(set(ids)) & ((career.innings.team == team) | (career.innings.opposition == team))]
+    i = begun_in(career)[begun_in(career).match_id.isin(set(ids)) & ((begun_in(career).team == team) | (begun_in(career).opposition == team))]
     i = i.assign(free=i.wides + i.no_balls)
     gave, got = i[i.opposition == team].groupby("match_id").free.sum(), i[i.team == team].groupby("match_id").free.sum()
     m = career.matches[career.matches.match_id.isin(set(i.match_id))].sort_values(["date", "match_id"], ascending=False, kind="stable")

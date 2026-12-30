@@ -206,15 +206,12 @@ def results(look, got):
     d = got.get("streaks") or {}
     rs, runs = d.get("results") or [], d.get("streaks") or []
     o = [r.get("outcome") for r in rs]
-    want, k = [], 0
-    while k < len(o):
-        e = k
-        while e + 1 < len(o) and o[e + 1] == o[k]:
-            e += 1
-        want.append((o[k], k, e))
-        k = e + 1
+    want = []                       # [(result, its first match, its last, how many)]: a match without a result is skipped
+    for k, r in enumerate(o):
+        if r != "NR":
+            want = [*want[:-1], (r, want[-1][1], k, want[-1][3] + 1)] if want and want[-1][0] == r else [*want, (r, k, k, 1)]
     if runs:
-        least = min(r["end"] - r["start"] + 1 for r in runs)
+        least = min(r["n"] for r in runs)
         look.eq("every run of results as long as those shown", sorted((r["o"], r["start"], r["end"]) for r in runs), sorted(w for w in want if w[2] - w[1] + 1 >= least and w[0] in {r["o"] for r in runs}))
 
 

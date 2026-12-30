@@ -11,6 +11,7 @@ from charts_compare import book
 from charts_players import innings, spells
 from charts_statby import mode_kind
 from charts_stories import NUM, rows
+from truth import BEFORE
 from charts_story import FIFTY, HAUL, points, sides, team_in
 
 ADD, SURE = {"t20": 8, "one": 6, "multi": 5}, {"t20": 15, "one": 12, "multi": 10}
@@ -183,7 +184,7 @@ def luck(look, got):
                     box[0], box[1] = box[0] + x.runs, box[1] + x.wkts
             if multi:
                 f[0], a[0] = f[0] / max(f[1], 1), a[0] / max(a[1], 1)
-            d = c["W"] + c["L"] + c["D"]
+            d = c["W"] + c["L"] + (c["D"] if BEFORE else 0)          # (a draw is nobody's to win)
             if d and a[0] > 0:
                 row[side] = (f[0] / a[0], c["W"] / d * 100, d, c["W"])
         best = None
@@ -198,6 +199,11 @@ def luck(look, got):
             of[side] += d
     x = got["luck"]
     rows_ = x["lucky"] + x["even"] + x["unlucky"]
+    # (one side's good luck is another's bad: over a whole competition it evens out, whatever the way of counting)
+    look.eq("luck evens out", abs(sum(r["won"] - float(r["due"].replace(",", "")) for r in rows_)) <= max(2, 0.05 * sum(r["of"] for r in rows_) / 2), True)
+    a = got.get("answers") or {}
+    for r in a.get("luck") or []:
+        look.eq(f"{r['team']}: the answers' luck", (r["won"], round(r["due"], 1), round(r["luck"], 1)), (had[r["team"]], round(due[r["team"]], 1), round(had[r["team"]] - due[r["team"]], 1)), by=0.051)
     look.eq("every side with a result, once", sorted(r["team"] for r in rows_), sorted(due))
     for r in rows_:
         s = r["team"]

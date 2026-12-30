@@ -36,7 +36,7 @@ export const WHAT: Record<string, ReactNode> = {
     overall. Do they kick on or come back down?</>,
   batPairs: <>Pairs who batted together in 2+ stands, from innings where the scorecard shows who batted together.</>,
   bowlPairs: <>Two bowlers who both bowled in the same innings (3+ times): their wickets and runs added together in those innings.</>,
-  chem: <>Named pairs with 3+ stands: their average stand against what the average pair makes for the same wickets here, so openers are compared
+  chem: <>Named pairs with 3+ stands: the runs they make a stand against what the average pair makes a stand for the same wickets here, so openers are compared
     with opening stands. Chemistry: how much more (or less) to expect of them than of the average pair, in %. A few stands together are mostly luck, so
     usual stands are added to their own first (30 in multi-day cricket, 120 in white-ball).</>,
   pressure: <>White-ball cricket, batters who usually bat in the top 7 with 3+ named stands: how fast their partners score in innings they bat
@@ -55,8 +55,8 @@ export const WHAT: Record<string, ReactNode> = {
     each way.</>,
   clutchBowl: <>Bowlers' wickets per innings in big games against every other game, with their average (multi-day) or economy (white-ball) in big
     games; Lift is how much higher, in %. 3+ innings each way.</>,
-  breakers: <>Bowlers ranked by the stands of 50 and more they ended (the wicket that broke the stand was theirs), with the biggest such stand and
-    the average size.</>,
+  breakers: <>Bowlers ranked by the stands of 50 and more they ended (the wicket that broke the stand was theirs), with the biggest such stand,
+    the average size and the matches they've bowled in here.</>,
   biggest: <>The biggest stands ended by a bowler, and who broke them.</>,
   bvbOne: <>Every opponent met, most dismissals first: innings in which the two met, how often the bowler got the batter out, how often it would usually have been
     (Usual: from how often each of the two gets out, or gets others out), and the batter's runs in those innings.</>,

@@ -13,7 +13,7 @@ import pandas as pd
 
 from . import fixtures as FX
 from . import teamplay as TP
-from .stats import poss, rest_said, series_score
+from .stats import begun_in, poss, rest_said, series_score
 from .bygroup import of_match
 from .stats import on_day
 
@@ -197,7 +197,7 @@ def conditions(career, host: str, fmt: str, min_games: int = 3) -> dict | None:
         g = TP.games(career, ids)
         first = g[g.batted_first]
         rec = TP.record(first)
-        inn = career.innings[career.innings.match_id.isin(ids)]
+        inn = begun_in(career)[begun_in(career).match_id.isin(ids)]
         wk = inn.wickets.sum()
         multi = TP.is_multi(g) if len(g) else False
         return dict(games=len(ids), first=float(first.first_score.mean()) if len(first) else np.nan,
@@ -371,7 +371,7 @@ def series_records(career, team: str, opp: str, fmt: str, games: int = 3) -> lis
         if len(rp):
             (_, p, t), v = rp.index[0], int(rp.iloc[0])
             out.append(f"🤝 Most runs in {a_or_an(fmt)} series between {team} and {opp}: {v:,} by {p} ({t})")
-        inn = career.innings[career.innings.match_id.isin(m[(m.format == fmt) & (
+        inn = begun_in(career)[begun_in(career).match_id.isin(m[(m.format == fmt) & (
             ((m.home == team) & (m.away == opp)) | ((m.home == opp) & (m.away == team)))].match_id)]
         for side, other in ((team, opp), (opp, team)):
             i = inn[inn.team == side]

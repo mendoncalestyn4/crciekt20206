@@ -19,7 +19,7 @@ from ccstats import leaders as L
 from ccstats import whatfor as WF
 from ccstats import whobatted as WB
 from ccstats import points as PT
-from ccstats.stats import a_day, counted, kind_of, KIND, Scope, ordinal, poss
+from ccstats.stats import a_day, counted, kind_of, KIND, Scope, longest_run, ordinal, poss, result_runs
 
 from . import round9 as R9
 from . import leaderlook as LLK
@@ -505,8 +505,8 @@ def _records(career, ids, top: int, ticked, season) -> dict:
                           span(r.lose_from, r.lose_to) if r.lose_run else "–",
                           f"{int(r.now_run)} {word.get(r.now_outcome, '')}" if r.now_run else "–"]
                          for r in lr.itertuples()], num=[1, 2, 3, 4, 6])
-    out["runs"]["note"] = ("Runs: the same result in a row, the matches in the order played; a draw, a tie or a no result "
-                           "ends a run. Equal runs: the earlier one is shown.")
+    out["runs"]["note"] = ("Runs: the same result in a row, the matches in the order played; a draw or a tie ends a run, a match without a result "
+                           "is skipped. Equal runs: the earlier one is shown.")
     return out
 
 
@@ -517,8 +517,8 @@ def _streaks(career, ids, team, ticked, season) -> dict:
     rs = SG.in_played_order(career, SG.results(career, team, ids))
     if not rs:
         return dict(streaks=None)
-    runs = SG.runs_of([r["outcome"] for r in rs])
-    w = max((r for r in runs if r["o"] == "W"), key=lambda r: (r["end"] - r["start"], -r["start"]), default=None)
+    runs = result_runs([r["outcome"] for r in rs])
+    w = longest_run(runs, "W")
     where = " + ".join(ticked) + (f" {season}" if season else "")
     return dict(streaks=dict(results=rs, streaks=runs, **SG.lines(
         f"Every {team} match in {where} in the order played, the longest winning and losing runs marked.",

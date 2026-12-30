@@ -20,7 +20,7 @@ import numpy as np
 import pandas as pd
 
 from .extras import usual_falls
-from .stats import kind_of
+from .stats import begun_in, kind_of
 
 CHEAP = {"t20": 30, "one": 50, "multi": 75}
 ATTACK = {"t20": 18, "one": 32, "multi": 55}          # balls a wicket, or fewer
@@ -51,7 +51,7 @@ def how_they_play(career, ids, team: str) -> dict:
     mine = m[(m.home == team) | (m.away == team)]
     mids = set(mine.match_id)
     kind = kind_of(mine) if len(mine) else "t20"
-    inn = career.innings[career.innings.match_id.isin(mids)]
+    inn = begun_in(career)[begun_in(career).match_id.isin(mids)]
     theirs_inn = inn[inn.team != team]          # the innings they bowled at
     own_inn = inn[inn.team == team]
     fow = career.fow[career.fow.match_id.isin(mids)]

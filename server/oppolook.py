@@ -106,7 +106,7 @@ def rings(career, parts, team: str) -> dict | None:
     first = max(rows, key=lambda r: r["share"])
     return dict(rows=[dict(part=r["part"], name=NAME[r["part"]], places=PLACES[r["part"]], runs=r["runs"], share=pc(r["share"]), usual=pc(r["usual"]), diff=r["diff"], state="same" if abs(r["diff"]) < 2 else "more" if r["diff"] > 0 else "less",
                            who=[dict(player=p, runs=n) for p, n in r["who"]]) for r in rows], runs=got["runs"], tell=tell, **SG.lines(
-        f"A ring for each part of {poss(team)} order: how much of the runs off the bat it makes. The thin ring around it is {the_usual(secs, 'side')}, and under it are the ones who made the most there.",
+        f"A ring for each part of {poss(team)} order: how much of the runs off the bat it makes. The thin ring around it is {the_usual(secs, 'side')}, and under it are the ones they have now who made the most there.",
         f"the {NAME[first['part']]}, {p_(first['share'])} ({counted(first['runs'], 'run')})", "If most of it comes from the top order, early wickets hurt them most; if the middle or the tail makes a lot, keep attacking after the top order is gone.", best_label="Most runs from"))
 
 

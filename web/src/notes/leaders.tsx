@@ -66,7 +66,7 @@ export const games = (d: RecordsPage): ReactNode => {
 
 export const streaks = (d: RecordsPage): ReactNode => chartNote(d.streaks,
   <>Every {d.team} match in the competitions picked, in the order played: a green square won, red lost, grey drawn, tied or no result. The longest
-    winning and losing runs are marked, and the run they're on now is at the end. Pick another team above the chart.</>);
+    winning and losing runs are marked, and the run they're on now is at the end. A draw or a tie ends a run; a match without a result is skipped. Pick another team above the chart.</>);
 
 export const runs = (d: RecordsPage): ReactNode => gridNote("Each team's longest run of wins and of defeats in the competitions picked, with when, and the run it's on now.",
   d.runs, extraOf(d.runs));

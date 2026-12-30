@@ -144,7 +144,7 @@ def test_the_style_guide_numbers_for_the_new_charts(live):
     june = cal["months"][2]
     assert (june["month"], june["played"], june["won"], june["names"]) == (6, 2, 2, ["ODI World Cup"]) and cal["best"] == 2
     assert sum(m["played"] for m in cal["months"]) == 2 and cal["formats"] == [dict(section="ODIs", kind="one")]
-    assert cal["streaks"] == [dict(o="W", start=0, end=1)]
+    assert cal["streaks"] == [dict(o="W", start=0, end=1, n=2)]
     v = d["venues"]
     assert v["neutral"]["won"] == 2 and v["home"]["played"] == v["away"]["played"] == 0 and v["nation"]
     assert [(h["host"], h["venue"], h["outcomes"]) for h in v["hosts"]] == [("", "neutral", ["W", "W"])]
@@ -171,7 +171,7 @@ def test_the_team_s_matches_are_worked_out_once_for_a_career(pc):
 
 
 def test_the_form_line_and_runs_of_results():
-    from server.styleguide import form, runs_of
+    from server.styleguide import form, result_runs
     rs = [dict(outcome=o, series=s, opp="X") for o, s in zip("WWLWLLWDWW", ["a"] * 3 + ["b"] * 4 + [""] * 3)]
     f = form(rs)
     # the share of the last five won, wins and defeats only (the draw is left out of its five)
@@ -183,7 +183,7 @@ def test_the_form_line_and_runs_of_results():
     # five draws in a row (Tests): the line has started, but the last five had no result to count
     tests = form([dict(outcome=o, series="", opp="X") for o in "WLWDDDDD"])
     assert tests["pct"][-1] is None and tests["trend"] == dict(now=None, prev=None, word="")
-    assert runs_of(list("WWLDD")) == [dict(o="W", start=0, end=1), dict(o="L", start=2, end=2), dict(o="D", start=3, end=4)]
+    assert result_runs(list("WWLDD")) == [dict(o="W", start=0, end=1, n=2), dict(o="L", start=2, end=2, n=1), dict(o="D", start=3, end=4, n=2)]
     # the best run's line names the match it ended on, and opens it when clicked (every match named is clickable)
     named = form([dict(r, id=f"m{i}") for i, r in enumerate(rs)])
     assert named["lines"]["best_id"] == "m9" and "best_id" not in f["lines"] and "best_id" not in form([])["lines"]

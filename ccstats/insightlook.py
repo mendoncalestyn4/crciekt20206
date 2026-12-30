@@ -13,7 +13,7 @@ import pandas as pd
 
 from . import insights as I
 from . import players as PL
-from .stats import KIND
+from .stats import begun_in, KIND
 
 LEAST = 20                                                                  # finished games before a total to aim for is worked out
 PULL = 20                                                                   # games at the competition's usual mixed into one season's
@@ -124,7 +124,7 @@ def home_boards(career, sections: list[str]) -> list[dict]:
     """For each competition with home grounds: matches the home side won, the visitors won, and neither; the home side's share of those
     with a winner, whether that's more than luck (two standard errors from half), and the runs each averaged a wicket."""
     m = _at_home(career, sections)
-    inn = career.innings[career.innings.match_id.isin(set(m.match_id))]
+    inn = begun_in(career)[begun_in(career).match_id.isin(set(m.match_id))]
     home = inn.match_id.map(m.set_index("match_id").home) == inn.team
     sec = inn.match_id.map(m.set_index("match_id").section)
     out = []
@@ -226,7 +226,7 @@ def chases(career, ids) -> pd.DataFrame:
         return pd.DataFrame(columns=["band", "played", "won", "other", "lost", "pct"])
     f = m.format.mode().iloc[0]
     kind = KIND.get(f, "t20")
-    inn = career.innings[career.innings.match_id.isin(set(m.match_id))]
+    inn = begun_in(career)[begun_in(career).match_id.isin(set(m.match_id))]
     if kind == "multi":
         last = inn[inn.innings_no == 4].drop_duplicates("match_id").set_index("match_id")
         early = inn[inn.innings_no < 4]

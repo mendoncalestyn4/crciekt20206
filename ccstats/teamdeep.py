@@ -10,7 +10,7 @@ import pandas as pd
 
 from . import teamplay as TP
 from .players import innings, kind_of_ids, spells
-from .stats import KIND, bars_for
+from .stats import begun_in, KIND, bars_for
 
 # --------------------------------------------------------------------------- #
 # 96 · dominance
@@ -51,7 +51,7 @@ def dominance(career, ids) -> pd.DataFrame:
     so the wins came to one more than in the table above)."""
     from .matchstory import BALLS
     m = career.matches[career.matches.match_id.isin(ids)]
-    last = career.innings[career.innings.match_id.isin(set(m.match_id))].sort_values("innings_no", kind="stable").groupby("match_id").balls.last().to_dict()
+    last = begun_in(career)[begun_in(career).match_id.isin(set(m.match_id))].sort_values("innings_no", kind="stable").groupby("match_id").balls.last().to_dict()
     rows = []
     for r in m.itertuples():
         kind = KIND.get(r.format, "t20")
@@ -97,7 +97,7 @@ def unit_ratings(career, ids) -> pd.DataFrame:
     three times the usual however short it was, no bad day can count as less than nothing, and so the average side's
     batting came out at 1150 to 1300, not at the 1000 the page promises (the 8th side of 14 had 1131)."""
     m = career.matches[career.matches.match_id.isin(ids)].sort_values(["date", "match_id"])
-    inn = career.innings[career.innings.match_id.isin(m.match_id)]
+    inn = begun_in(career)[begun_in(career).match_id.isin(m.match_id)]
     if inn.empty:
         return pd.DataFrame(columns=["team", "batting", "bowling", "matches", "batting_rank", "bowling_rank"])
     kind = kind_of_ids(career, ids)
@@ -155,7 +155,7 @@ def pressure_games(career, ids) -> tuple[set, set]:
     big = set(g[g.knockout | g.close].match_id)
     s = TP.series_games(career, ids)
     big |= set(s[s.decider].match_id)
-    inn = career.innings[career.innings.match_id.isin(ids) & (career.innings.innings_no == 4)]
+    inn = begun_in(career)[begun_in(career).match_id.isin(ids) & (begun_in(career).innings_no == 4)]
     return big, set(zip(inn.match_id, inn.innings_no))
 
 
@@ -337,7 +337,7 @@ def second_innings(career, ids) -> pd.DataFrame:
     """Each team's second innings in multi-day games: average, how often bowled out
     cheaply (under 200), and their record chasing in the 4th innings."""
     m = career.matches[career.matches.match_id.isin(ids)]
-    inn = career.innings[career.innings.match_id.isin(m.match_id)]
+    inn = begun_in(career)[begun_in(career).match_id.isin(m.match_id)]
     g = TP.games(career, ids).set_index(["match_id", "team"]).outcome
     rows = []
     for team in sorted(set(inn.team)):

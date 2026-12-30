@@ -25,9 +25,9 @@ from ccstats import teamplay as TP
 from ccstats.colours import nation_of
 from ccstats.rankings import player_ratings, team_elo
 from ccstats.records import by_played
-from ccstats.stats import KIND, Scope, player_tables
+from ccstats.stats import begun_in, KIND, Scope, player_tables
 from ccstats.winprob import match_report
-from ccstats.stats import FORMAT_WORD, as_word, better_way, counted, poss, series_winner, win_pct
+from ccstats.stats import FORMAT_WORD, as_word, better_way, counted, longest_run, poss, result_runs, series_winner, win_pct
 from ccstats.bygroup import of_match
 
 # what every page says on a career with no matches yet (the old site's words, ui/state.py)
@@ -148,7 +148,7 @@ def _results(career, team: str, only: set | None = None) -> list[dict]:
     keys = [(prints.get(mid), mid, team) for mid in g.match_id]
     have = {k: _LINES.get(k) for k in keys if k[0] is not None}
     todo = {k[1] for k in keys if have.get(k) is None}
-    inns = {k: list(x.itertuples()) for k, x in career.innings[career.innings.match_id.isin(todo)]
+    inns = {k: list(x.itertuples()) for k, x in begun_in(career)[begun_in(career).match_id.isin(todo)]
             .sort_values("innings_no", kind="stable").groupby("match_id")}
     out = []
     for key, r in zip(keys, g.itertuples()):
@@ -415,7 +415,7 @@ def with_team(player, team) -> str:
 
 def run_said(rs: list[dict], run: dict) -> str:
     """The longest winning run in words: "5 in a row, 4 Oct 2027 to 14 Oct 2027", "one win, 18 Oct 2027" (until 30 December "1 in a row, 18 Oct 2027 to 18 Oct 2027")."""
-    n, first, last = run["end"] - run["start"] + 1, _day(rs[run["start"]]["date"]), _day(rs[run["end"]]["date"])
+    n, first, last = run["n"], _day(rs[run["start"]]["date"]), _day(rs[run["end"]]["date"])
     return f"one win, {first}" if n == 1 else f"{n} in a row, {first} to {last}"
 
 
@@ -461,17 +461,6 @@ def in_played_order(career, rs: list[dict]) -> list[dict]:
     order = by_played(career, pd.DataFrame({"match_id": [r["id"] for r in rs]})).match_id
     by_id = {r["id"]: r for r in rs}
     return [by_id[i] for i in order]
-
-
-def runs_of(outcomes: list[str]) -> list[dict]:
-    """The same result in a row: [{o, start, end}], start and end the first and last match of each run."""
-    out: list[dict] = []
-    for i, o in enumerate(outcomes):
-        if out and out[-1]["o"] == o:
-            out[-1]["end"] = i
-        else:
-            out.append(dict(o=o, start=i, end=i))
-    return out
 
 
 def _record(rs: list[dict]) -> dict:
@@ -578,9 +567,9 @@ def calendar(career, team: str, only=None) -> dict:
         kind[r["section"]] = KIND.get(fm.get(r["id"], ""), "t20")
     order = {"multi": 0, "one": 1, "t20": 2}
     formats = [dict(section=s, kind=kind[s]) for s in sorted(count, key=lambda s: (order[kind[s]], -count[s], s))]
-    runs = runs_of([r["outcome"] for r in rs])
+    runs = result_runs([r["outcome"] for r in rs])
     rec = _record(rs)
-    longest = max((r for r in runs if r["o"] == "W"), key=lambda r: (r["end"] - r["start"], -r["start"]), default=None)
+    longest = longest_run(runs, "W")
     month = months[best] if best is not None else None
     return dict(year=y, start=start, end=end, results=rs, months=months, best=best, formats=formats, streaks=runs,
                 lines=lines(f"Every match of {poss(team)} season, April to March, month by month.",

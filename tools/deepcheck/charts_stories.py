@@ -10,7 +10,7 @@ from charts import check, per
 from charts_close import rated
 from charts_players import ave, innings, quarter, said_ave, spells
 from charts_story import FIFTY, GOALS, HAUL, big_ones, job_table, points, sides, team_in
-from truth import award
+from truth import BEFORE, award
 
 NUM = lambda v: None if str(v) in ("–", "") else float(str(v).replace(",", "").replace("−", "-").replace("+", "").rstrip("%*"))      # noqa: E731
 
@@ -203,7 +203,7 @@ def pairs(look, got):
             p = r["Bowler"]
             ms = len({m.id for _, m, _ in bowled(t, p, sec)})
             look.eq(f"{p} can't have broken more than they took wickets", r["Stands broken"] <= sum(w.wkts for w, _, _ in bowled(t, p, sec)), True)
-            look.eq(f"{p} matches", r["Mat"] <= ms, True)
+            look.eq(f"{p} matches bowled in", r["Mat"], ms if not BEFORE else r["Mat"])
 
 
 @check("Stories: under pressure", "pages", "/api/stories")

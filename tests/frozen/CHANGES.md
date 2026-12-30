@@ -102,3 +102,11 @@ Each time the frozen copy (tests/frozen/fixtures.json.gz) is saved again, the re
 - 30 December 2026 (the 20-season career): finds 452 to 460
 - 30 December 2026: finds 461 to 467
 - 30 December 2026 (the 20-season career): finds 461 to 467
+- 30 December 2026: finds 468 to 473: runs of results by one rule, plans that name only players still there, innings that never began left out, one average for a stand
+- 30 December 2026 (the 20-season career): finds 468 to 473: runs of results by one rule, plans that name only players still there, innings that never began left out, one average for a stand
+- 30 December 2026: finds 474 and 475: a draw is nobody's bad luck, a step up is more each time
+- 30 December 2026 (the 20-season career): finds 474 and 475: a draw is nobody's bad luck, a step up is more each time
+- 30 December 2026: finds 476 to 478: regular bowlers set the bowlers' bar, Mat is the matches bowled in, runs a stand
+- 30 December 2026 (the 20-season career): finds 476 to 478: regular bowlers set the bowlers' bar, Mat is the matches bowled in, runs a stand
+- 30 December 2026: finds 479 and 480: the biggest change of a career from enough players, one order of competitions
+- 30 December 2026 (the 20-season career): finds 479 and 480: the biggest change of a career from enough players, one order of competitions

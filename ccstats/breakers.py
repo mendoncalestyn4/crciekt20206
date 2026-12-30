@@ -64,7 +64,8 @@ def _broken(career, ids, min_stand: int) -> pd.DataFrame:
 
 
 def table(career, ids, team: str = "", min_stand: int = MIN_STAND) -> pd.DataFrame:
-    """Bowlers ranked by the big stands they broke: how many, the biggest, the average size, and the matches. One row
+    """Bowlers ranked by the big stands they broke: how many, the biggest, the average size, and the matches they've bowled in here (until 30 December
+    the matches they broke one in, under the "Mat" that is the matches played in every other table: 24 stands in "23" of his 90). One row
     per bowler with every team he did it for ("A / B", in the order he played for them), so a bowler who changed
     teams has his whole total in one place, as on Stat by stat and his Player page (found by the 20-season test
     career, 27 November); with `team`, only what he did for that team."""
@@ -78,7 +79,10 @@ def table(career, ids, team: str = "", min_stand: int = MIN_STAND) -> pd.DataFra
     b = b.assign(_when=b.match_id.map(when)).sort_values(["_when", "match_id"])
     g = b.groupby("bowler")
     t = pd.DataFrame({"team": g.team.agg(lambda x: " / ".join(dict.fromkeys(x))), "broken": g.size(),
-                      "biggest": g.runs.max(), "average": g.runs.mean(), "matches": g.match_id.nunique()}).reset_index()
+                      "biggest": g.runs.max(), "average": g.runs.mean()}).reset_index()
+    w = career.bowling
+    w = w[w.match_id.isin(set(ids)) & (w.balls > 0) & w.player.isin(t.bowler)]
+    t["matches"] = t.bowler.map((w[w.team == team] if team else w).groupby("player").match_id.nunique()).fillna(0).astype(int)
     return t.sort_values(["broken", "biggest", "bowler"], ascending=[False, False, True]).reset_index(drop=True)[cols]
 
 

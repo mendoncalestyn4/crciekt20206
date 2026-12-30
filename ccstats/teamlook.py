@@ -8,7 +8,7 @@ import numpy as np
 import pandas as pd
 
 from . import partnerships as PS
-from .stats import KIND, bars_for
+from .stats import begun_in, KIND, bars_for
 
 BIG, GOOD = {"t20": 50, "one": 100, "multi": 100}, {"t20": 30, "one": 50, "multi": 50}      # a score in gold, and one in blue
 GOOD_HAUL = 3                                                                                 # wickets in blue (gold: a haul that makes the headlines)
@@ -157,7 +157,7 @@ def work(career, groups: list, team: str) -> tuple[pd.DataFrame, dict]:
     from .aim import team_shares
     parts, price, games = [], {}, 0
     for i, (ids, own) in enumerate(groups):
-        inn = career.innings[career.innings.match_id.isin(set(ids))]
+        inn = begun_in(career)[begun_in(career).match_id.isin(set(ids))]
         if not len(own) or not inn.wickets.sum():
             continue
         cost = price[i] = float(inn.runs.sum() / inn.wickets.sum())

@@ -47,8 +47,10 @@ def _ways(ms, team):
     return Counter(way(p) for m in ms for i in m.inns if team in (None, i.team) for p in i.bat if p.batted and p.out)
 
 
-def _eleven(ms, team):
-    mine = [m for m in ms if any(i.team == team for i in m.inns)]
+def _eleven(ms, team, t):
+    from charts_ahead import theirs
+    now = theirs(t, ms, team)                                # (whoever is with another side since is nobody to plan for)
+    mine = [m for m in ms if any(i.team == team and i.bat for i in m.inns) and not m.no_ball()]          # (nobody played in one abandoned without a ball)
     m = max(mine, key=lambda q: (q.date, q.id))
     seen, order = set(), []
     for i in m.inns:
@@ -57,7 +59,7 @@ def _eleven(ms, team):
                 if p.pos <= 11 and p.player not in seen:
                     seen.add(p.player)
                     order.append((p.pos, p.player))
-    return m, sorted(order, key=lambda x: x[0])
+    return m, sorted((x for x in order if x[1] in now), key=lambda x: x[0])
 
 
 @check("Preview: how to get them out, batter by batter, where their runs come from", "pages", "/api/preview")
@@ -75,7 +77,7 @@ def about(look, got):
         near(look, f"{k}: the share", r["share"], per(n[k], tot))
         near(look, f"{k}: the usual side's", r["usual"], blend(secs, ms, opp, lambda x, t: sum(_ways(x, t).values()), lambda x, t: _ways(x, t)[k]))
     look.eq("every way there was", sum(r["n"] for r in b["ways"]["rows"]), tot)
-    m, order = _eleven(ms, opp)
+    m, order = _eleven(ms, opp, look.t)
     d = b.get("aims")
     if d:
         look.eq("the last eleven", [(r["place"], r["player"]) for r in d["rows"]], order)
@@ -122,7 +124,7 @@ def plan(look, got):
     if not o or not o[0].get("made"):
         return
     b, me, opp, secs, ms = o
-    m, order = _eleven(ms, opp)
+    m, order = _eleven(ms, opp, look.t)
     inn = defaultdict(list)
     for q in ms:
         for i, p in _batted(q, opp):
@@ -143,6 +145,8 @@ def plan(look, got):
         if mine:
             late = max(mine, key=lambda q: (q.date, q.id))
             ours = {p.player for i in late.inns if i.team == me for p in i.bat} or {w.player for i in late.inns if i.team != me for w in i.bowl}
+            from charts_ahead import theirs
+            ours &= theirs(look.t, ms, me)
         for r in d["rows"]:
             x = inn[r["player"]]
             runs, balls = sum(p.runs for *_, p in x), sum(p.balls for *_, p in x)

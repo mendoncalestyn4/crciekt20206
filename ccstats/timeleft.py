@@ -25,6 +25,7 @@ import numpy as np
 import pandas as pd
 
 from .competitions import FIRST_CLASS, TEST
+from .stats import begun_in
 
 NOMINAL = {TEST: 450, FIRST_CLASS: 390}      # overs in a match while a career has too few long ones to go by
 LENGTH_FROM = 30          # four-innings matches before a competition's own length is used
@@ -66,7 +67,7 @@ def _totals(career) -> pd.DataFrame:
     def make():
         m = career.matches[career.matches.format.isin([TEST, FIRST_CLASS]) & ~career.matches.rain.fillna(False).astype(bool)
                            & career.matches.result_type.ne("no result")]
-        i = career.innings[career.innings.match_id.isin(set(m.match_id))]
+        i = begun_in(career)[begun_in(career).match_id.isin(set(m.match_id))]
         g = i.groupby("match_id").agg(balls=("balls", "sum"), n=("innings_no", "size"))
         g = g[g.n == 4].reset_index()
         return g.assign(section=g.match_id.map(m.set_index("match_id").section))
@@ -84,7 +85,7 @@ def last_innings(career, sections=None, only=None) -> pd.DataFrame:
         m = m[m.match_id.isin(only)]
     if sections is not None:
         m = m[m.section.isin(set(sections))]
-    i = career.innings[career.innings.match_id.isin(set(m.match_id))].sort_values(["match_id", "innings_no"], kind="stable")
+    i = begun_in(career)[begun_in(career).match_id.isin(set(m.match_id))].sort_values(["match_id", "innings_no"], kind="stable")
     i = i[i.groupby("match_id").innings_no.transform("size") == 4]
     f = career.fow[career.fow.match_id.isin(set(i.match_id)) & (career.fow.innings_no == 4)].sort_values(["match_id", "wicket"], kind="stable")
     falls = f.assign(score=f.score.astype(int)).groupby("match_id").score.agg(list).to_dict()

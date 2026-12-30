@@ -5,6 +5,7 @@ from __future__ import annotations
 import re
 from collections import Counter, defaultdict
 
+from truth import BEFORE
 from charts import check, overview, per
 from charts_close import side_of
 
@@ -194,7 +195,7 @@ def given_and_got(look, got):
     if not d:
         return
     _, secs, season, team, _ = o
-    ms = sorted((m for m in look.t.matches if m.section in secs and team in m.teams and (not season or m.season == season)), key=lambda m: (m.date, m.id), reverse=True)
+    ms = sorted((m for m in look.t.matches if m.section in secs and team in m.teams and (BEFORE or not m.no_ball()) and (not season or m.season == season)), key=lambda m: (m.date, m.id), reverse=True)
     want = [(m.id, m.other(team), m.side(team).replace("N", "NR"), sum((i.parts or {}).get(k, 0) for i in m.inns if i.team != team for k in ("w", "nb")), sum((i.parts or {}).get(k, 0) for i in m.inns if i.team == team for k in ("w", "nb"))) for m in ms if m.inns]
     look.eq("every match, the latest first", [(r["id"], r["opp"], r["o"], r["gave"], r["got"]) for r in d["rows"]], want)
     look.eq("all together", (d["gave"], d["got"]), (sum(w[3] for w in want), sum(w[4] for w in want)))

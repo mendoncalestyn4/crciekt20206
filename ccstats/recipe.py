@@ -16,6 +16,7 @@ from __future__ import annotations
 
 import numpy as np
 import pandas as pd
+from .stats import begun_in
 
 RECIPE_MIN = 10
 TOP = {"t20": 50, "one": 70, "multi": 100}
@@ -31,7 +32,7 @@ def ingredients(career, ids, team: str) -> pd.DataFrame:
     mine = m[((m.home == team) | (m.away == team)) & m.result_type.isin(["win", "draw"])]          # (a tie is neither won nor lost, as in every win percentage)
     if mine.empty:
         return pd.DataFrame()
-    inn = career.innings[career.innings.match_id.isin(set(m.match_id))]
+    inn = begun_in(career)[begun_in(career).match_id.isin(set(m.match_id))]
     firsts = inn[inn.team_innings == 1] if "team_innings" in inn else inn.sort_values("innings_no", kind="stable").groupby(
         ["match_id", "team"]).head(1)
     par = float(firsts.runs.median()) if len(firsts) else np.nan

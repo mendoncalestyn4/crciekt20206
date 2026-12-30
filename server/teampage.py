@@ -29,7 +29,7 @@ from . import leaguelook as LG
 from . import styleguide as SG
 from . import teamlook as TLK
 from .cache import kept
-from ccstats.stats import on_day
+from ccstats.stats import longest_run, on_day, result_runs
 
 TABS = ["Overview", "How they win", "Opponents and stages", "Season", "Series and Tests", "Squad", "Results", "Then and now",
         "Eras"]
@@ -439,8 +439,8 @@ def overview(career, section, season, team, venue) -> dict:
         """Every match in order, the longest runs marked, and the run they're on."""
         if not rs:
             return None
-        runs = SG.runs_of([r["outcome"] for r in rs])
-        w = max((r for r in runs if r["o"] == "W"), key=lambda r: (r["end"] - r["start"], -r["start"]), default=None)
+        runs = result_runs([r["outcome"] for r in rs])
+        w = longest_run(runs, "W")
         return dict(results=rs, streaks=runs,
                     is_=f"Every {team} match in {scope_words} in the order played.", best_label="Longest winning run",
                     best=SG.run_said(rs, w) if w else "No wins yet.",

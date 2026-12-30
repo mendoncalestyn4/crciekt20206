@@ -90,6 +90,7 @@ def runs_and_stands(look, got):
             g = sorted((m for m in ms if team in m.teams), key=lambda m: order[m.id])
             c = Counter(m.side(team) for m in g)
             look.eq(f"runs {team}", tuple(row[1:4]), (len(g), c["W"], c["L"]))
+            g = [m for m in g if m.side(team) != "N"]                    # (nobody won and nobody lost: skipped)
             for k, at in (("W", cols.index("Longest winning run")), ("L", cols.index("Longest losing run"))):
                 best, where, n, start = 0, None, 0, None
                 for m in g:

@@ -7,7 +7,7 @@ import numpy as np
 import pandas as pd
 
 from . import arc as ARC
-from .stats import Scope, kind_of, player_tables
+from .stats import begun_in, Scope, kind_of, player_tables
 
 BUCKET = {"t20": 10, "one": 20, "multi": 50}
 
@@ -18,7 +18,7 @@ def first_innings(career, ids) -> pd.DataFrame:
     m = career.matches[career.matches.match_id.isin(ids) & (career.matches.result_type != "no result")]
     if "rain" in m:
         m = m[~m.rain.astype(bool)]
-    inn = career.innings[career.innings.match_id.isin(m.match_id) & (career.innings.innings_no == 1)]
+    inn = begun_in(career)[begun_in(career).match_id.isin(m.match_id) & (begun_in(career).innings_no == 1)]
     d = inn[["match_id", "team", "runs", "wickets", "all_out"]].merge(
         m[["match_id", "winner", "result_type", "tiebreak_winner", "format"]], on="match_id")
     d["outcome"] = np.select([d.winner == d.team, d.winner != "", d.result_type == "draw"], ["won", "lost", "drawn"], "tied")
@@ -69,7 +69,7 @@ def home_advantage(career) -> pd.DataFrame:
 def season_row(career, g: pd.DataFrame) -> dict:
     """How these matches were scored: runs a wicket, run rate, sixes a match, the share of runs in boundaries, the average
     first-innings total and how often the side batting first won."""
-    inn = career.innings[career.innings.match_id.isin(g.match_id)]
+    inn = begun_in(career)[begun_in(career).match_id.isin(g.match_id)]
     bat = career.batting[career.batting.match_id.isin(g.match_id) & career.batting.did_bat]
     fi = first_innings(career, g.match_id)
     decided = fi[fi.outcome.isin(["won", "lost"])]

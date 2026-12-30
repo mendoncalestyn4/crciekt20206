@@ -21,6 +21,7 @@ from ccstats import points as PT
 from ccstats import fixtures as FX
 from ccstats import preview as PV
 from ccstats import seasonal as SN
+from ccstats import stillplaying as SP
 from ccstats import teamplay as TP
 from ccstats import together as TG
 from ccstats import whatfor as WF
@@ -517,6 +518,7 @@ def head_to_head(career, ids, me, opp, where_note, mu, cur) -> dict:
         m = career.matches
         met = m[m.match_id.isin(set(ids)) & (((m.home == me) & (m.away == opp)) | ((m.home == opp) & (m.away == me)))]
         pool = tuple(m.match_id if mu else met.match_id)
+        here, there = SP.theirs(career, ids, me), SP.theirs(career, ids, opp)
         sides = []
         for key_, title, tag in (("their_bowlers", f"{poss(opp)} bowlers v your batters", "⚠️ Danger man"),
                                  ("our_bowlers", f"Your bowlers v {poss(opp)} batters", "🎯 Best weapon")):
@@ -531,9 +533,13 @@ def head_to_head(career, ids, me, opp, where_note, mu, cur) -> dict:
                       [[x.bowler, x.player, int(x.dismissals), f"{k['expected']:.1f}", int(x.innings_met), f"{num(x.runs_when_out)} ({num(x.balls_when_out)})"]
                        for x, k in zip(d.itertuples(), lucks)], num={2, 3, 4}, hi=[k["state"] == "real" for k in lucks])
             t["luck"] = [dict(state=k["state"], tip=k["tip"]) for k in lucks]
+            bow, bat = (there, here) if key_ == "their_bowlers" else (here, there)
+            t["dim"] = [not (x.bowler in bow and x.player in bat) for x in d.itertuples()]
+            now = mm[key_][mm[key_].bowler.isin(bow) & mm[key_].player.isin(bat)]        # (a warning is about somebody you can still meet: "Danger man" was nine years gone, 30 December)
             # (one wicket makes nobody a danger man: "⚠️ Danger man: S de Kock, once v M Gayle", from one meeting, until 30 December)
-            t.update(title=title, note=f"{tag}: {d.bowler.iloc[0]}, {often(d.dismissals.iloc[0])} v {d.player.iloc[0]}." if d.dismissals.iloc[0] > 1 else
-                     "Nobody has got the same batter out more than once yet.")
+            t.update(title=title, note=(f"{tag}: {now.bowler.iloc[0]}, {often(now.dismissals.iloc[0])} v {now.player.iloc[0]}." if len(now) and now.dismissals.iloc[0] > 1 else
+                                        "Nobody has got the same batter out more than once yet." if d.dismissals.iloc[0] < 2 else
+                                        "Nobody the two sides have now has got the same batter out more than once yet.") + (" Greyed out: one of the two hasn't played for the side here for two years." if any(t["dim"]) else ""))
             sides.append(t)
         return sides
     part("matchups", matchups)
@@ -749,6 +755,8 @@ def _team_talk(career, ids, opp: str, pv: dict) -> dict | None:
     b = b.assign(when=b.match_id.map(when)).sort_values(["when", "match_id", "innings_no"], kind="stable")
     last = {p: " ".join(f"{int(r.runs)}{'' if r.out else '*'}" for r in g.tail(5).itertuples()) for p, g in b.groupby("player")}
     tot, totw = float(bat.runs.sum()), float(bowl.wickets.sum())
+    now = SP.theirs(career, ids, opp)                       # (in form for them two seasons ago and another side's since: nobody to get early)
+    bat, bowl = bat[bat.player.isin(now)], bowl[bowl.player.isin(now)]
     batters = [dict(player=r.player, runs=int(r.runs), said=last.get(r.player, ""), note=f"{counted(r.innings, 'innings', 'innings')} · {averaging(r.average)} · strike rate {fmt(r.strike_rate, 1)} · best {r.best}")
                for r in bat.head(6).itertuples()]
     bowlers = [dict(player=r.player, wickets=int(r.wickets), said=f"{fmt(r.economy, 1)} an over, {counted(r.innings, 'innings', 'innings')}", note=f"economy {fmt(r.economy, 2)} · {averaging(r.average, bat=False)}")
@@ -773,7 +781,9 @@ def _team_talk(career, ids, opp: str, pv: dict) -> dict | None:
     if bowlers:
         r = bowlers[0]
         best.append(f"{r['player']}, {counted(r['wickets'], 'wicket')}" + (f" ({r['wickets'] / totw * 100:.0f}%)" if totw else ""))
-    tell = "" if not worst else (f"Their softest stand is the {ordinal(worst['wicket'])} wicket, {on_usual(worst['value'])} on every team's here." if worst["value"] < 0 else
+    # ("their softest stand is the 2nd wicket, 0% on every team's here", 30 December: level is no soft spot)
+    tell = "" if not worst else (f"Their softest stand is the {ordinal(worst['wicket'])} wicket, {on_usual(worst['value'])} on every team's here." if round(worst["value"]) < 0 else
+                                 f"No soft spot: the least strong stand is the {ordinal(worst['wicket'])} wicket, level with every team's here." if round(worst["value"]) == 0 else
                                  f"No soft spot: every stand is better than other sides', and the least strong is the {ordinal(worst['wicket'])} wicket, {on_usual(worst['value'])}.")
     return dict(batters=batters, bowlers=bowlers, stands=stands, worst=None if worst is None else worst["wicket"], so=so, tell=tell, **SG.lines(
         f"The dressing-room board for {opp}: their batters in form (runs in their last 10 games here, the last five scores beside them), their bowlers in form, and how their stands for the first six wickets compare with every team's; the ring is the weakest.",
@@ -795,9 +805,9 @@ def about_them(career, ids, me, opp, where_note, mu, cur, last=False) -> dict:
         if kw.empty:
             return None
         h = kw.head(5)
-        return table(["Batter", "Inns", f"Win % when {kw.attrs['bar']}+", "Win % when not", "Gap"],
-                     [[x.player, int(x.innings), pct(x.win_good), pct(x.win_bad), signed_num(x.gap)] for x in h.itertuples()],
-                     num={1, 2, 3, 4}, hi=[True] + [False] * (len(h) - 1))
+        return table(["Batter", "Mat", f"{kw.attrs['bar']}+", f"Win % when {kw.attrs['bar']}+", "Win % when not", "Gap"],
+                     [[x.player, int(x.innings), int(x.good), pct(x.win_good), pct(x.win_bad), signed_num(x.gap)] for x in h.itertuples()],
+                     num={1, 2, 3, 4, 5}, hi=[bool(h.edge.iloc[0] > 0)] + [False] * (len(h) - 1))
     part("key_wicket", key_wicket)
 
     def attack():

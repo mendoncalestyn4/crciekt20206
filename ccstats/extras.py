@@ -12,7 +12,7 @@ import pandas as pd
 
 from .bygroup import at_matches, of_match, of_matches, of_player, rows_of
 from . import analysis as A
-from .stats import Scope, as_word, kind_of, on_top, player_tables
+from .stats import begun_in, Scope, as_word, kind_of, on_top, player_tables
 
 
 
@@ -270,7 +270,7 @@ def on_pace(career, section: str, min_matches: int = 2, ups: dict | None = None)
 
 def discipline(career, ids) -> pd.DataFrame:
     """Extras each team conceded (as the fielding side), per match."""
-    inn = career.innings[career.innings.match_id.isin(ids)]
+    inn = begun_in(career)[begun_in(career).match_id.isin(ids)]
     g = inn.groupby("opposition").agg(matches=("match_id", "nunique"), extras=("extras", "sum"), wides=("wides", "sum"),
                                       no_balls=("no_balls", "sum"), byes=("byes", "sum"), leg_byes=("leg_byes", "sum"),
                                       balls=("balls", "sum")).reset_index().rename(columns={"opposition": "team"})
@@ -289,7 +289,7 @@ def chasing(career, ids, min_innings: int = 2, who: str | None = None) -> pd.Dat
     """Batting in chases (limited-overs sections, and 4th innings in multi-day),
     split into chases that were won and ones that were lost. `who`: only this player's."""
     from .keep import on_career
-    last_inn = on_career(career, ("last_innings",), lambda: career.innings.groupby("match_id").innings_no.max())
+    last_inn = on_career(career, ("last_innings",), lambda: begun_in(career).groupby("match_id").innings_no.max())
     b = career.batting[career.batting.match_id.isin(ids) & career.batting.did_bat] if who is None else of_player(career, "batting", who, ids, only="did_bat")
     b = b[b.innings_no == b.match_id.map(last_inn)]  # the chasing innings is the last one
     b = b[b.innings_no > 1]
@@ -411,7 +411,7 @@ def team_style(career, ids) -> pd.DataFrame:
     for team in sorted(set(m.home) | set(m.away)):
         n = int(((m.home == team) | (m.away == team)).sum())
         b, took = rows_of(career, career.batting, "team", team, ids, "did_bat"), rows_of(career, career.batting, "opposition", team, ids, "out")
-        i_for, i_against = (rows_of(career, career.innings, side, team, ids) for side in ("team", "opposition"))
+        i_for, i_against = (rows_of(career, begun_in(career), side, team, ids) for side in ("team", "opposition"))
         runs_bat = b.runs.sum()
         rows.append(dict(
             team=team, matches=n,
@@ -450,7 +450,7 @@ def opponent_preview(career, ids, opponent: str, recent: int = 5) -> dict:
     fw["economy"] = np.where(fw.balls > 0, fw.runs / fw.balls.replace(0, np.nan) * 6, np.nan)
     fw["average"] = np.where(fw.wickets > 0, fw.runs / fw.wickets.replace(0, np.nan), np.nan)
     col = A.collapses(career, tm.match_id, opponent)
-    inns_count = int((career.innings.match_id.isin(tm.match_id) & (career.innings.team == opponent)).sum())
+    inns_count = int((begun_in(career).match_id.isin(tm.match_id) & (begun_in(career).team == opponent)).sum())
     return dict(matches=tm, recent=tm.tail(recent), kind=kind,
                 batters=fb.sort_values("runs", ascending=False, kind="stable").reset_index(drop=True),
                 bowlers=fw[fw.balls > 0].sort_values(["wickets", "economy"], ascending=[False, True]).reset_index(drop=True),
