@@ -12,7 +12,8 @@ game's name or the real one ("Sydney Green" is shown as "Sydney Thunder").  With
 the game's way ("sydneygreenem.png", "india20overleaguecl.png") or after the team ("Sydney Thunder.png") is used.
 
 On the dark pages the IPL, Hundred, Big Bash and international logos are drawn in a look picked for each against
-the original (STYLES, below; see ccstats/logo_look.py); every other logo is shown as it is."""
+the original (STYLES, below; see ccstats/logo_look.py), and so are the others that would vanish there (DIM); the rest are
+shown as they are."""
 
 from __future__ import annotations
 
@@ -147,7 +148,7 @@ class LogoBook:
         self.styles: dict[str, str] = {}
         self._build()
         self._fix_swaps()
-        for name, look in STYLES.items():
+        for name, look in [*STYLES.items(), *DIM.items()]:
             p = self.team(name) or self.comp(name)
             if p is not None:
                 self.styles.setdefault(str(p), look)
@@ -287,7 +288,7 @@ class LogoBook:
 
 
 # How each logo is drawn on the dark pages (see ccstats/logo_look.py), picked one by one against the original for the
-# IPL, the Hundred, the Big Bash and internationals. Every other logo is shown as it is.
+# IPL, the Hundred, the Big Bash and internationals.
 STYLES: dict[str, str] = {
     **dict.fromkeys(("Delhi Capitals", "Gujarat Titans", "Kolkata Knight Riders", "Lucknow Super Giants", "Punjab Kings",
                      "Sunrisers Hyderabad", "SunRisers Leeds", "Sydney Thunder", "Bangladesh", "Pakistan",
@@ -298,6 +299,15 @@ STYLES: dict[str, str] = {
                      "Bermuda", "Canada", "Denmark", "Hong Kong", "Nepal", "Papua New Guinea", "Scotland", "UAE",
                      "Uganda", "England"), "C"),   # England's navy badge vanishes on the dark blue: a light tint of its own colours
     **dict.fromkeys(("Champions Trophy", "Asia Cup", "Asia Cup (T20)"), "D"),
+}
+# The other logos that nearly vanished on the dark pages (Delhi, Victoria, Middlesex, Surrey, New Zealand ...: found by eye and measured one by one on 30 December, tests/test_logos.py),
+# by the game's own name for the picture: the same looks, each the one that shows the badge best.
+DIM: dict[str, str] = {
+    **dict.fromkeys(("freestate", "delhicc", "londongreen", "victoria", "assam", "tripura", "kurunegalayouth", "middlesex", "supersmash", "nottinghamshire", "northamptonshire", "maiwand", "lahore",
+                     "newzealand", "gloucestershire", "campusesandcolleges", "border", "indianpremierleague", "bahawalpur", "karachiblues", "rajshahi", "chittagong", "fordtrophy", "birmingham",
+                     "jharkhand", "islamabadcc", "northerncape", "colts", "colombocc", "limpopo", "sialkotcc", "uttarakhand", "pakistansuperleague", "interprovincialcup", "super50cup"), "C"),
+    **dict.fromkeys(("police", "warwickshire", "yorkshire", "madhyapradesh", "tamilunion", "tribalareas", "durham", "hampshire", "mpumalanga"), "D"),
+    **dict.fromkeys(("plunketshield", "surrey", "lankapremierleague", "metrobankonedaycup"), "inside"),
 }
 
 # Pictures known to be saved under each other's names in the game's files: (team, team, MD5 of the picture that is

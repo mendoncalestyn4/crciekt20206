@@ -22,7 +22,7 @@ import math
 from functools import lru_cache
 
 import numpy as np
-from PIL import Image, ImageDraw, ImageFilter
+from PIL import Image, ImageFilter
 
 PAGE = np.array([10, 19, 34], float)        # the dark page
 LINE = np.array([0xb9, 0xc4, 0xd6], float)  # the soft light line
@@ -40,12 +40,22 @@ def _mask_img(m) -> Image.Image:
     return Image.fromarray((np.asarray(m) * 255).astype("uint8")).copy()
 
 
+def _spread(m, r, axis):
+    """Whether any of the pixels up to r away along this axis is set (counted with running sums: the same however big r is)."""
+    n = m.shape[axis]
+    c = np.concatenate([np.zeros_like(m[:1] if axis == 0 else m[:, :1], int), np.cumsum(m, axis=axis)], axis=axis)
+    at = np.arange(n)
+    return np.take(c, np.minimum(at + r + 1, n), axis=axis) > np.take(c, np.maximum(at - r, 0), axis=axis)
+
+
 def dilate(m, r):
-    return np.array(_mask_img(m).filter(ImageFilter.MaxFilter(2 * r + 1))) > 127 if r > 0 else m
+    """Every pixel within a square of r round a set one. (Pillow's own filter takes the whole square for every pixel: 1 to 3 seconds for some logos the first time
+    after opening, so they came late: 30 December.)"""
+    return _spread(_spread(m, r, 0), r, 1) if r > 0 else m
 
 
 def erode(m, r):
-    return np.array(_mask_img(m).filter(ImageFilter.MinFilter(2 * r + 1))) > 127 if r > 0 else m
+    return ~dilate(~m, r) if r > 0 else m
 
 
 def opening(m, r):
@@ -56,31 +66,57 @@ def closing(m, r):
     return erode(dilate(m, r), r)
 
 
+def _label(mask):
+    """A number for each 4-connected part of mask (from 1, in the order they're met going down; 0: not in it), and how many there are."""
+    h, w = mask.shape
+    edge = np.diff(np.pad(mask.astype(np.int8), ((0, 0), (1, 1))), axis=1)
+    rows, start = np.nonzero(edge == 1)
+    end = np.nonzero(edge == -1)[1]
+    up = list(range(len(rows)))
+
+    def root(i):
+        while up[i] != i:
+            up[i] = up[up[i]]
+            i = up[i]
+        return i
+    first = np.searchsorted(rows, np.arange(h + 1)).tolist()
+    s, e = start.tolist(), end.tolist()
+    for y in range(1, h):                    # (each run of pixels joined with the ones it touches in the row above)
+        i, j = first[y - 1], first[y]
+        while i < first[y] and j < first[y + 1]:
+            if s[i] < e[j] and s[j] < e[i]:
+                a, b = root(i), root(j)
+                if a != b:
+                    up[max(a, b)] = min(a, b)
+            if e[i] <= e[j]:
+                i += 1
+            else:
+                j += 1
+    roots, number = np.unique([root(i) for i in range(len(up))], return_inverse=True)
+    out = np.zeros((h, w), int)
+    out[mask] = np.repeat(number + 1, end - start)
+    return out, len(roots)
+
+
 def outside_of(free):
     """Pixels of free reached from the picture's edge through free (4-connected)."""
-    h, w = free.shape
-    img = _mask_img(np.pad(free, 1, constant_values=True))
-    ImageDraw.floodfill(img, (0, 0), 128)
-    return np.array(img)[1:-1, 1:-1] == 128
+    lab, _ = _label(np.pad(free, 1, constant_values=True))
+    return lab[1:-1, 1:-1] == lab[0, 0]
 
 
 def parts(mask):
     """Each 4-connected part of mask, as (its pixels, its box) with the box as (y0, y1, x0, x1)."""
-    img = _mask_img(mask)
-    arr = np.array(img)
-    out = []
-    while True:
-        flat = np.flatnonzero(arr == 255)
-        if not len(flat):
-            return out
-        y, x = divmod(int(flat[0]), arr.shape[1])
-        ImageDraw.floodfill(img, (x, y), 128)
-        arr = np.array(img)
-        comp = arr == 128
-        ys, xs = np.nonzero(comp)
-        out.append((comp, (ys.min(), ys.max() + 1, xs.min(), xs.max() + 1)))
-        arr[comp] = 0
-        img = Image.fromarray(arr).copy()  # (a copy: an image made straight from an array can't be drawn on)
+    lab, n = _label(mask)
+    if not n:
+        return []
+    ys, xs = np.nonzero(lab)
+    k = lab[ys, xs]
+    lo_y, lo_x, hi_y, hi_x = np.full(n + 1, 10 ** 9), np.full(n + 1, 10 ** 9), np.zeros(n + 1, int), np.zeros(n + 1, int)
+    np.minimum.at(lo_y, k, ys)
+    np.minimum.at(lo_x, k, xs)
+    np.maximum.at(hi_y, k, ys + 1)
+    np.maximum.at(hi_x, k, xs + 1)
+    return [(lab == i, (int(lo_y[i]), int(hi_y[i]), int(lo_x[i]), int(hi_x[i]))) for i in range(1, n + 1)]
 
 
 def _crop_op(comp, box, margin, fn):

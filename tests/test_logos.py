@@ -137,7 +137,8 @@ def test_the_picked_looks_go_to_the_right_logos(tmp_path):
     b = LG.LogoBook(LG.find([g]))
     assert b.style(b.team("Sydney Thunder")) == b.style(b.team("Sydney Green")) == LG.STYLES["Sydney Thunder"] == "inside"
     assert b.style(b.comp("Tests (bilateral series)")) == b.style(b.comp("World Test Championship Final")) == "C"
-    assert b.style(b.team("Warwickshire")) == "plain"  # no look picked
+    assert b.style(b.team("Warwickshire")) == LG.DIM["warwickshire"] == "D"  # vanished on a dark page as it is (30 December)
+    assert b.style(b.team("Essex")) == "plain"  # no look picked
     assert b.style(None) == "plain"
 
 
@@ -289,3 +290,76 @@ def test_a_page_full_of_logos_looks_in_the_logo_folders_once(tmp_path, monkeypat
     monkeypatch.setattr(site, "LOGOS_EVERY", 0.0)       # the few seconds gone by: looked in again
     site.logos()
     assert len(looked) == 2
+
+
+def _seen(png: bytes, ground: str) -> float:
+    """How much of a logo stands out from what it's drawn on: the share of its visible part that is 1.6 to 1 against it, or clearly another colour."""
+    import io
+
+    import numpy as np
+    from PIL import Image
+    lum = lambda c: np.where(c / 255 <= 0.03928, c / 255 / 12.92, ((c / 255 + 0.055) / 1.055) ** 2.4) @ np.array([0.2126, 0.7152, 0.0722])      # noqa: E731
+    a = np.asarray(Image.open(io.BytesIO(png)).convert("RGBA"), float)
+    al, g = a[..., 3] / 255, np.array([int(ground[i:i + 2], 16) for i in (1, 3, 5)], float)
+    c = a[..., :3] * al[..., None] + g * (1 - al[..., None])
+    x, y = lum(c), lum(g)
+    return float((((np.maximum(x, y) + 0.05) / (np.minimum(x, y) + 0.05) > 1.6) | (np.sqrt(((c - g) ** 2).sum(-1)) > 95))[al > 0.35].mean())
+
+
+def test_every_built_in_logo_can_be_seen_on_every_dark_page():
+    """Delhi's, Victoria's, Middlesex's, New Zealand's and forty others all but vanished on India's navy and the night look (found by eye on 30 December): each logo is measured on every
+    dark look there is, on a tile and in a box in it."""
+    from ccstats.colours import TEAM_COLOURS
+    from server.theme import tokens
+    book = LG.LogoBook(LG.find([LG.built_in()]))
+    grounds = {t[k] for t in map(tokens, [None, *TEAM_COLOURS]) if t["dark"] for k in ("tile", "tile2")}
+    assert len(grounds) >= 4
+    faint = {}
+    for name, path in [*book.teams.items(), *book.comps.items()]:
+        if str(path) in faint:
+            continue
+        png = LG.png(path, 28, LG.look_on(book.style(path), True))
+        faint[str(path)] = min(_seen(png, g) for g in grounds), name
+    assert not sorted(v for v in faint.values() if v[0] < 0.19), "logos that can hardly be seen"
+
+
+def test_a_logo_never_takes_long_to_draw():
+    """The dark parts of a logo took 1 to 4 seconds to find the first time after opening, so the logos came late (30 December): now a tenth of a second at most, the pictures the same."""
+    import time
+
+    import numpy as np
+
+    from ccstats import logo_look as LL
+    book = LG.LogoBook(LG.find([LG.built_in()]))
+    LG.png(book.teams["england"], 34, "C")
+    t0 = time.perf_counter()
+    for name in ("madhyapradesh", "hampshire", "kurunegalayouth", "police", "denmark"):
+        LL.analyse.cache_clear()
+        LG.png(book.teams[name], 35, "D")
+    assert time.perf_counter() - t0 < 3, "5 logos"
+    # the quick ways give what the plain ways do: every pixel within reach, and the parts by walking from pixel to pixel
+    rng = np.random.default_rng(7)
+    for share in (0.02, 0.3, 0.55, 0.9):
+        m = rng.random((23, 31)) < share
+        for r in (1, 2, 5):
+            slow = np.array([[m[max(0, y - r):y + r + 1, max(0, x - r):x + r + 1].any() for x in range(31)] for y in range(23)])
+            assert (LL.dilate(m, r) == slow).all() and (LL.erode(~m, r) == ~slow).all()
+        left, walked = {(int(y), int(x)) for y, x in zip(*np.nonzero(m), strict=True)}, []
+        while left:
+            todo = [min(left)]
+            left.remove(todo[0])
+            one = set(todo)
+            while todo:
+                y, x = todo.pop()
+                for q in ((y + 1, x), (y - 1, x), (y, x + 1), (y, x - 1)):
+                    if q in left:
+                        left.remove(q)
+                        one.add(q)
+                        todo.append(q)
+            walked.append(one)
+        got = [({(int(y), int(x)) for y, x in zip(*np.nonzero(c), strict=True)}, box) for c, box in LL.parts(m)]
+        assert [g[0] for g in got] == walked
+        assert all(box == (min(y for y, _ in c), max(y for y, _ in c) + 1, min(x for _, x in c), max(x for _, x in c) + 1) for c, box in got)
+        edge = set().union(*[c for c in walked if any(y in (0, 22) or x in (0, 30) for y, x in c)])
+        assert {(int(y), int(x)) for y, x in zip(*np.nonzero(LL.outside_of(m)), strict=True)} == edge
+    assert LL.parts(np.zeros((4, 4), bool)) == []
