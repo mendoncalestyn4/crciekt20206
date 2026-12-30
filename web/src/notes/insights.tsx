@@ -96,7 +96,7 @@ export const bands = (d: InsightsPage): ReactNode => chartNote(d.bands,
   <>Every first innings (no-results and rain-shortened games left out) is put in a band of {d.bands?.size}{d.several ? "%" : " runs"}
     by its {d.what}; each bar is how often the side batting first won from that band (won ÷ matches; a draw counts as not won, a tie is left out), the highest
     band at the top. Hover a bar for won, lost, drawn and how many matches: a band with one or two matches is a small sample. The “Winning score”
-    line is the lowest band from which every band above it (3+ matches each) wins half its games or more.</>);
+    line is the lowest band that, like every band above it (3+ matches each), has won more than half its games; the figures are for everything from there up.</>);
 
 export const strong = (d: InsightsPage): ReactNode => gridNote(<>Win % batting first for each band of the {d.what} (bands twice as wide as the chart
   above), split by the side bowling first: in the stronger or the weaker half of the teams here. Teams are ranked by their win % in these matches,

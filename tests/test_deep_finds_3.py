@@ -502,3 +502,85 @@ def test_two_averages_written_alike_are_level():
         assert said.startswith(want), said
         assert ("level with it" in said) == (mine == 6.0 and usual == 6.03), said
 
+
+
+# --------------------------------------------------------------------------- what the runs of 30 December found (careers 64850 to 64889)
+def test_two_places_exactly_as_good_are_told_apart_by_what_they_rest_on():
+    """20.0 against 28.57 and 22.5 against 32.14: 0.7 of the usual both times, and the one "best" was so by three thousandths of a per cent."""
+    t = pd.DataFrame([dict(position=2, innings=2, runs=40, average=20.0, all_average=200 / 7, edge=-30.0), dict(position=3, innings=3, runs=45, average=15.0, all_average=150 / 7, edge=-30.004),
+                      dict(position=5, innings=2, runs=40, average=20.0, all_average=200 / 7, edge=-29.99)])
+    for order in ([0, 1, 2], [2, 1, 0], [1, 2, 0]):
+        assert AT.best_of(t.iloc[order])["position"] == 3                # (three innings against two)
+        assert AT.best_of(t.iloc[[k for k in order if k != 1]])["position"] == 2
+
+
+def _moved() -> Book:
+    """Two seasons of a county league: `gone` plays for A in the first and for B in the second; A's last matches are all of the first."""
+    b = Book()
+    def match(k, day, x, y, sec="County League", level="Domestic", first="gone", second="b1"):
+        b.match(f"g{k:02d}", day, x, y, section=sec, fmt="List A", level=level, winner=x, season=day[:4])
+        for no, (t, o, one) in enumerate(((x, y, first), (y, x, second)), start=1):
+            b.inns(f"g{k:02d}", no, t, o, [(one, 40, 40, True), *((f"{t}{q}", 20, 20, True) for q in range(2, 12))])
+            b.bowl(f"g{k:02d}", no, o, t, [(f"{o}{q}", 60, 50, 2) for q in range(7, 12)])
+    for k in range(6):
+        match(k, f"2030-05-{k + 1:02d}", "A", "B" if k % 2 else "C")
+    for k in range(6, 10):
+        match(k, f"2031-05-{k:02d}", "B", "C", first="gone", second="c1")
+    match(20, "2031-06-01", "A", "Z", sec="Winter Bash", level="Franchise", first="stays", second="z1")
+    return b
+
+
+def test_a_player_who_has_changed_sides_isnt_still_theirs():
+    """Yorkshire's "players they pick now" had a batter who'd been Somerset's for a season, with their runs for Somerset."""
+    from ccstats import matchplan as MP
+    from ccstats import preview as PV
+    from ccstats import scouting as SC
+    from ccstats import stillplaying as SP
+    from server import previewpage as PP
+    c = _moved().career()
+    ids = list(c.matches[c.matches.section == "County League"].match_id)
+    assert SP.gone(c, "A", ids) == {"gone"} and not SP.gone(c, "B", ids)
+    assert "gone" not in set(MP.current_side(c, ids, "A").player) and "A2" in set(MP.current_side(c, ids, "A").player)
+    assert "gone" not in PV.recent_xi(c, ids, "A", games=5) and "gone" not in PP._current(c, ids, "A") and "gone" not in SC._latest_side(c, "A", "County League")[1]
+    assert "gone" in set(MP.current_side(c, ids, "B").player)
+    # (as it would have looked before they moved)
+    then = list(c.matches[(c.matches.section == "County League") & (c.matches.season == "2030")].match_id)
+    assert "gone" in set(MP.current_side(c, then, "A").player)
+
+
+def test_nobody_changes_country():
+    """Two with the same printed name, one for each country: neither has left."""
+    from ccstats import stillplaying as SP
+    b = Book()
+    for k, (x, y) in enumerate((("India", "England"), ("England", "Kenya"))):
+        b.match(f"i{k}", f"2030-0{k + 1}-01", x, y, section="ODIs", fmt="ODI", level="International", winner=x)
+        for no, (t, o) in enumerate(((x, y), (y, x)), start=1):
+            b.inns(f"i{k}", no, t, o, [("J Singh" if t == x else f"{t}1", 40, 40, True), *((f"{t}{q}", 20, 20, True) for q in range(2, 12))])
+            b.bowl(f"i{k}", no, o, t, [(f"{o}{q}", 60, 50, 2) for q in range(7, 12)])
+    assert not SP.gone(b.career(), "India")
+
+
+def test_a_winning_score_wins_more_than_half():
+    """"From 170–179 upwards the side batting first wins more often than not: 50% (2 of 4) in that band"."""
+    from ccstats import insights as I
+    t = pd.DataFrame([dict(band=f"{lo}–{lo + 9}", low=lo, matches=n, won=w, win_pct=w / n * 100) for lo, n, w in ((150, 4, 3), (160, 5, 1), (170, 4, 2), (180, 8, 7), (190, 2, 1), (200, 10, 9))])
+    got = I.winning_from(t)
+    assert (got["row"].low, got["matches"], got["won"]) == (180, 20, 17) and got["pct"] == 85
+    assert I.winning_from(t[t.low < 180]) is None                       # (170 to 179 is the highest, and wins only half)
+    s = t.assign(stronger_n=t.matches, stronger_pct=t.win_pct)
+    assert I.winning_from(s, "stronger_pct", "stronger_n", None)["row"].low == 180
+
+
+def test_one_ball_is_a_ball():
+    """"0/6 (1 balls)" in The Hundred's records."""
+    from ccstats import records as RC
+    b = Book()
+    b.match("h1", "2030-08-01", "A", "B", section="The Hundred", fmt="The Hundred", level="Franchise", winner="A")
+    for no, (t, o) in enumerate((("A", "B"), ("B", "A")), start=1):
+        b.inns("h1", no, t, o, [(f"{t}{q}", 12, 9, True) for q in range(1, 12)])
+        b.bowl("h1", no, o, t, [(f"{o}1", 1, 6, 0), (f"{o}2", 20, 20, 0)])
+    c = b.career()
+    c.innings["counted_in_balls"] = True
+    c.bowling["counted_in_balls"] = True
+    said = list(RC.records(c, ["h1"])["Best bowling in an innings"]["value"])
+    assert "0/6 (1 ball)" in said and "0/20 (20 balls)" in said

@@ -380,6 +380,19 @@ Every find: what was wrong, where, how many times in the owner's career when it 
 | 374 | 43 | On the 26 light looks "won" in green, "lost" in red, the blue and the orange were 3.1 to 1 as words (4.5 is asked): one colour served bars and words alike | Every such colour has its own for words, deep (or light) enough on every ground of all 32 looks; a test for all looks, and one that no word is written in a mark's colour |
 | 375 | 43 | Players greyed out (not in the last three games), months without games, read messages, ways never out, sides hardly met: everything in them at half strength, 1.9 to 1 | Their words in the quiet colour, only their pictures paler |
 | 376 | 43 | White words on bright green (Against each team), on the orange tag (Where they rank), on the podium's silver; a cup's "1 win", the rating pill, small words on five picked charts | The ink that reads on each |
+| 377 | 1, 40 | The win-chance search and the one of the time left stopped early (a better answer stood one step further) | They look on until nothing better is left |
+| 378 | 51 | 15 out of 20 "against the best" for sides they've never met; "average –" in two notes; "0 of 0 batting first (–)" | No mark where nothing was played; nothing said |
+| 379 | 12 | "under 9.0" beside an average of 9.0; "against 6.0: counted as −1%" of 6.0; "1087" without its comma; "1 of the 1 duel"; "Your next 1 Test"; "Surrey's 1 game with a winner"; "None finished yet"; "0 games" | Said right, each with a rule that looks at every sentence of every page |
+| 380 | 74 | Seven rules for narrow windows never applied (the box they were for was never named so); long names in the trophy cabinet and the X-ray | The box is named; a test holds every such rule to its box |
+| 381 | 43 | 14 last kinds of words too faint; style rules nothing used any more | Mended, removed |
+| 382 | 48 | The record holder "Yorkshire), 2027": the brackets of a name told apart by its side taken off | The name keeps its brackets |
+| 383 | 43, 41 | 47 logos that all but vanished on the two dark looks, and a page of logos took 1 to 4 seconds | A pale edge only where it's needed; worked out once, at once |
+| 384 | 40 | Rows opened by "Show top 5" started a few points to the right (bolder than the row above) | The same weight; tested |
+| 385 | 48 | "U LIYANAARACHCHI", in the middle of a line, ran over the card beside it | A name is held to its own card, not only to the box; tested |
+| 386 | 51 | "From 170–179 upwards the side batting first wins more often than not: 50% (2 of 4)" | More than half, from there and from every band up, with everything from there up counted; the same for strong and weak sides and the handbook |
+| 387 | 50 | "The players they pick now" (match plan, danger men, weak spots, matchups, depth, knocking on the door, XI lab) kept a batter who has been another county's for a season, with their runs for it | Who has since played for another side of the same competitions is gone; never in internationals |
+| 388 | 1 | A player's best place in the order hung on three thousandths of a per cent (20.0 against 28.57, 22.5 against 32.14) | Level to a tenth: the place with more innings |
+| 389 | 12 | "0/6 (1 balls)" in The Hundred's records; "probably not in the 1 match left this season" | "1 ball"; "the one match" |
 
 Counters' own mistakes in the same runs (seeds 64733–64756): two innings of a match with a third-wicket stand of 63 each, "Trinidad & Tobago Stars" taken for a pair, "the last match" of a list of one, a chance rounded twice, Home or Away picked.
 

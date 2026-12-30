@@ -120,7 +120,7 @@ def _records(career, ids, top: int = 10, timeline: bool = False, of: str | None 
     # ---- bowling
     fig = bowl.assign(k=bowl.wickets * 1000 - bowl.runs)
     finish("Best bowling in an innings", fig, "player",
-           lambda x: [f"{w}/{r} ({_overs(b) if not c else str(b) + ' balls'})" for w, r, b, c in zip(x.wickets, x.runs, x.balls, x.counted_in_balls)],
+           lambda x: [f"{w}/{r} ({_overs(b) if not c else counted(b, 'ball')})" for w, r, b, c in zip(x.wickets, x.runs, x.balls, x.counted_in_balls)],
            fig.k, "team", "opposition")
     if m.format.isin(["Test", "First-class"]).any():
         bm = bowl.groupby(["match_id", "player"]).agg(wickets=("wickets", "sum"), runs=("runs", "sum"), team=("team", "first"),

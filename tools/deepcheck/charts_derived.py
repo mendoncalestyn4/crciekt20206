@@ -56,7 +56,10 @@ def places(look, got):
         look.eq(f"no. {r['position']}: only a few", r["small"], r["innings"] < 5)
         look.eq(f"no. {r['position']}: made from", tuple(r["parts"][k] for k in ("runs", "outs", "inns")), (r["runs"], outs, r["innings"]))
     ok = {p: e for p, (r, e) in rows.items() if r["innings"] >= 2 and e is not None and (r["runs"] or r["innings"] > r["not_outs"])}          # (not out without a run: nothing to go by)
-    best = max(sorted(ok), key=lambda p: round(ok[p], 9)) if len(ok) >= 2 else None
+    best = min(ok, key=lambda p: (-round(ok[p], 1), -rows[p][0]["innings"], -rows[p][0]["runs"], p)) if len(ok) >= 2 else None
+    # (the usual is in the answer to two figures only: of two places as good as level, the one named)
+    if best and d["best_position"] in ok and ok[best] - ok[d["best_position"]] < 0.2:
+        best = d["best_position"]
     look.eq("the best place", d["best_position"], best)
     look.eq("the starred place", [r["position"] for r in d["table"] if r["best"]], [best] if best else [])
     if not best:

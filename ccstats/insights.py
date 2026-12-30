@@ -125,6 +125,21 @@ def breakouts(career, section: str, season: str, min_innings: int = 5) -> tuple[
     return compare(now_b, before_b, "runs_above_average", "bat"), compare(now_w, before_w, "runs_saved", "bowl")
 
 
+def winning_from(t: pd.DataFrame, pct: str = "win_pct", n: str = "matches", won: str | None = "won") -> dict | None:
+    """The lowest band from which every one up (of 3 matches or more) has been won more than half the time: {row, matches, won, pct} of everything from there up, None when the
+    highest isn't. "From 170 upwards the side batting first wins more often than not: 50% (2 of 4)" was one band that won just half (30 December)."""
+    solid, at = t[t[n] >= 3], None
+    for i in range(len(solid) - 1, -1, -1):
+        if not solid[pct].iloc[i] > 50:
+            break
+        at = solid.iloc[i]
+    if at is None:
+        return None
+    up = t[t.low >= at.low]
+    k = float(up[won].sum()) if won else float((up[pct] * up[n]).fillna(0).sum() / 100)
+    return dict(row=at, matches=int(up[n].sum()), won=int(round(k)), pct=k / float(up[n].sum()) * 100)
+
+
 def par_by_strength(career, ids) -> pd.DataFrame:
     """Win % batting first by first-innings score band (twice the usual band width),
     split by whether the side bowling first is in the stronger or weaker half

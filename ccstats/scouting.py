@@ -527,7 +527,8 @@ def _latest_side(career, team: str, target: str) -> tuple[str, set]:
     key = series_key(m)
     latest = by_played(career, m.assign(series=key)).series.iloc[-1]
     ids = m[key == latest].match_id
-    return latest, set(career.batting[career.batting.match_id.isin(ids) & (career.batting.team == team)].player)
+    from .stillplaying import gone
+    return latest, set(career.batting[career.batting.match_id.isin(ids) & (career.batting.team == team)].player) - gone(career, team)
 
 
 def _marks(career) -> pd.DataFrame:

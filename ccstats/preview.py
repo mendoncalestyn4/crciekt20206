@@ -20,12 +20,13 @@ def _score_text(career, mid: str, team: str) -> str:
 
 
 def recent_xi(career, ids, team: str, games: int = 3) -> set[str]:
-    """Everyone who played for `team` in their last `games` matches here."""
+    """Everyone who played for `team` in their last `games` matches here and is still theirs."""
     tm = career.matches[career.matches.match_id.isin(ids) & ((career.matches.home == team) | (career.matches.away == team))]
     from .records import by_played
     last = by_played(career, tm.sort_values(["date", "match_id"])).match_id.tail(games)
     b = career.batting[career.batting.match_id.isin(last) & (career.batting.team == team)]
-    return set(b.player)
+    from .stillplaying import gone
+    return set(b.player) - gone(career, team, ids)           # (with another side since: not theirs any more)
 
 
 # --------------------------------------------------------------------------- #

@@ -12,6 +12,7 @@ from charts_close import rated
 from charts_left import num, played
 from charts_rest3 import by_day
 from charts_teamtabs import tab
+from truth import played_by
 
 JOBS = {"Openers": ("bat", (1, 2), 2), "No. 3": ("bat", (3,), 1), "Nos. 4–5": ("bat", (4, 5), 2), "Nos. 6–7": ("bat", (6, 7), 2), "New ball": ("bowl", (1, 2), 2), "First change": ("bowl", (3, 4), 2)}
 
@@ -284,16 +285,29 @@ def both(look, ms, team, who, r, runs=None, average=None, rate=None):
         look.text(f"{who}: strike rate", r[rate], per(sum(b.runs for b, _ in i), sum(b.balls for b, _ in i), 100), 1)
 
 
+def since(matches, team) -> set:
+    """Who has played for this side and, later, for another in a competition it plays in (never internationals)."""
+    club = [m for m in matches if m.section not in ("Tests", "ODIs", "T20Is")]
+    secs, last = {m.section for m in club if team in m.teams}, defaultdict(dict)
+    for m in by_day([m for m in club if m.section in secs]):
+        for side, names in played_by(m).items():
+            for p in names:
+                last[p][side] = m.date
+    return {p for p, q in last.items() if team in q and max(q.values()) > q[team]}
+
+
 @check("Match plan: their best and worst bowlers, the new faces, last time, the plans kept count of", "pages", "/api/preview")
 def plan(look, got):
     b, opp, me, sec, fmt = got.get("body") or {}, got.get("opp"), got.get("mine"), got.get("section"), got.get("format")
     ids = [m for m in look.t.matches if opp in m.teams and (m.section == sec or sec == "Internationals" and m.section == fmt)]
     if not ids or got.get("tab") != "Match plan":
         return
-    bat, bowl = played(ids, opp)
+    bat, bowl = played(ids)                      # (a player's whole record here, whichever side it was for)
+    left = since(look.t.matches, opp)
     for t in ("best_bowl", "weak_bowl"):
         for r in ((b.get("best_worst") or {}).get(t) or {}).get("rows") or []:
             w = bowl[r[0]]
+            look.eq(f"{r[0]}: still theirs", r[0] in left, False)
             k = sum(z.wkts for z, _ in w)
             look.eq(f"{r[0]}: spells and wickets", (r[1], r[2]), (len(w), k))
             look.text(f"{r[0]}: average", r[3], per(sum(z.runs for z, _ in w), k), 1)
@@ -301,6 +315,7 @@ def plan(look, got):
             look.eq(f"{r[0]}: the last five", dict(zip(b["best_worst"][t]["cols"], r))["Last 5"], " ".join(f"{z.wkts}/{z.runs}" for z, _ in w[-5:]))
     for r in ((b.get("key_batters") or {}).get("weak") or {}).get("rows") or []:
         i = bat[r[0]]
+        look.eq(f"{r[0]}: still theirs", r[0] in left, False)
         look.eq(f"{r[0]}: innings and runs", (r[2], num(r[3])), (len(i), sum(z.runs for z, _ in i)))
         look.text(f"{r[0]}: average", r[4], avg(i), 1)
     f = b.get("new_faces") or {}

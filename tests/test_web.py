@@ -502,6 +502,25 @@ def test_the_style_guide_draws_every_piece_from_the_career(browser, site):
         pg.close()
 
 
+def test_a_name_keeps_to_its_own_card_and_an_opened_row_to_its_line(browser, site):
+    """Two of 30 December: "U LIYANAARACHCHI", in the middle of a line of words, ran over the card beside it (the fitting held it to the whole box, not to its card); and the rows "Show top 5" opens
+    under a row were bolder than the row above, so their names started a few points to the right."""
+    pg, _ = open_page(browser, site, "/")
+    try:
+        got = pg.evaluate("""async () => {
+          const t = document.querySelector("main .t"), d = document.createElement("div");
+          d.innerHTML = `<div style="display:flex;gap:4px;width:300px"><div id="one" style="width:110px;flex:none;overflow:visible;white-space:nowrap">3 <span class="nm" id="nm" style="font-size:22px;white-space:nowrap">U Liyanaarachchi</span></div><div id="two" style="width:110px">b</div></div>
+            <table class="tv"><tbody><tr id="r1"><td><span class="evn">1st</span></td></tr><tr class="dim" id="r2"><td><span class="evn">1st</span></td></tr></tbody></table>`;
+          t.append(d); window.dispatchEvent(new Event("resize")); await new Promise((r) => setTimeout(r, 900));
+          const w = (q) => getComputedStyle(document.querySelector(q)).fontWeight;
+          return { over: document.querySelector("#nm").getBoundingClientRect().right - document.querySelector("#one").getBoundingClientRect().right, same: [w("#r1 .evn"), w("#r2 .evn")] };
+        }""")
+        assert got["over"] <= 1, got
+        assert got["same"][0] == got["same"][1], got
+    finally:
+        pg.close()
+
+
 @pytest.fixture(scope="module")
 def domestic_site(tmp_path_factory):
     """The stats server with every test scorecard, played as Karnataka (the Ranji Trophy and the Vijay Hazare Trophy)."""

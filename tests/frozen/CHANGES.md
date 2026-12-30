@@ -88,3 +88,4 @@ Each time the frozen copy (tests/frozen/fixtures.json.gz) is saved again, the re
 - 30 December 2026: a better way needs five games each way and must be better
 - 30 December 2026: usual scores only as far as the innings can tell; nightmares under the usual batter too
 - 30 December 2026: the words' colours in the dark looks made readable (5.3 to 1), 30 December
+- 30 December 2026: a winning score is one that wins more than half

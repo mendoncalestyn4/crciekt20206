@@ -211,6 +211,7 @@ def current_side(career, ids, team: str) -> pd.DataFrame:
     games they played in it and their usual batting position there; a series of one game so far takes in the one
     before too. Only games of the last two years: five tournament games can go back further, to players long gone (25 December). Ordered by batting position."""
     from .marks import series_key
+    from .stillplaying import gone
     m = career.matches[career.matches.match_id.isin(set(ids)) & ((career.matches.home == team) | (career.matches.away == team))]
     cols = ["player", "games", "pos", "bowled"]
     if m.empty:
@@ -230,6 +231,7 @@ def current_side(career, ids, team: str) -> pd.DataFrame:
     b, w = rows_of(career, career.batting, "team", team, tuple(take)), rows_of(career, career.bowling, "team", team, tuple(take), "balls")
     d = b.groupby("player").agg(games=("match_id", "nunique"), pos=("position", "median"))
     d["bowled"] = w.groupby("player").match_id.nunique().reindex(d.index).fillna(0).astype(int)
+    d = d[~d.index.isin(gone(career, team, ids))]            # (with another side since: not theirs any more)
     d = d.reset_index().sort_values(["pos", "games", "player"], ascending=[True, False, True]).reset_index(drop=True)
     d.attrs["matches"] = len(take)
     return d[cols]

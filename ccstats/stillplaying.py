@@ -68,6 +68,34 @@ def playing(career, section: str, team: str = "", among: frozenset | None = None
     return on_career(career, ("still_playing", day, among), make)       # (every side's that was last seen on the same day)
 
 
+def gone(career, team: str, ids=None) -> frozenset[str]:
+    """Who has played for this side and has since played for another one it meets: a county's batter who is with another county now (they stood among "the players they pick now",
+    with their runs for the new side: 30 December). Only competitions this side plays in count (a player of an IPL side is still theirs after a winter in Australia), never
+    internationals (nobody changes country: two with the same printed name). `ids`: the matches looked at; when they stop before their competitions do (a plan as it would have
+    looked before an old match), only what had happened by then."""
+    from .keep import ids_key, on_career
+
+    def make():
+        m = career.matches
+        club = m[m.level != "International"]
+        day = m.date.max()
+        if ids is not None:
+            here = m[m.match_id.isin(set(ids))]
+            if len(here) and here.date.max() < m[m.section.isin(set(here.section))].date.max():
+                day = here.date.max()
+        secs = set(club.section[(club.home == team) | (club.away == team)])
+        when = club[club.section.isin(secs) & (club.date <= day)].set_index("match_id").date
+        if when.empty:
+            return frozenset()
+        b = career.batting[["match_id", "player", "team"]]
+        b = b.assign(date=b.match_id.map(when))
+        b = b[b.date.notna()]
+        mine = b.team == team
+        own, other = b[mine].groupby("player").date.max(), b[~mine].groupby("player").date.max()
+        return frozenset(own.index[other.reindex(own.index) > own])
+    return on_career(career, ("gone_to_another", team, ids_key(ids) if ids is not None else None), make)
+
+
 def fresh(career, section: str, other: str, team: str = "") -> bool:
     """Whether another competition's scorecards are recent enough to say who could come into this side here."""
     return bool((day_of(career, section, team) - day_of(career, other)).days <= LONG)

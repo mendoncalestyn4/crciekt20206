@@ -322,7 +322,7 @@ def _record_when(career, ups: dict, team: str, section: str, r) -> str:
     if a["by"] != "schedule":
         return ""
     w = AH.when(career, {team: a["rows"]}, team, r.chaser, [section], what, r.needed)
-    return AH.when_said(w) if w["said"] else f"probably not in the {counted(w['of'], 'match')} left this season"
+    return AH.when_said(w) if w["said"] else f"probably not in the {'one match' if w['of'] == 1 else counted(w['of'], 'match')} left this season"
 
 
 def section_block(career, team: str, section: str, notes: dict, sched: list) -> dict:

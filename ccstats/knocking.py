@@ -84,12 +84,13 @@ def pool(career, section: str, team: str) -> tuple[dict, dict]:
         b = career.batting[career.batting.match_id.isin(ids) & (career.batting.team == team)]
         ok = SP.playing(career, section, team)
         games = b.groupby("player").match_id.nunique().sort_values(ascending=False, kind="stable")
-        own = {p: int(n) for p, n in games.items() if p in ok and p in L.index}
+        left = SP.gone(career, team)            # (with another side since: they'd be one of those who could come in)
+        own = {p: int(n) for p, n in games.items() if p in ok and p in L.index and p not in left}
         away: dict = {}
         if section in SC.sections(career).index:
             c = SC.candidates(career, team, section)
             for p, r in (c.iterrows() if len(c) else ()):
-                if p not in games.index and p in L.index and SC._enough(r, job_of(u, L.loc[p])):
+                if (p not in games.index or p in left) and p in L.index and SC._enough(r, job_of(u, L.loc[p])):
                     away[p] = r["side"] if isinstance(r["side"], str) else ""
         return own, away
     return on_career(career, ("knocking_pool", section, team), make)

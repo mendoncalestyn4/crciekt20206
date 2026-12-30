@@ -106,7 +106,7 @@ def _declare(career, section: str) -> dict:
     time = [r for r in t["rows"] if r["overs"] == OVERS[0][2]]
     parts, n, k = [], 0, 0.0
     safe = next((r for r in time if r["lost"] <= 10 and r["games"] >= 5), None)
-    even = next((r for r in time if r["won"] >= 50), None)
+    even = next((r for r in time if r["won"] > 50), None)
     if even:
         parts.append(f"With {OVERS[0][2]}, a target of {even['low']} is where the side setting it starts to win more often than not "
                      f"({even['target']}: won {even['won']:.0f}%, lost {even['lost']:.0f}%)")
@@ -206,7 +206,7 @@ def _enough(career, ids, kind: str, section: str) -> dict:
         got = None
         for i in range(len(t) - 1, -1, -1):
             up = t.iloc[i:]
-            if t.matches.iloc[i] >= 3 and t.win_pct.iloc[i] < share:
+            if t.matches.iloc[i] >= 3 and (t.win_pct.iloc[i] < share or share == 50 and t.win_pct.iloc[i] == 50):        # (just half isn't "more often than not": 30 December)
                 break
             if up.matches.sum() >= 5 and up.won.sum() / up.matches.sum() * 100 >= share:
                 got = (int(t.low.iloc[i]), int(up.matches.sum()), int(up.won.sum()))

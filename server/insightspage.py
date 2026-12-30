@@ -203,17 +203,11 @@ def _total(career, sec, season, team, score, mine) -> dict:
         rest = f"{r.won} won, {r.lost} lost" + (f", {r.drawn} drawn" if r.drawn else "") + f" · {_n(int(r.matches), 'match', 'matches')}"
         rows.append(dict(label=r.band, value=round(float(r.win_pct), 1), text=f"{r.win_pct:.0f}% · won {r.won} of {r.matches}",
                          note=rest))
-    solid = bands[bands.matches >= 3]
-    par = None
-    for i in range(len(solid) - 1, -1, -1):   # from the top down, while every band wins half or more
-        if solid.win_pct.iloc[i] < 50:
-            break
-        par = solid.iloc[i]
+    par = I.winning_from(bands)
     if par is not None:
-        best = (f"from {par.band} upwards the side batting first wins more often than not: {par.win_pct:.0f}% ({par.won} "
-                f"of {par.matches}) in that band")
+        best = f"from {par['row'].band} upwards the side batting first wins more often than not: won {par['won']:,} of {par['matches']:,} ({par['pct']:.0f}%)"
     else:
-        best = "no band with 3 or more matches has the side batting first winning half its games yet"
+        best = "none yet: there's no total from which the side batting first has won more than half its games"
     top = bands.iloc[-1]
     best = best[0].upper() + best[1:] + f". The highest band, {top.band}, won {top.win_pct:.0f}% ({top.won} of {top.matches})."
     out["bands"] = dict(rows=rows, size=size, **SG.lines(
@@ -229,11 +223,10 @@ def _total(career, sec, season, team, score, mine) -> dict:
                               [[r.band, f"{pct(r.stronger_pct)} ({r.stronger_n})" if r.stronger_n else "–",
                                 f"{pct(r.weaker_pct)} ({r.weaker_n})" if r.weaker_n else "–"] for r in pbs.itertuples()],
                               num=[1, 2])
-        sp = pbs[(pbs.stronger_n >= 3) & (pbs.stronger_pct >= 50)]
-        wp = pbs[(pbs.weaker_n >= 3) & (pbs.weaker_pct >= 50)]
-        out["strong"]["note"] = ((f"Against the stronger half you need about {int(sp.low.min())}+ to win more often than not"
-                                  if len(sp) else "Against the stronger half no band (3+ games) wins half its games yet")
-                                 + (f"; against the weaker half about {int(wp.low.min())}+." if len(wp) else ".")
+        sp, wp = (I.winning_from(pbs, f"{x}_pct", f"{x}_n", None) for x in ("stronger", "weaker"))
+        out["strong"]["note"] = ((f"Against the stronger half you need about {int(sp['row'].low)}+ to win more often than not"
+                                  if sp else "Against the stronger half no total is enough to win more often than not yet")
+                                 + (f"; against the weaker half about {int(wp['row'].low)}+." if wp else ".")
                                  + " Matches in brackets.")
     return out
 
@@ -289,14 +282,10 @@ def _total_together(career, ticked, season, team, score, mine) -> dict:
     rows = [dict(label=r.band, value=round(float(r.win_pct), 1), text=f"{r.win_pct:.0f}% · won {r.won} of {r.matches}",
                  note=f"{r.won} won, {r.lost} lost" + (f", {r.drawn} drawn" if r.drawn else "") + f" · {_n(int(r.matches), 'match', 'matches')}")
             for r in bands[::-1].itertuples()]
-    solid, par = bands[bands.matches >= 3], None
-    for i in range(len(solid) - 1, -1, -1):
-        if solid.win_pct.iloc[i] < 50:
-            break
-        par = solid.iloc[i]
+    par = I.winning_from(bands)
     top = bands.iloc[-1]
-    best = (f"From {par.band} of the usual total upwards the side batting first wins more often than not: {par.win_pct:.0f}% ({par.won} of {par.matches}) in that band" if par is not None else
-            "No band with 3 or more matches has the side batting first winning half its games yet")
+    best = (f"From {par['row'].band} of the usual total upwards the side batting first wins more often than not: won {par['won']:,} of {par['matches']:,} ({par['pct']:.0f}%)" if par is not None else
+            "None yet: there's no total from which the side batting first has won more than half its games")
     out["bands"] = dict(rows=rows, size=TW.BAND, **SG.lines(
         f"Win % for the side batting first in {where}, by its first-innings total as a share of the usual one in the same competition (100% is the usual), highest at the top.",
         best + f". The highest band, {top.band}, won {top.win_pct:.0f}% ({top.won} of {top.matches}).",
@@ -306,10 +295,10 @@ def _total_together(career, ticked, season, team, score, mine) -> dict:
     if len(pbs):
         out["strong"] = table(["Share of the usual total", "v stronger half", "v weaker half"],
                               [[r.band, f"{pct(r.stronger_pct)} ({r.stronger_n})" if r.stronger_n else "–", f"{pct(r.weaker_pct)} ({r.weaker_n})" if r.weaker_n else "–"] for r in pbs.itertuples()], num=[1, 2])
-        sp, wp = pbs[(pbs.stronger_n >= 3) & (pbs.stronger_pct >= 50)], pbs[(pbs.weaker_n >= 3) & (pbs.weaker_pct >= 50)]
-        out["strong"]["note"] = ((f"Against the stronger half you need about {int(sp.low.min())}% of the usual total to win more often than not" if len(sp) else
-                                  "Against the stronger half no band (3+ games) wins half its games yet")
-                                 + (f"; against the weaker half about {int(wp.low.min())}%." if len(wp) else ".") + " Matches in brackets; stronger and weaker in their own competition.")
+        sp, wp = (I.winning_from(pbs, f"{x}_pct", f"{x}_n", None) for x in ("stronger", "weaker"))
+        out["strong"]["note"] = ((f"Against the stronger half you need about {int(sp['row'].low)}% of the usual total to win more often than not" if sp else
+                                  "Against the stronger half no total is enough to win more often than not yet")
+                                 + (f"; against the weaker half about {int(wp['row'].low)}%." if wp else ".") + " Matches in brackets; stronger and weaker in their own competition.")
     return out
 
 
