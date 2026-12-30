@@ -46,7 +46,7 @@ export function SeriesBalls({ s }: { s: BowlSeriesT }) {
   return (
     <div ref={box} data-chart><div className="bws">{rows.map((r, i) => { const w = Math.max(r.innings.length * unit + 24, 84), long = (t: string) => wide(t, 14.5, 600, "Inter"), fits = (t: string) => long(t) < w - 14, name = fits(r.name) || (r.comp && r.name.split(" ").every(fits) && long(r.name) < 3 * (w - 30)) ? r.name : r.team && fits(ab(r.team)) ? ab(r.team) : "";
       return <div key={i} className={`bws-s ${r.good == null ? "" : r.good ? "up_" : "dn_"}`} style={{ flex: `${r.innings.length} 1 ${w}px` }} title={`${r.name}, ${r.year}${r.section ? `, ${r.section}` : ""}`}>
-        <div className="bws-h">{r.team ? <Disc team={r.team} px={44} /> : <span className="dsc" style={{ width: 44, height: 44 }}><Logo comp={r.comp} size={34} on="light" /></span>}<span>{name}{name && r.section ? <small>{r.section}</small> : null}</span><b>{r.year}</b></div>
+        <div className="bws-h">{r.team ? <Disc team={r.team} px={44} /> : <span className="dsc" style={{ width: 44, height: 44 }}><Logo comp={r.comp} size={34} on="light" fallback /></span>}<span>{name}{name && r.section ? <small>{r.section}</small> : null}</span><b>{r.year}</b></div>
         <div className="bws-c" style={{ height: most * step + 14 }}>{r.innings.map((q, j) => <MatchLink key={j} id={q.id} className="bws-i" title={`${q.w}/${q.runs} v ${q.opp}`}><span style={{ ["--up" as string]: `${step - px}px` }}>{q.w ? <Balls n={q.w} px={px} gold={q.w > 3} /> : <em>0</em>}</span></MatchLink>)}</div>
         <div className="bws-f"><b className="nm">{r.wickets}</b><small>{r.average == null ? `0 for ${r.runs}` : `${fx(r.average)} each`}</small></div></div>; })}</div>{rest}</div>
   );

@@ -433,6 +433,23 @@ Every find: what was wrong, where, how many times in the owner's career when it 
 | 427 | 8 | Who gets to a landmark first: two players with 47 wickets each and "about 1 more match" for both, and "N Roy gets there first" | "there's nothing between them", and nobody is marked ahead (My team too) |
 | 428 | 9 | Match plan, the three to stop: a share under 1% printed as 1% of the side's runs | one decimal under 1%, as everywhere else |
 | 429 | 9 | Player stories, Win when they fire: "✔ Real" beside sides that won 18 points less often when that player made 50 (what's to be expected is that they win more; their own few matches went the other way) | a gap that went the other way is "could be luck", and the words say so |
+| 430 | 77 | What it would take (a season's record): "very unlikely, 3%" and "nobody has as much as a 3% chance" of the same player (2.7%) | the word goes by the figure as it's printed |
+| 431 | 77 | Hall of fame, Next in: "How close 100%, still needs 4 runs" | never 100% while something is needed |
+| 432 | 3 | A first-innings lead of 1–49 "won 47% of 64" on Innings by innings and "46% of 65" on First-innings lead: ties were left out on the one | counted on both, with a column of their own when there are any |
+| 433 | 47 | Team ratings in a competition of 25 sides: half the height empty beside the ladder | the table beside it is as long as the ladder |
+| 434 | 5 | Team v team's duels: 115 runs without being out ("–" for the average) lost to an average of 25.2 | never out counts for at least the runs made: they win when that beats the other's average; "never out" said beside the name |
+| 435 | 3 | Team → How they win: "Close games 8–1" with only eight of the nine under it | every one of them, the newest eight first with "Show all" |
+| 436 | 47 | Opponent preview → Match plan: Head to head and The series each alone on half a row; Team → Overview: a tall gap beside Free runs given away | the two side by side; the list starts with eight sides and yours |
+| 437 | 3 | Predicted result: "84%", −0.2 and +1.6 over a chance of 86% | the first step has its decimal like the others |
+| 438 | 45 | Batter by batter: the new pictures of the ways out touched each other when there were few of them | each has its own place, and under 22px a picture for each way with its number |
+| 439 | 3 | Fixtures → WTC race lit the table's first side, whichever side was yours | your own row; the row's place was given where a yes or no for each row belongs (every other table of 8,511 is right) |
+| 440 | 54 | A match told in words: "after sliding from 0/0 to 28/4" | "after sliding to 28/4" |
+| 441 | 54 | Fixtures → Add matches: the lines to copy were for 2027, in a career in 2039, and England's own had England as the opponent | next year's, and never your own side |
+| 442 | 54 | Suggested XI: "nobody else in your side now would make it stronger" while Knocking on the door named three | says whom it looks at (the last series, or last 5 games) and where everybody is looked at |
+| 443 | 47 | Season → Where your side ranks: three cards in the left half, the right half empty | the cards share the whole width |
+| 444 | 47 | Rankings history: "26 of the 1493 match days" (seen only with 12 seasons) | with its comma, beside the chart too |
+| 445 | 47 | A bowler's Series by series: an empty white disc over a cup the game has no picture for (the Asia Trophy 20) | the trophy symbol; in the calendar's foot too |
+| 446 | 47 | A bowler's page in one-innings cricket: a gap beside How they take wickets | the stands broken go into it, and the four after it pair up |
 
 Counters' own mistakes in the same runs (seeds 64733–64756): two innings of a match with a third-wicket stand of 63 each, "Trinidad & Tobago Stars" taken for a pair, "the last match" of a list of one, a chance rounded twice, Home or Away picked.
 

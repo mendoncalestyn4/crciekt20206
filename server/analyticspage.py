@@ -186,9 +186,8 @@ def _winners(career, ids, where, here, team, mine, several=False) -> dict:
         out["leans"] = table(["Team", "Player", "Mat", "Fired", "When fires", "When not", "Gap"],
                              [[r.team, r.player, int(r.games), int(r.fired), pct(r.pct_fired), pct(r.pct_not), signed_num(r.gap)] for r in dp.itertuples()],
                              num=[2, 3, 4, 5, 6], hi=[r.team in set(mine) for r in dp.itertuples()])
-        out["leans_head"] = ("Win % when their key player fires (a big score or a haul by each format's own bar) v when not" if several else
-                             f"Win % when their key player fires ({dp.attrs.get('big', 50)}+ or {dp.attrs.get('haul', 3)}+ "
-                             "wickets) v when not")
+        out["leans_head"] = ("Win % when they fire (big by each format's own bar)" if several else
+                             f"Win % when they fire ({dp.attrs.get('big', 50)}+ or {dp.attrs.get('haul', 3)}+ wickets)")
         sure = (f"Picked by the surest gap ({PL.LEAN_DAYS} games at the side's usual are added to each side of it), from at least {PL.LEAN_DAYS} games each way "
                 "where somebody has them; the surest first.")
         out["leans"]["note"] = ((f"A big score: {TG.bars_said(career, ids, 'big')}. A haul: {TG.bars_said(career, ids, 'haul')} in an innings. "

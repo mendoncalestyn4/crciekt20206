@@ -39,7 +39,7 @@ export function MonthCard({ mo, keep, today, all }: { mo: CalMonth; keep: string
       <div className="mc-g">{DAYS.map((d, i) => <span key={i} className="mc-w">{d}</span>)}{Array.from({ length: mo.first }, (_, k) => <span key={`e${k}`} />)}
         {Array.from({ length: mo.days_in }, (_, k) => { const d = k + 1, chips = mo.days[String(d)] ?? [], iso = `${mo.key}-${String(d).padStart(2, "0")}`; return <span key={d} className={`mc-d${iso === today ? " now_" : ""}`} title={iso === today ? "The latest match in your career" : undefined}>{chips.length ? chips.map(chip) : d}</span>; })}</div>
       {mo.foot?.length || coming.length ? <div className="mc-f">{(mo.foot ?? []).map((f) => (
-        <span key={f.opp + f.name} className={f.won > f.lost ? "good_" : f.lost > f.won ? "bad_" : "even_"} title={`${f.opp ? `v ${f.opp}: ` : ""}${f.name} ${rec(f.won, f.drawn, f.lost)}${f.other ? `, ${f.other} tied or no result` : ""}`}>{f.opp ? <Plate team={f.opp} /> : <Logo comp={f.comp} size={28} />}<span>{(mo.foot?.length ?? 0) > 2 ? f.code : short(f.name)}</span><b className="nm">{rec(f.won, f.drawn, f.lost)}</b></span>))}
+        <span key={f.opp + f.name} className={f.won > f.lost ? "good_" : f.lost > f.won ? "bad_" : "even_"} title={`${f.opp ? `v ${f.opp}: ` : ""}${f.name} ${rec(f.won, f.drawn, f.lost)}${f.other ? `, ${f.other} tied or no result` : ""}`}>{f.opp ? <Plate team={f.opp} /> : <Logo comp={f.comp} size={28} fallback />}<span>{(mo.foot?.length ?? 0) > 2 ? f.code : short(f.name)}</span><b className="nm">{rec(f.won, f.drawn, f.lost)}</b></span>))}
         {coming.map((c) => <span key={c.text} className="next_" title={c.text}>{c.opp ? <Plate team={c.opp} /> : null}<span>{c.name}</span><small>{c.where}</small></span>)}</div> : null}</div>
   );
 }

@@ -140,7 +140,7 @@ def race(lines: list[dict], days: list[str], teams: dict, reigns: list[dict], wh
     up = [(next((r for r in x["ranks"] if r), None), x["now"], x["player"]) for x in out]
     up = max((x for x in up if x[0] and x[1]), key=lambda x: x[0] - x[1], default=None)
     return dict(days=pick, of=len(days), lanes=lanes, more=low > lanes, players=out, tell=tell, **SG.lines(
-        f"The place each of them held among the {ONES[what]}s of {where} after {'every match day' if len(pick) == len(days) else f'{len(pick)} of the {len(days)} match days, evenly spread'}, first at the top. A line that rises is a player going up the list; no line, not on it.",
+        f"The place each of them held among the {ONES[what]}s of {where} after {'every match day' if len(pick) == len(days) else f'{len(pick)} of the {len(days):,} match days, evenly spread'}, first at the top. A line that rises is a player going up the list; no line, not on it.",
         (f"{up[2]}, from {ordinal(up[0])} to {ordinal(up[1])}" if up and up[0] > up[1] else ""), "Who took the top spot from whom, and who is coming.", best_label="Climbed the most"))
 
 

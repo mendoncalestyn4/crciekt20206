@@ -121,6 +121,12 @@ export function MatchPlan({ d, w, setWhere, keep, aim, toTab }: {
           {b.h2h_short.last5 && <Lamps seq={b.h2h_short.last5 as Outcome[]} />}</div></>}
       <button className="btn quiet sm" onClick={() => toTab("Head to head")}>Every meeting and who gets whom out →</button></Tile>}
 
+    {/* 11. the series, beside the head to head (each stood alone on half a row) */}
+    {b.series && <Tile span={6} title="🏆 The series">
+      <div className="plain"><b><T>{b.series.line}</T></b></div>
+      {b.series.momentum && <div className="plain" style={{ marginTop: 6 }}><T>{b.series.momentum}</T></div>}
+      <div className="field">{b.series.games.map((id, i) => <Link key={id} className="lk" to={`/matches/${id}${keep}`}>Game {i + 1} →</Link>)}</div></Tile>}
+
     {/* how your plans have gone (your request of 18 December): which calls worked, which failed, what to change */}
     {me && b.plans_record && <PlansRecord r={b.plans_record} me={me} keep={keep} />}
     {/* last time v them (your request of 18 December) */}
@@ -129,12 +135,6 @@ export function MatchPlan({ d, w, setWhere, keep, aim, toTab }: {
     {me && b.new_faces && <Tile span={12} title={<Titled team={d.opp} text={`New faces since you last met ${d.opp}`} />} right="how far to trust your old plan" note={NP.faces(b)}>
       <NewFaces f={b.new_faces} opp={d.opp} /></Tile>}
     {me && m.new_faces && <Tile span={12} title={<Titled team={d.opp} text={`New faces since you last met ${d.opp}`} />}><Missing why={m.new_faces} /></Tile>}
-    {/* 11. the series */}
-    {b.series && <Tile span={6} title="🏆 The series">
-      <div className="plain"><b><T>{b.series.line}</T></b></div>
-      {b.series.momentum && <div className="plain" style={{ marginTop: 6 }}><T>{b.series.momentum}</T></div>}
-      <div className="field">{b.series.games.map((id, i) => <Link key={id} className="lk" to={`/matches/${id}${keep}`}>Game {i + 1} →</Link>)}</div></Tile>}
-
     {/* 10. ideas for the match */}
     <Tile span={12} title="💡 Ideas for the match" note={h.plan ? NP.plan(d) : undefined}>
       {h.plan && h.plan.length > 0 && <><div className="k3">The game plan</div><ul className="dots plan">{h.plan.map((x, i) => <li key={x}><Md s={x} /> <Luck m={h.plan_lucks?.[i]} /></li>)}</ul></>}

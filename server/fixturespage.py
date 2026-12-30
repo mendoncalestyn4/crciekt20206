@@ -742,7 +742,7 @@ def _wtc(career, team, tracked) -> dict:
                table=table(["#", "Team", "P", "W", "L", "D", "Pts", "PCT %"],
                            [[int(i), r.team, int(r.played), int(r.won), int(r.lost), int(r.drawn), int(r.points), fmt(r.pct, 1)]
                             for i, r in zip(t.index, t.itertuples())], num=[0, 2, 3, 4, 5, 6, 7],
-                           hi=[i for i, x in enumerate(t.team) if x == team]))
+                           hi=[x == team for x in t.team]))          # (a yes or no for each row: the place of the row lit the first side instead of yours)
     if race["remaining"]:
         k = race["need"]
         line = (("To finish in the top two " if not race["bar_team"] else f"To finish above **{race['bar_team']}** ({race['bar']:.1f}%, the side in the top two after you) ")

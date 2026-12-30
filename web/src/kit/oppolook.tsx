@@ -34,10 +34,10 @@ const AIM: Record<string, [string, string]> = { straight: ["straight", "bowled a
 export function OutMen({ d }: { d: AimsT }) {
   const [box, W0] = useWidth(), W = W0 || 640, small = W < 520, name = nameRoom(d.rows.map((r) => r.player), ts(16), W * 0.36), room = W - 24 - 26 - (small ? 20 : name + 30) - 112;      // (narrow: the pictures under the name)
   // (a picture for every time out while they fit side by side; more than that, one for each way with how often: the same for all of them, so they stay in lines)
-  const most = Math.max(1, ...d.rows.map((r) => r.outs)), step = Math.min(30, Math.floor(room / most)), each = step >= 18, there = ORDER.filter((w) => d.rows.some((r) => r.ways[w]));
+  const most = Math.max(1, ...d.rows.map((r) => r.outs)), step = Math.min(30, Math.floor(room / most)), each = step >= 22, there = ORDER.filter((w) => d.rows.some((r) => r.ways[w]));
   return (
     <div ref={box} data-chart className={`om${small ? " two_" : ""}`} style={{ ["--cols" as string]: small ? "26px minmax(0, 1fr) 112px" : `26px ${name}px minmax(0, 1fr) 112px` }}>{d.rows.map((r) => <div key={r.player} className="om-r"><b className="nm">{r.place}</b><PName p={r.player} px={16} />
-      {each ? <div className="om-p" title={said(r.ways)}>{Object.keys(r.ways).sort((a, b) => rank(a) - rank(b)).flatMap((w) => Array.from({ length: r.ways[w]! }, (_, i) => <span key={w + i} style={{ width: step }}><WayPic way={w} px={Math.min(38, step * 1.15)} /></span>))}</div>
+      {each ? <div className="om-p" title={said(r.ways)}>{Object.keys(r.ways).sort((a, b) => rank(a) - rank(b)).flatMap((w) => Array.from({ length: r.ways[w]! }, (_, i) => <span key={w + i} style={{ width: step }}><WayPic way={w} px={Math.min(38, step)} /></span>))}</div>
         : <div className="om-p om-c" title={said(r.ways)} style={{ gridTemplateColumns: `repeat(${there.length}, minmax(0, 1fr))` }}>{there.map((w) => <span key={w} className={r.ways[w] ? "" : "no_"}><WayPic way={w} px={34} /><b className="nm">{r.ways[w] ?? 0}</b></span>)}</div>}
       <span className={`om-a ${r.aim || "few"}_`} title={AIM[r.aim]![1]}>{AIM[r.aim]![0]}</span></div>)}</div>
   );

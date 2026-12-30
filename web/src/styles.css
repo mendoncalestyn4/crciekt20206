@@ -882,7 +882,7 @@ td > .badged:only-child, td > .evn:only-child { vertical-align: top; }
 .cm-x { display: flex; flex-wrap: wrap; gap: 4px; margin: 4px 0 6px; } .cm-x .chip { font-size: max(var(--fmin), 11px); }
 
 /* Season · where your team ranks: one card per format */
-.ranks { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 12px; }
+.ranks { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 12px; }
 .ranks .rk { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; } .ranks .rk > span { display: flex; flex-direction: column; }
 .ranks .rk small { color: var(--dim); font: 500 max(var(--fmin), 12px) Inter; }
 

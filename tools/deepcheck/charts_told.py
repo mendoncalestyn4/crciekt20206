@@ -58,8 +58,8 @@ def told(look, got):
             elif N(col[3].split("/")[0]) >= first.runs - 5:
                 look.eq("report: lost at the end", (re.search(r"losing (\d+) wickets for (\d+) at the end", head) or [None, None, None])[1:3] if not re.search(r"losing", head) else [int(z) for z in re.search(r"losing (\d+) wickets for (\d+) at the end", head).groups()], list(col[:2]))
             else:
-                g2 = re.search(r"after sliding from (\d+/\d+) to (\d+/\d+)", head)
-                look.eq("report: the slide", g2 and g2.groups(), col[2:])
+                g2 = re.search(r"after sliding (?:from (\d+/\d+) )?to (\d+/\d+)", head)
+                look.eq("report: the slide", g2 and (g2[1] or "0/0", g2[2]), tuple(col[2:]))
                 r2 = re.search(r"rescued by an? (\d+)-run stand(?: between (.+?) and (.+))?$", head)
                 if r2:
                     st = [s["runs"] for s in got["match"]["stands"] if s["innings_no"] == first.no]

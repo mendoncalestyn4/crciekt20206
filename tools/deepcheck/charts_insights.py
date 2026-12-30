@@ -288,19 +288,19 @@ def each_innings(look, got):
     if ld and ms[0].kind == "multi":
         c = defaultdict(Counter)
         for m in ms:
-            if m.how == "no result" or m.how == "tie" and not BEFORE or len(m.inns) < 2 or m.inns[0].runs == m.inns[1].runs:
+            if m.how == "no result" or len(m.inns) < 2 or m.inns[0].runs == m.inns[1].runs:
                 continue
             a, b = m.inns[0], m.inns[1]
             top = a if a.runs > b.runs else b
             c[abs(a.runs - b.runs)][m.side(top.team)] += 1
-        for band, n, won, drawn, lost in ld["rows"]:
+        for band, n, won, drawn, lost, *tied in ld["rows"]:          # (a column of its own for the ties when there are any)
             lo, hi = (int(band.rstrip("+")), 10 ** 6) if band.endswith("+") else map(int, band.split("–"))
             q = Counter()
             for d, v in c.items():
                 if lo <= d <= hi:
                     q.update(v)
             t = sum(q.values())
-            look.eq(f"lead {band}", (int(n), won, drawn, lost), (t, f"{q['W'] / t * 100:.0f}%", f"{(q['D'] + q['T']) / t * 100:.0f}%", f"{q['L'] / t * 100:.0f}%")) if not q["T"] else None
+            look.eq(f"lead {band}", (int(n), won, drawn, lost, *tied), (t, *(f"{q[k] / t * 100:.0f}%" for k in "WDL"), *([f"{q['T'] / t * 100:.0f}%"] if any(v["T"] for v in c.values()) else [])))
 
 
 def measures(m):

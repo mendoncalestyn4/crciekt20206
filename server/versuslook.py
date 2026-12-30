@@ -54,7 +54,8 @@ def _bat(p, one: bool, star) -> dict:
     avg = "–" if not np.isfinite(p.average) else f"{p.average:.1f}" if one else on_usual(p.avg_fair)
     rate = "–" if not np.isfinite(p.rate) else f"{p.rate:.0f}" if one else on_usual(p.rate_fair)
     return dict(player=p.player, value=int(p.runs), avg=avg, rate=rate, _avg=float(p.average if one else p.avg_fair), _rate=float(p.rate if one else p.rate_fair),
-                sub=f"{counted(int(p.big), *star) if p.big else 'no ' + star[1]}, strike rate {p.rate:.0f}" if np.isfinite(p.rate) else f"{counted(int(p.innings), 'innings', 'innings')}")
+                _least=float(p.least if one else p.least_fair),
+                sub=f"{counted(int(p.big), *star) if p.big else 'no ' + star[1]}, strike rate {p.rate:.0f}{'' if p.outs else ', never out'}" if np.isfinite(p.rate) else f"{counted(int(p.innings), 'innings', 'innings')}")
 
 
 def _ball(p, one: bool, fast: bool) -> dict:
@@ -67,7 +68,8 @@ def _ball(p, one: bool, fast: bool) -> dict:
 
 
 def _pairs(xs: list, ys: list, n: int) -> tuple[list, list[int]]:
-    """The two sides' players opposite each other, each number marked for the better of the two (level when they read the same)."""
+    """The two sides' players opposite each other, each number marked for the better of the two (level when they read the same). A batter
+    who was never out has no average to print, but it's at least their runs: they win when that beats the other's, and otherwise nobody does (115 runs without being out lost to an average of 25.2)."""
     out, score = [], [0, 0]
     for i in range(min(n, max(len(xs), len(ys)))):
         pair = [dict(q[i]) if i < len(q) else None for q in (xs, ys)]
@@ -75,7 +77,11 @@ def _pairs(xs: list, ys: list, n: int) -> tuple[list, list[int]]:
             v = [p[f"_{k}"] if p else np.nan for p in pair]
             up = [False, False]
             if pair[0] and pair[1] and pair[0][k] != pair[1][k] and np.isfinite(v).any():
-                up[int(np.nanargmax(v))] = True
+                at = int(np.nanargmax(v))
+                if k == "avg" and np.isfinite(least := pair[1 - at].get("_least", np.nan)):
+                    up[1 - at] = least > v[at]
+                else:
+                    up[at] = True
             for p, w in zip(pair, up):
                 if p:
                     p[f"{k}_won"] = w

@@ -294,7 +294,8 @@ def plan(look, got):
     ids = [m for m in look.t.matches if opp in m.teams and (m.section == sec or sec == "Internationals" and m.section == fmt)]
     if not ids or got.get("tab") != "Match plan":
         return
-    bat, bowl = played(ids)                      # (a player's whole record here, whichever side it was for)
+    # (a player's whole record here, whichever side it was for: a batter's 13 innings of 24 were counted, the ones in this side's matches)
+    bat, bowl = played([m for m in look.t.matches if m.section == sec or sec == "Internationals" and m.section == fmt])
     left = since(look.t.matches, opp)
     for t in ("best_bowl", "weak_bowl"):
         for r in ((b.get("best_worst") or {}).get(t) or {}).get("rows") or []:

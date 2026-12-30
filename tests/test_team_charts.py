@@ -366,7 +366,10 @@ def test_two_sides_name_against_name(career):
             for x, y in rows:
                 if not x or not y:
                     continue
-                if "–" in (x["avg"], y["avg"]):
+                if "–" in (x["avg"], y["avg"]):          # (never out: no average, but at least their runs, so they win when that beats the other's)
+                    p, q = (x, y) if x["avg"] == "–" else (y, x)
+                    if q["avg"] != "–":
+                        assert (p["avg_won"], q["avg_won"]) == (p["value"] > float(q["avg"]), False) and "never out" in p["sub"], (p, q)
                     continue
                 u, v = float(x["avg"]), float(y["avg"])
                 assert (x["avg_won"], y["avg_won"]) == ((u < v, v < u) if low else (u > v, v > u)), (x, y)

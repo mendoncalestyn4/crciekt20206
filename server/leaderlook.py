@@ -135,6 +135,7 @@ def _long(days: int) -> str:
 
 # --------------------------------------------------------------------------- 48B · what it would take
 def _word(chance: float) -> tuple[str, str]:
+    chance = round(chance)          # (by the figure as it's printed: "very unlikely, 3%" and "nobody has as much as a 3% chance", of 2.7%, 30 December)
     return ("on course", "good") if chance >= 50 else ("within reach", "near") if chance >= 20 else ("a long shot", "far") if chance >= 3 else ("very unlikely", "no")
 
 
@@ -157,7 +158,7 @@ def takes(career, section: str, ups: dict | None, rows: int = 8) -> list[dict]:
         tell = f"{a.player} has the best chance, {_pc(a.chance)}: {a.need:.{dec}f} a match needed where {a.usual:.{dec}f} is usual."
         if a.chance >= 99.95:
             tell = f"{a.player} has already broken it, with {counted(int(a.so_far), what[:-1])}."
-        elif not (x.chance >= 3).any():
+        elif not any(round(c) >= 3 for c in x.chance):
             tell = f"The record looks safe: nobody has as much as a 3% chance. {a.player} comes closest, needing {a.need:.{dec}f} a match where {a.usual:.{dec}f} is usual."
         out.append(dict(what=what, dec=dec, rows=said, record=rec, holder=holder, tell=tell, best=f"{a.player}, {_pc(a.chance)} (now {int(a.so_far):,}, on course for {counted(int(a.projected), what[:-1])})"))
     return out

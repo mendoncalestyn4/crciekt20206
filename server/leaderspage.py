@@ -791,7 +791,7 @@ def _rank_teams(career, sec, teams, team, mine) -> dict:
                    "tie moves the two sides towards each other. Points are only swapped, so the average stays at 1500.")
     ids = career.matches[career.matches.section == sec].match_id
     ur = TD.unit_ratings(career, ids)
-    out["units"] = table(["Team", "Batting", "#", "Bowling", "#", "Mat"],
+    out["units"] = table(["Team", "Batting rating", "#", "Bowling rating", "#", "Mat"],          # (a rating is printed without a comma everywhere: "1350", as on the team's own page)
                          [[r.team, f"{r.batting:.0f}", int(r.batting_rank), f"{r.bowling:.0f}", int(r.bowling_rank), int(r.matches)]
                           for r in ur.itertuples()], num=[1, 2, 3, 4, 5], hi=[r.team in set(mine) for r in ur.itertuples()])
     out["units"]["note"] = ("Batting: the runs made against what the opponents' bowlers usually give away for as many wickets (and, in "
@@ -905,7 +905,7 @@ def _inducted(career, ticked, mine) -> dict:
                                 also=r.also, figures=" · ".join(figs), section=sec if several else "",
                                 moments=[dict(what=x["what"], date=on_day(x['date']), id=x["id"]) for x in pl["moments"]],
                                 mine=r.team in set(mine)))
-        nxt += [dict(player=r.player, team=r.team, share=round(float(r.share) * 100), needs=r.needs, section=sec if several else "") for r in H.next_in(career, sec).itertuples()]
+        nxt += [dict(player=r.player, team=r.team, share=min(round(float(r.share) * 100), 99), needs=r.needs, section=sec if several else "") for r in H.next_in(career, sec).itertuples()]
     plaques = plaques[::-1] if not several else sorted(plaques, key=lambda x: x["on"], reverse=True)
     for x in plaques:
         del x["on"]

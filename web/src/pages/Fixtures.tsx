@@ -384,6 +384,10 @@ function usePreview(team: string, body: Record<string, unknown>) {
   return pv;
 }
 
+/** The lines to copy: next year's, and never a side against itself (they stood in 2027, twelve years back in a career in 2039). */
+export const examples = (team: string, y: number) => { const [a, b, , c] = ["England", "Australia", "New Zealand", "Sri Lanka", "Pakistan"].filter((t) => t !== team), short = team === "New Zealand" ? "SA" : "NZ";
+  return [`${a} 3 Tests away Jan ${y}`, `${b} 5 ODIs home Mar ${y}`, `${short} 3 T20Is away Apr ${y}`, `T20 World Cup Jun ${y}`, `12 Feb ${y} ODI v ${c} home`].join("\n"); };
+
 function AddTab({ d, run, busy }: { d: Page; run: Run; busy: boolean }) {
   const [kind, setKind] = useState("series");
   const [text, setText] = useState("");
@@ -396,9 +400,9 @@ function AddTab({ d, run, busy }: { d: Page; run: Run; busy: boolean }) {
     </Tile>
     <Tile span={12} title="⌨️ Faster: type your whole year, one series per line" note={<p>The quick way to add a whole season: one series per line in the form shown; each line is read and checked before anything is added, and anything it can't read is pointed out.</p>}>
       <div className="plain">Examples you can copy and change:</div>
-      <pre className="ex">{"England 3 Tests away Jan 2027\nAustralia 5 ODIs home Mar 2027\nNZ 3 T20Is away Apr 2027\nT20 World Cup Jun 2027\n12 Feb 2027 ODI v Sri Lanka home"}</pre>
+      <pre className="ex">{examples(d.team, (d.year_now ?? 2026) + 1)}</pre>
       <div className="plain">Opponent (full name or short like NZ, SA, WI), how many and which format, home / away / neutral, and the month. Dates are optional.</div>
-      <textarea className="typed" rows={6} value={text} placeholder="England 3 Tests away Jan 2027" aria-label="Your schedule"
+      <textarea className="typed" rows={6} value={text} placeholder={examples(d.team, (d.year_now ?? 2026) + 1).split("\n")[0]} aria-label="Your schedule"
         onChange={(e) => { setText(e.target.value); setRead(null); }} />
       <div className="field"><button className="btn quiet" disabled={busy} onClick={() => void run({ action: "read_lines", text }).then((r) => setRead((r as { will: string[]; skipped: string[] }) ?? null))}>Read these lines</button></div>
       {read && <>
@@ -440,11 +444,11 @@ function ChangeTab({ d, b, run, busy }: { d: Page; b: Change; run: Run; busy: bo
             <button className="btn sm" disabled={!sure || busy} onClick={() => void run({ action: "delete_all" }).then(() => setSure(false))}>Delete the whole schedule</button></div></div>
       </>}
     </Tile>
-    <TableEditor key={d.team + JSON.stringify(b.table)} b={b} run={run} busy={busy} />
+    <TableEditor key={d.team + JSON.stringify(b.table)} b={b} run={run} busy={busy} y={(d.year_now ?? 2026) + 1} />
   </>;
 }
 
-function TableEditor({ b, run, busy }: { b: Change; run: Run; busy: boolean }) {
+function TableEditor({ b, run, busy, y }: { b: Change; run: Run; busy: boolean; y: number }) {
   const [open, setOpen] = useState(false);
   const [rows, setRows] = useState<TableRow[]>(b.table);
   const [gone, setGone] = useState<Set<number>>(new Set());
@@ -464,7 +468,7 @@ function TableEditor({ b, run, busy }: { b: Change; run: Run; busy: boolean }) {
               <td><select className="typed" value={r.format} onChange={(e) => edit(i, "format", e.target.value)}>{b.table_formats.map((o) => <option key={o}>{o}</option>)}</select></td>
               <td><input className="typed num" type="number" min={0} max={20} value={r.no} title="1 for the 1st Test, 2 for the 2nd …" onChange={(e) => edit(i, "no", e.target.value)} /></td>
               <td><select className="typed" value={r.venue} onChange={(e) => edit(i, "venue", e.target.value)}>{["home", "away", "neutral", ""].map((o) => <option key={o} value={o}>{o}</option>)}</select></td>
-              <td><input className="typed" value={r.month} placeholder="e.g. Jan 2027" onChange={(e) => edit(i, "month", e.target.value)} /></td>
+              <td><input className="typed" value={r.month} placeholder={`e.g. Jan ${y}`} onChange={(e) => edit(i, "month", e.target.value)} /></td>
               <td><input className="typed" type="date" value={r.date} title="Only if you know it" onChange={(e) => edit(i, "date", e.target.value)} /></td>
               <td><input className="typed num" type="number" min={0} max={20} value={r.games} onChange={(e) => edit(i, "games", e.target.value)} /></td>
               <td><button className="btn quiet sm" aria-label="Delete this row" onClick={() => setGone(new Set([...gone, i]))}>✕</button></td>

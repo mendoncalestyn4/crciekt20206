@@ -89,7 +89,7 @@ def predicted(look, got):
         look.eq(f"{where}: which steps", [r[0] for r in rows], [s for s, _ in c["steps"]])
         for r, (name, v) in zip(rows, c["steps"]):
             v_ = float(re.sub(r"[%+]", "", r[2]).replace("−", "-"))
-            look.eq(f"{where}, {name}", v_, v, by=.501 if name == "Ratings" else .0501)
+            look.eq(f"{where}, {name}", v_, v, by=.0501)
             why = r[1]
             if name == "Ratings":
                 look.eq(f"{where}: the ratings", tuple(map(float, re.match(r"Elo ([\d.]+) v ([\d.]+)", why).groups())), tuple(map(lambda x: round(x), c["elo"])))

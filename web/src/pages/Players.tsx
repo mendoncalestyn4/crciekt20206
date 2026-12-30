@@ -305,7 +305,12 @@ export function PlayerView() {
           <Box span={12} title="Against each team" right="favourites and nightmares" note={NP.againstNote(b)}><Shelves a={b.against} /><Explain {...lines(b.against)} /></Box>
         </>}
 
-        {tab === "Bowling" && w && <>
+        {tab === "Bowling" && w && (() => {
+          // (one innings a side: how the wickets came is twice as tall as the spells split beside it, so the stands broken go under that, and the rest pairs up after)
+          const lift = !w.match_pattern && !w.each?.match_pattern && !w.each?.with_without && !!w.breakers;
+          const breaker = w.breakers && <Box title="Partnership breaker" right={`stands of 50+ ended`} note={NP.breakersNote()}><div className="plain">{w.breakers.text}</div><Explain shows="" for_={w.breakers.for_} /></Box>;
+          const bunnies = <Box title="Bunnies" right="batters they have got out most" note={NP.bunniesNote(w.bunnies)}>{w.bunnies ? <DuelBars s={w.bunnies} what="times they got them out" /> : <div className="note">No wickets yet.</div>}</Box>;
+          return <>
           <Box span={12} title="Now against their usual" right={w.now.n > 5 ? "the last five innings bowled" : "every innings bowled"} note={NP.bowlNowNote(w)}><NowUsual n={w.now} whole={d.season === "All seasons" ? "career" : d.season} /><Tell x={w.now} />
             <Explain {...lines(w.now)} /><Dry rows={w.dry} /><OwnStretch s={w.stretch} /></Box>
           <Box span={12} title="Series by series" right="oldest first" note={NP.bowlSeriesNote(w)}><SeriesBalls s={w.series} /><Tell x={w.series} /><Explain {...lines(w.series)} /></Box>
@@ -320,16 +325,18 @@ export function PlayerView() {
               <tbody>{ww.rows.map((r) => <tr key={r.label} data-parts={r.parts ? JSON.stringify(r.parts) : undefined}><td><Name p={r.label} px={19} /></td><td className="r"><span className="tn dimn">{r.spells}</span></td>
                 <td className="r"><span className="tn">{thou(r.wickets)}</span></td><td className="r"><span className="tn">{r.economy}</span></td><td className="r"><span className="tn dimn">{r.maidens}</span></td></tr>)}</tbody></table>
             {ww.shows && <Explain shows={ww.shows} for_={ww.for_ ?? ""} />}</Box>)}
+          {lift && breaker}
           <Box span={12} title={`Every season in ${d.section}`} right="the same columns as the table at the top" note={NP.seasonTableNote()}><RecordTable t={w.season_table} /></Box>
           {per(d.each?.bowl_innings, d.bowl_innings, (x, sfx) => <InningsTile x={x} sfx={sfx} />)}
           <Box title="Quality of wickets" right="where their victims bat" note={NP.qualityNote(w.quality)}>{w.quality ? <Sp s={w.quality} dec={0} /> : <div className="note">No wickets yet.</div>}</Box>
-          {w.breakers && <Box title="Partnership breaker" right={`stands of 50+ ended`} note={NP.breakersNote()}><div className="plain">{w.breakers.text}</div><Explain shows="" for_={w.breakers.for_} /></Box>}
-          <Box title="Bunnies" right="batters they have got out most" note={NP.bunniesNote(w.bunnies)}>{w.bunnies ? <DuelBars s={w.bunnies} what="times they got them out" /> : <div className="note">No wickets yet.</div>}</Box>
+          {!lift && breaker}
+          {!lift && bunnies}
           {/* (beside the bunnies; the longer one, every team, has a line of its own after the streaks) */}
           {w.splits.rows.slice(0, 1).map((s) => <Box key={s.title} title={`${s.title} · economy`} note={NP.splitNote(s, `Their economy (runs per over) ${s.title ? s.title[0]!.toLowerCase() + s.title.slice(1) : ""}: lower is better here, so a bar short of the dashed line is better than usual.`)}><Sp s={s} overall={w.splits.overall} dec={2} low /></Box>)}
-          {per(w.each?.streaks, w.streaks, (x, sfx) => <Box span={12} title={`Streaks${sfx}`} right="innings bowled in a row" note={NP.streaksNote(true)}><StreakTable rows={x} /></Box>)}
+          {lift && bunnies}
+          {per(w.each?.streaks, w.streaks, (x, sfx) => <Box span={lift && w.splits.rows.length > 0 ? 6 : 12} title={`Streaks${sfx}`} right="innings bowled in a row" note={NP.streaksNote(true)}><StreakTable rows={x} /></Box>)}
           {w.splits.rows.slice(1).map((s) => <Box key={s.title} span={12} title={`${s.title} · economy`} note={NP.splitNote(s, `Their economy (runs per over) ${s.title ? s.title[0]!.toLowerCase() + s.title.slice(1) : ""}: lower is better here, so a bar short of the dashed line is better than usual.`)}><Sp s={s} overall={w.splits.overall} dec={2} low /></Box>)}
-        </>}
+        </>; })()}
 
         {tab === "Story" && st && <>
           {st.look?.acts && <Box span={12} title="The career in three acts" right={d.section} note={NP.actsNote(st.look)}><ThreeActs l={st.look} />

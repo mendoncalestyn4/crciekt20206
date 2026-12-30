@@ -225,6 +225,10 @@ def c39(look, got):
         for a, z in rows:
             if a and z:
                 look.eq(f"{k} nobody wins twice", a["avg_won"] and z["avg_won"], False)
+                if d["one"] and a["avg"] != z["avg"]:          # (never out: no average, but at least their runs)
+                    u, v = (float(q["avg"]) if q["avg"] != "–" else None for q in (a, z))
+                    want = (a["value"] > v, False) if u is None else (False, z["value"] > u) if v is None else (u < v, v < u) if k == "ball" else (u > v, v > u)
+                    look.eq(f"{k} {a['player']} v {z['player']}: the better average is lit", (a["avg_won"], z["avg_won"]), want)
                 n = [q["avg_won"] + q["rate_won"] for q in (a, z)]
                 won[0] += n[0] > n[1] or (n[0] == n[1] and a["avg_won"])
                 won[1] += n[1] > n[0] or (n[0] == n[1] and z["avg_won"])

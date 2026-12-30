@@ -122,3 +122,86 @@ def test_a_gap_that_went_the_other_way_is_never_called_real():
     up, down = there(0.15), there(-0.12)
     assert up["gap"] > 0 and up["state"] == RL.REAL
     assert down["gap"] < 0 < down["expect"] and down["state"] == RL.LUCK
+
+
+def test_the_word_for_a_chance_goes_by_the_figure_beside_it():
+    """Find 430: "very unlikely, 3%" under "nobody has as much as a 3% chance" (2.7%)."""
+    from server import leaderlook as LL
+    for c in (0.3, 1.2, 2.4, 2.6, 2.99, 3.4, 19.4, 19.6, 49.4, 49.7, 80.0):
+        shown = 0 if LL._pc(c).startswith("under") else int(LL._pc(c).rstrip("%"))
+        assert LL._word(c)[0] == ("on course" if shown >= 50 else "within reach" if shown >= 20 else "a long shot" if shown >= 3 else "very unlikely"), c
+
+
+def test_nobody_who_still_needs_something_is_100_percent_there(monkeypatch):
+    """Find 431: Hall of fame, Next in: "100%, still needs 4 runs" (1,496 of 1,500)."""
+    import inspect
+    from server import leaderspage as LP
+    assert 'min(round(float(r.share) * 100), 99)' in inspect.getsource(LP)
+
+
+def test_a_first_innings_lead_is_worth_the_same_on_both_pages():
+    """Find 432: Innings by innings left the ties out and First-innings lead counted them: a lead of 1–49 won 47% of 64 on the one and 46% of 65 on the other."""
+    from ccstats import bigpicture as BP
+    from ccstats import winprob as WP
+    b = Book()
+    for i in range(24):
+        how = "tie" if i % 8 == 0 else "win"
+        b.match(f"t{i}", f"2030-0{1 + i // 12}-{1 + 2 * (i % 12):02d}", "A", "B", winner="" if how == "tie" else "AB"[i % 3 == 0], result=how)
+        for no, (t, runs) in enumerate((("A", 300 + i), ("B", 280 - 9 * i), ("A", 200), ("B", 150)), start=1):
+            b.inns(f"t{i}", no, t, "B" if t == "A" else "A", [(f"{t}{q}", runs // 10 if q > 1 else runs - 9 * (runs // 10), 30, True) for q in range(1, 11)])
+    c = b.career()
+    ids = c.matches.match_id
+    one, two = WP.first_innings_lead(c, ids), BP.lead_table(c, ids)
+    mine = {r.band: r for r in one.itertuples() if r.matches}
+    same = [r for r in two["rows"] if r["band"] in mine]
+    assert two["ties"] and len(same) >= 2 and int(one.matches.sum()) == two["games"]
+    for r in same:
+        m = mine[r["band"]]
+        assert (m.matches, m.won, m.drawn, m.lost, m.tied) == pytest.approx((r["games"], r["won"], r["drawn"], r["lost"], r["tied"]))
+
+
+def test_a_batter_never_out_wins_their_duel():
+    """Find 434: 115 runs without being out ("–" for the average) lost the duel to an average of 25.2."""
+    from server.versuslook import _pairs
+    man = lambda name, runs, avg: dict(player=name, value=runs, avg="–" if avg is None else f"{avg:.1f}", rate="1", _avg=float("nan") if avg is None else avg,  # noqa: E731
+                                       _least=float(runs) if avg is None else float("nan"), _rate=1.0)
+    won = lambda p, q: tuple(x["avg_won"] for x in _pairs([p], [q], 7)[0][0])  # noqa: E731
+    assert won(man("A", 115, None), man("B", 126, 25.2)) == (True, False) and won(man("B", 126, 25.2), man("A", 115, None)) == (False, True)
+    assert won(man("A", 12, None), man("B", 126, 25.2)) == (False, False)          # (12 not out: nobody can say yet)
+    assert won(man("A", 115, None), man("B", 90, None)) == (False, False) and won(man("A", 90, 30.0), man("B", 80, 20.0)) == (True, False)
+
+
+def test_every_close_game_is_listed():
+    """Find 435: "Close games 8–1" with the newest eight of the nine under it."""
+    from server import teampage
+    import inspect
+    b = Book()
+    for i in range(14):
+        b.match(f"t{i}", f"2030-01-{1 + 2 * i:02d}", "A", "B", section="T20Is", winner="A", result="win")
+        for no, (t, runs) in enumerate((("A", 150), ("B", 145)), start=1):
+            b.inns(f"t{i}", no, t, "B" if t == "A" else "A", [(f"{t}{q}", runs // 10, 12, True) for q in range(1, 11)])
+    from ccstats import teamplay as TP
+    c = b.career()
+    assert TP.close_games(c, c.matches.match_id, "A")["close"]["played"] == len(TP.close_games(c, c.matches.match_id, "A")["rows"])
+    assert ".head(" not in inspect.getsource(teampage).split("def close():")[1].split("P(\"close\"")[0]
+
+
+def test_the_wtc_race_lights_your_own_side(tmp_path):
+    """Find 439: the row's place was given where a yes or no for each row belongs, so the first side was lit whichever was yours. No table does that."""
+    import re
+    from pathlib import Path
+    for f in Path("server").glob("*.py"):
+        assert not re.search(r"\bhi=\[(\w+) for \1, \w+ in enumerate", f.read_text(encoding="utf-8")), f.name
+
+
+def test_a_slide_from_nothing_is_said_so():
+    """Find 440: "after sliding from 0/0 to 28/4"."""
+    from ccstats import winprob as WP
+    b = Book()
+    b.match("m", "2030-01-01", "A", "B", section="T20Is", winner="B", result="win")
+    b.inns("m", 1, "A", "B", [(f"A{q}", 5 if q < 5 else 40, 20, True) for q in range(1, 9)])
+    b.inns("m", 2, "B", "A", [(f"B{q}", 60, 30, False) for q in range(1, 5)])
+    c = b.career()
+    c.fow = pd.DataFrame([dict(match_id="m", innings_no=1, team="A", wicket=k, score=v) for k, v in enumerate((5, 10, 15, 20, 60, 100, 140, 180), start=1)])
+    said = WP.match_report(c, "m")
+    assert "after sliding to " in said and "from 0/0" not in said, said

@@ -2,7 +2,7 @@
 // stood after each match day (60D, My team). Every number and word comes from the server (server/leaguelook.py).
 import { useEffect, useRef, useState } from "react";
 import type { LeagueDays } from "../api";
-import { ab, day, dayY, ord, plural } from "../format";
+import { f0, ab, day, dayY, ord, plural } from "../format";
 import { MatchLink } from "./base";
 import { useWidth } from "./charts";
 import { wide } from "./measure";
@@ -53,7 +53,7 @@ export function WhereStood({ t }: { t: LeagueDays }) {
   const shade = (p: number) => (t.places ? (p <= t.places ? { g: 1, a: 1 - (0.55 * (p - 1)) / Math.max(1, t.places - 1 || 1) } : { g: 0, a: 0.75 - (0.6 * (p - t.places - 1)) / Math.max(1, of - t.places - 1 || 1) }) : { g: 1, a: 1 - (0.85 * (p - 1)) / Math.max(1, of - 1) });
   return (
     <div ref={box} data-chart className="wst" style={{ ["--n" as string]: days.length, ["--name" as string]: `${nameW}px`, ["--end" as string]: `${END}px` }}>
-      {days.length < n && <div className="wst-m">{`${days.length} of the ${n} match days, evenly spread`}</div>}
+      {days.length < n && <div className="wst-m">{`${days.length} of the ${f0(n)} match days, evenly spread`}</div>}
       <div className="wst-r head_"><span>match day</span><span className="wst-c">{days.map((i) => <small key={i} title={dayY(t.days[i]!)}>{i + 1}</small>)}</span><span>{t.done ? "finished" : "now"}</span></div>
       {t.teams.map((x) => <div key={x.team} className={`wst-r${x.mine ? " mine_" : ""}`}><span className="wst-t"><Disc team={x.team} px={38} /><b className="pn">{narrow ? ab(x.team) : x.team}</b></span>
         <span className="wst-c">{days.map((i) => { const p = x.places[i]; if (p == null) return <i key={i} className="none_" title={`${x.team}: hadn't played by ${day(t.days[i]!)}`} />; const s = shade(p);

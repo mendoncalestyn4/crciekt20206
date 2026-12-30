@@ -409,7 +409,7 @@ def suggested(career, ids, me: str, opp: str) -> dict:
     other = m.away if m.home == me else m.home
     swaps = [f"{b_} in for {a_}" for a_, b_ in x["changes"]]
     said = (f"{_n(len(swaps), 'change')} from your last eleven ({SG._day(m.date)}, v {other}): {SG.listed(swaps)}." if swaps else
-            f"Your last eleven ({SG._day(m.date)}, v {other}) as it was: nobody else in your side now would make it stronger.")
+            f"Your last eleven ({SG._day(m.date)}, v {other}) as it was: nobody else from your last series, or last 5 games, would make it stronger. Planner → Knocking on the door looks at everybody.")
     return dict(none="", table=t, chance=chance or None, section=secs[0], new_ball=[n["player"] for n in x["new_ball"]], openers=x["openers"], changes=said,
                 note=(f"{poss(me)} last eleven here, with every change from the side as it is now (your last series, or last 5 games) that makes it stronger, "
                       "one after the other until none does: like for like, a keeper and enough bowlers kept, everybody judged on what to expect of them (as in the XI lab, where you can try "

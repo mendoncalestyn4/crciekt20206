@@ -646,8 +646,8 @@ def how_they_win(career, section, season, team, venue) -> dict:
             [on_day(r.date), r.opponent, {"W": "Won", "L": "Lost", "T": "Tied"}.get(r.outcome, r.outcome),
              (_n(int(r.margin_runs), "run") if pd.notna(r.margin_runs) else
               _n(int(r.margin_wickets), "wkt") if pd.notna(r.margin_wickets) else "tie")]
-            for r in g.sort_values("date", ascending=False, kind="stable").head(8).itertuples()],
-            links=list(g.sort_values("date", ascending=False, kind="stable").head(8).match_id)) if len(g) else None
+            for r in g.sort_values("date", ascending=False, kind="stable").itertuples()],          # (every one: the newest eight stood under "8–1")
+            links=list(g.sort_values("date", ascending=False, kind="stable").match_id)) if len(g) else None
         return out
     P("close", close)
 

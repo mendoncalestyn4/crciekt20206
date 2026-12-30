@@ -321,7 +321,7 @@ def _big(career, ids, kind: str, section: str) -> dict:
 def _patience(career, ids, section: str) -> dict:
     from . import slumps as SL
     nx = SL.usual_next(SL.history(career, ids))
-    title, why = "How long to stay patient with a player", "Ten bad innings say little about the next ten."
+    title, why = "How long to stay patient with a player", "How many bad innings to allow before you change."
     if not nx:
         h = SL.history(career, ids)
         return _few("patience", title, int((h.kind == "slump").sum()), SL.MIN_KNOWN, "slump", why, "Is the form real?")

@@ -164,7 +164,7 @@ def duels(look, got):
             look.eq(f"{x['player']} for {t}: runs", x["value"], runs)
             look.text(f"{x['player']} for {t}: average", x["avg"], per(runs, outs), 1)
             look.text(f"{x['player']} for {t}: strike rate", x["rate"], per(runs, balls, 100), 0)
-            if g := re.match(r"(\d+|an?|no) hundreds?, strike rate (\d+)$", x["sub"]):
+            if g := re.match(r"(\d+|an?|no) hundreds?, strike rate (\d+)(?:, never out)?$", x["sub"]):
                 look.eq(f"{x['player']} for {t}: hundreds", {"a": 1, "an": 1, "no": 0}.get(g[1]) if not g[1].isdigit() else int(g[1]), sum(i.runs >= 100 for i, _ in v))
         won[0] += bool(pair[0] and pair[0].get("avg_won"))
         won[1] += bool(len(pair) > 1 and pair[1] and pair[1].get("avg_won"))

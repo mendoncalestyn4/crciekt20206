@@ -373,7 +373,7 @@ export function Rankings() {
             {d.note && <div className="note">{d.note}</div>}</Tile>}
           {d.elo && <Tile span={5} title="Team ratings now" right="by Elo" note={NL.elo(d)}><div data-chart className="rl-1"><Rungs list={d.elo.ladder.map((x, i) => ({ ...x, place: i + 1 }))} team={d.elo.own ?? ""} room={rungs} /></div>
             <Explain is_={d.elo.is_} best={d.elo.best} best_label={d.elo.best_label} best_id={d.elo.best_id} for_={d.elo.for_} /></Tile>}
-          {d.units && <Tile span={7} title="Batting and bowling ratings" right="each half of every team, 1000 = average" note={NL.units(d)}><Grid t={d.units} />
+          {d.units && <Tile span={7} title="Batting and bowling ratings" right="each half of every team, 1000 = average" note={NL.units(d)}><Grid t={d.units} short={{ part: [Math.max(13, d.elo?.ladder.length ?? 0), 10] }} />{/* (as long as the ladder beside it: ten of 25 sides left half the tile's height empty) */}
             {d.units.note && <div className="note">{d.units.note}</div>}</Tile>}
           {d.teams && <Tile span={12} title="Did they do what they should?" right={`${d.team} · ${d.ticked[0]} · the latest first`} note={d.should ? NL.should(d) : undefined}>
             <div className="drops"><Pick label="Team" value={d.team ?? ""} options={d.teams} set={(v) => set({ team: v })} /></div>

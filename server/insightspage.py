@@ -585,9 +585,10 @@ def _innings(career, ticked) -> dict:
         out["lead_none"] = "No finished games yet."
     else:
         played = fl[fl.matches > 0]
-        out["lead"] = table(["Lead", "Mat", "Won", "Drawn", "Lost"],
-                            [[r.band, int(r.matches), pct(r.won), pct(r.drawn), pct(r.lost)] for r in played.itertuples()],
-                            num=[1, 2, 3, 4])
+        ties = bool((played.tied > 0).any())
+        out["lead"] = table(["Lead", "Mat", "Won", "Drawn", "Lost", *(["Tied"] if ties else [])],
+                            [[r.band, int(r.matches), pct(r.won), pct(r.drawn), pct(r.lost), *([pct(r.tied)] if ties else [])] for r in played.itertuples()],
+                            num=[1, 2, 3, 4, *([5] if ties else [])])
         big = fl[fl.matches >= 3].sort_values("won", ascending=False, kind="stable").head(1)
         if len(big):
             out["lead"]["note"] = (f"A lead of {big.band.iloc[0]} won {big.won.iloc[0]:.0f}% of {counted(big.matches.iloc[0], 'game')}. "
@@ -802,7 +803,7 @@ def _predictions(career, ticked, mine, fits=None) -> dict:
             lines = [f"Your match plans (Opponent preview → Match plan, as it stood before each game) in your last "
                      f"{of_them(pr['games'], 'game')} here{' (up to five in each competition)' if len(each) > 1 else ''}: " + ("no call to judge." if not pr["calls"] else f"the one call {'went' if pr['hits'] else 'did not go'} its way." if pr["calls"] == 1 else f"{pr['hits']} of {pr['calls']} calls went their way.")]
             if pr["toss"]:
-                lines.append(f"The toss call: {pr['toss_hits']} of {pr['toss']} followed and won.")
+                lines.append(f"The toss call: {pr['toss_hits']} of {pr['toss']} followed and won." if pr["toss"] > 1 else f"The toss call: followed once, and {'won' if pr['toss_hits'] else 'not won'}.")
             if pr["score"]:
                 lines.append(f"The score to make (or keep them to): reached {pr['score_hits']} of {counted(pr['score'], 'time')}.")
             tiles.append(_tile("Your match plans", lines, note="Each call as it's judged in the Inbox's 'How the plan "

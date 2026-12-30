@@ -153,8 +153,9 @@ LEAD_BANDS = [(1, 49), (50, 99), (100, 199), (200, 299), (300, None)]
 
 
 def first_innings_lead(career, ids) -> pd.DataFrame:
-    """For each size of first-innings lead: how often the side with the lead won, drew and lost (ties left out, so the three make 100)."""
-    m = career.matches[career.matches.match_id.isin(ids) & career.matches.result_type.isin(["win", "draw"])]
+    """For each size of first-innings lead: how often the side with the lead won, drew, lost and tied. (Ties were left out here and counted
+    on the tab First-innings lead: a lead of 1–49 won 47% of 64 on the one and 46% of 65 on the other, 30 December.)"""
+    m = career.matches[career.matches.match_id.isin(ids) & career.matches.result_type.isin(["win", "draw", "tie"])]
     inn = career.innings[career.innings.match_id.isin(m.match_id) & (career.innings.team_innings == 1)]
     first = inn.pivot_table(index="match_id", columns="team", values="runs", aggfunc="sum")
     rows = []
@@ -165,7 +166,7 @@ def first_innings_lead(career, ids) -> pd.DataFrame:
         if not (np.isfinite(a) and np.isfinite(b)) or a == b:
             continue
         leader, lead = (r.home, a - b) if a > b else (r.away, b - a)
-        out = "W" if r.winner == leader else "L" if r.winner else "D"
+        out = "T" if r.result_type == "tie" else "W" if r.winner == leader else "L" if r.winner else "D"
         rows.append((leader, lead, out))
     d = pd.DataFrame(rows, columns=["leader", "lead", "outcome"])
     out = []
@@ -175,7 +176,7 @@ def first_innings_lead(career, ids) -> pd.DataFrame:
         c = x.outcome.value_counts()
         out.append(dict(band=f"{lo}+" if hi is None else f"{lo}–{hi}", matches=n,
                         won=c.get("W", 0) / n * 100 if n else np.nan, drawn=c.get("D", 0) / n * 100 if n else np.nan,
-                        lost=c.get("L", 0) / n * 100 if n else np.nan))
+                        lost=c.get("L", 0) / n * 100 if n else np.nan, tied=c.get("T", 0) / n * 100 if n else np.nan))
     return pd.DataFrame(out)
 
 
@@ -475,7 +476,7 @@ def match_report(career, match_id: str, line: pd.DataFrame | None = None) -> str
         if end_score >= first.runs - 5:  # the slide came at the very end of the innings
             s += f"{lead_by}, losing {counted(c0.wickets, 'wicket')} for {c0.runs} at the end"
         else:
-            s += f" after sliding from {c0.from_score} to {c0.to_score}"
+            s += f" after sliding {'' if c0.from_score == '0/0' else f'from {c0.from_score} '}to {c0.to_score}"          # ("from 0/0 to 28/4" slides from nothing)
             if len(big) and big.runs.iloc[0] >= 50 and big.end.iloc[0] > end_score:
                 b0 = big.iloc[0]
                 s += (f", rescued by {a_an(b0.runs)} {b0.runs}-run stand between {b0.batter1} and {b0.batter2}"

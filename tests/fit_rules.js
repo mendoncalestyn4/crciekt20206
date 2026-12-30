@@ -187,7 +187,7 @@
     if (!table.offsetParent) continue;
     const heads = [...(table.tHead?.rows[table.tHead.rows.length - 1]?.cells ?? [])].map((h) => h.textContent.trim());
     for (const tr of table.tBodies[0]?.rows ?? []) [...tr.cells].forEach((c, i) => {
-      if (/^\d{4,}\*?$/.test(c.textContent.trim()) && !/season|year|elo|rating|^$/i.test(heads[i] ?? "")) out.push({type: "comma", where: titleOf(tileOf(c)), what: `${heads[i]}: ${c.textContent.trim()}`});
+      if (/^\d{4,}\*?$/.test(c.textContent.trim()) && !/season|year|class|elo|rating|^$/i.test(heads[i] ?? "")) out.push({type: "comma", where: titleOf(tileOf(c)), what: `${heads[i]}: ${c.textContent.trim()}`});
     });
   }
   if (document.documentElement.scrollWidth > innerWidth) out.push({type: "wide", where: "page", what: document.documentElement.scrollWidth + "px"});

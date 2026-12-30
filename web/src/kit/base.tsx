@@ -8,6 +8,7 @@ import { useShell } from "../shell/Shell";
 import { useNotesOn } from "../shell/Program";
 import { savePicture, slugOf } from "./savepic";
 import { useTheme } from "../theme";
+import { Sym } from "./sym";
 import { sc, ts } from "./look";
 import { inkOn, under } from "./measure";
 import { T } from "../shell/names";
@@ -207,6 +208,8 @@ export function Logo({ team, comp, size, fallback, room, on }: { team?: string; 
     // game has no picture for gets a round badge with its short name instead
     // (never under 12px on screen: in a small one the letters set its width)
     if (fallback && team) return <span className="lgx" style={{ minWidth: size, height: size, fontSize: `max(var(--fmin), ${Math.round(size * 0.3)}px)` }} title={team}>{ab(team)}</span>;
+    // a cup the game has no picture for: the trophy (a white disc stood empty over "Asia Trophy 20")
+    if (fallback && comp && !team) return <Sym s="🏆" px={Math.round(size * 0.92)} title={comp} />;
     // (an empty picture, not a span: in a row whose names are spans that take the room left, a span here took half of it, found on 23 December)
     return room && room.some((x) => logos.teams.has(x)) ? <svg className="lgslot" width={size} height={size} aria-hidden="true" /> : null;
   }

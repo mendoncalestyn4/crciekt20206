@@ -48,13 +48,15 @@ def batters(tables: list) -> pd.DataFrame:
         if d.empty:
             continue
         rows.append(pd.DataFrame(dict(player=d.player.to_numpy(), runs=d.runs.to_numpy(), innings=d.innings.to_numpy(), outs=d.outs.to_numpy(), balls=d.balls.to_numpy(),
-                                      big=(d.hundreds + (d.fifties if bs.kind == "t20" else 0)).to_numpy(), due_avg=(d.outs * bs.average).to_numpy(), due_rate=(d.balls * bs.strike_rate / 100).to_numpy())))
+                                      big=(d.hundreds + (d.fifties if bs.kind == "t20" else 0)).to_numpy(), usual_in=(d.innings * bs.average).to_numpy(), due_avg=(d.outs * bs.average).to_numpy(), due_rate=(d.balls * bs.strike_rate / 100).to_numpy())))
     if not rows:
-        return pd.DataFrame(columns=["player", "runs", "innings", "outs", "balls", "big", "average", "rate", "avg_fair", "rate_fair"])
+        return pd.DataFrame(columns=["player", "runs", "innings", "outs", "balls", "big", "average", "rate", "avg_fair", "rate_fair", "least", "least_fair"])
     g = pd.concat(rows).groupby("player").sum().reset_index()
     nil = lambda x: x.where(x > 0)   # noqa: E731
     g["average"], g["rate"] = g.runs / nil(g.outs), g.runs / nil(g.balls) * 100
     g["avg_fair"], g["rate_fair"] = (g.runs / nil(g.due_avg) - 1) * 100, (g.runs / nil(g.due_rate) - 1) * 100
+    # never out: no average yet, but it can't be under their runs (out next ball, that's what it would be)
+    g["least"], g["least_fair"] = g.runs.where(g.outs == 0), ((g.runs / nil(g.usual_in / nil(g.innings)) - 1) * 100).where(g.outs == 0)
     return g.sort_values(["runs", "average", "player"], ascending=[False, False, True], kind="stable").reset_index(drop=True)
 
 

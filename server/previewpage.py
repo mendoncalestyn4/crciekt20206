@@ -272,7 +272,7 @@ def _head(career, ids, me, opp, where_note, where_default) -> dict:
             for where in ("Home", "Away", "Neutral"):
                 pr = WP.predict(career, ids, me, opp, where.lower())
                 parts = [f"{me} {pr['win']:.0f}%"] + ([f"draw {pr['draw']:.0f}%"] if pr["multi"] else []) + [f"{opp} {pr['lose']:.0f}%"]
-                rows = [[name, why, (f"{val:.0f}%" if i == 0 else signed_num(val, 1))]
+                rows = [[name, why, (f"{val:.1f}%" if i == 0 else signed_num(val, 1))]          # (one decimal like the steps: "84%", −0.2 and +1.6 stood over 86%)
                         for i, (name, why, val) in enumerate(pr["steps"])]
                 res[where] = dict(line=" · ".join(parts), steps=table(["Step", "Why", f"{me} chance (start, then change)"], rows, num={2}),
                                   # (round 9: the players who move it most, both sides, by what it would be without them)

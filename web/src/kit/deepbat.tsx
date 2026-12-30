@@ -65,7 +65,7 @@ export function Deepest({ d }: { d: DeepestT }) {
 
 // ------------------------------------------------------------------ 71A · free runs given away
 export function FreeRuns({ d }: { d: FreeRunsT }) {
-  const [box, W0] = useWidth(), W = W0 || 560, full = nameRoom(d.rows.map((r) => r.team), 22, 999), small = full > W * 0.4, [rows, rest] = useSides(d.rows, 12), name = small ? nameRoom(d.rows.map((r) => ab(r.team)), 22, W * 0.3) : full, most = Math.max(0.1, d.usual, ...d.rows.map((r) => r.value)) * 1.02, per = d.one ? "" : "%";
+  const [box, W0] = useWidth(), W = W0 || 560, full = nameRoom(d.rows.map((r) => r.team), 22, 999), small = full > W * 0.4, [rows, rest] = useSides(d.rows, 8), name = small ? nameRoom(d.rows.map((r) => ab(r.team)), 22, W * 0.3) : full, most = Math.max(0.1, d.usual, ...d.rows.map((r) => r.value)) * 1.02, per = d.one ? "" : "%";
   if (!d.rows.length) return null;
   return (
     <div ref={box} data-chart className="dpx" style={{ ["--cols" as string]: `38px ${name}px minmax(0, 1fr) 58px`, ["--us" as string]: d.usual / most }}>
