@@ -4,7 +4,7 @@
 // nightmares (29A); in Insights the bowler's plan (23D), every situation (28G) and the wheel of opponents (29D). Every number
 // comes from the server (server/playerlook.py); this only draws it.
 import type { AgainstT, Batting, ConvertT, MatchUp, PlaceYear, PlanT, SeasonRow, SituationsT, WalkInT, WaysOutT } from "../api";
-import { ab, f1, fmtOf, plural, rnd, sgn } from "../format";
+import { ab, f1, fmtOf, fx, plural, rnd, sgn } from "../format";
 import { useTheme } from "../theme";
 import { Logo, Luck, MatchLink, PName } from "./base";
 import { Board, Flip, Gap, useInks } from "./boards";
@@ -116,7 +116,7 @@ export function FourQuestions({ c }: { c: ConvertT }) {
       <Board key={r.ask} title={r.ask} sub={<>{r.what}{c.rows.some((x) => x.t20) && <span className="bd-2">{r.t20 || " "}</span>}</>} foot={r.could ? `${th(r.did)} of ${plural(r.could, "time")}` : "never had the chance yet"}>
         {r.share == null ? <div className="bd-none">–</div> : <Flip v={rnd(r.share)} px={74} label={`${rnd(r.share)} times in 100`} />}
         <div className="bd-s">times in 100</div><hr /><div className="bd-u">{r.usual == null ? "too few to compare with" : `usual ${rnd(r.usual)}`}</div>
-        {r.share != null && r.usual != null && <Gap v={rnd(r.share) - rnd(r.usual)} words={["more", "fewer"]} least={r.least ?? undefined} />}</Board>))}</div>
+        {r.share != null && r.usual != null && <Gap v={rnd(r.share) - rnd(r.usual)} words={["more", "fewer"]} least={r.least ?? undefined} n={r.could} />}</Board>))}</div>
   );
 }
 
@@ -189,20 +189,20 @@ export function PlaceMap({ years, few }: { years: PlaceYear[]; few: number }) {
 }
 
 // ------------------------------------------------------------------ 28E · four scoreboards
-const NAMES = ["In trouble", "Behind", "Ahead", "On top"], mood = (name: string) => `wk-m m${NAMES.indexOf(name)}`;
+const NAMES = ["In trouble", "Behind", "Ahead", "On top"], mood = (name: string) => `wk-m wkm${NAMES.indexOf(name)}`;
 export function WalkIn({ w, team }: { w: WalkInT; team: string }) {
   const op = w.opening, most = Math.max(0, ...w.boards.map((b) => b?.n ?? 0)), opens = op != null && op.n >= Math.max(5, most), boards = w.boards.some(Boolean);
-  const Figures = ({ avg, usual, least }: { avg: number | null; usual: number | null; least?: number | null }) => (<><div className="bd-s">from there they average</div>{avg == null ? <div className="bd-none">not out</div> : <Flip v={f1(avg)} px={62} />}
-    <div className="bd-u">{usual == null ? "too few others" : `others ${f1(usual)}`}</div>{avg != null && usual != null && <Gap v={avg - usual} least={Math.max(0.5, least ?? 0)} />}<hr /></>);
+  const Figures = ({ avg, usual, least, n }: { avg: number | null; usual: number | null; least?: number | null; n: number }) => (<><div className="bd-s">from there they average</div>{avg == null ? <div className="bd-none">not out</div> : <Flip v={f1(avg)} px={62} />}
+    <div className="bd-u">{usual == null ? "too few others" : `others ${f1(usual)}`}</div>{avg != null && usual != null && <Gap v={avg - usual} least={Math.max(0.5, least ?? 0)} n={n} />}<hr /></>);
   return (
     <div data-chart>
       <div className={`bds ${boards || !opens ? "four" : "one"}`}>
         {opens && <Board className="wk" foot={<span>nothing on the board</span>}><div className="wk-h"><Logo team={team} size={40} on="dark" fallback /><span><small>opens at</small><b className="nm">0/0</b></span><em className="wk-m">Opening</em></div>
-          <Figures avg={op.average} usual={op.usual} least={op.least} /><dl><dt>innings</dt><dd>{op.n}</dd><dt>runs</dt><dd>{th(op.runs)}</dd></dl></Board>}
-        {(boards || !opens) && w.boards.map((b, i) => (b == null ? <Board key={i} className="wk none"><div className="wk-h"><em className={mood(NAMES[i]!)}>{NAMES[i]}</em></div><div className="bd-none">never yet</div></Board>
+          <Figures avg={op.average} usual={op.usual} least={op.least} n={op.n} /><dl><dt>innings</dt><dd>{op.n}</dd><dt>runs</dt><dd>{th(op.runs)}</dd></dl></Board>}
+        {(boards || !opens) && w.boards.map((b, i) => (b == null ? <Board key={i} className="wk none" foot={w.boards.some((x) => x?.means.length) ? <span>{"\u00a0"}</span> : undefined}><div className="wk-h"><em className={mood(NAMES[i]!)}>{NAMES[i]}</em></div><div className="bd-none">never yet</div></Board>
           : <Board key={b.name} className="wk" foot={b.means.map((m) => <span key={m.section}>{b.means.length > 1 ? `${fmtOf(m.section)} ` : ""}{m.words}</span>)}>
             <div className="wk-h"><Logo team={team} size={40} on="dark" fallback /><span><small>comes in at</small><b className="nm">{b.at}</b></span><em className={mood(b.name)}>{b.name}</em></div>
-            <Figures avg={b.average} usual={b.usual} least={b.least} />
+            <Figures avg={b.average} usual={b.usual} least={b.least} n={b.n} />
             <dl><dt>innings</dt><dd>{b.n}</dd><dt>{w.stars}</dt><dd>{b.stars}</dd><dt>best</dt><dd className="gold"><MatchLink id={b.best.id} className="lk" title={`v ${b.best.opp} (open the match)`}>{b.best.score} from {b.best.at}</MatchLink></dd></dl></Board>))}
       </div>
       {op && !opens && <div className="note">Opening: {op.average == null ? `never out in ${plural(op.n, "innings", "innings")}` : `${f1(op.average)} in ${plural(op.n, "innings", "innings")}`}{op.usual == null ? "" : ` (others who open ${f1(op.usual)})`}.</div>}
@@ -218,8 +218,8 @@ export function Shelves({ a }: { a: AgainstT }) {
     <div className="ags" data-chart style={ink}>{a.shelves.map((s, i) => (
       <div className={`ag s${i}`} key={s.name}><div className="ag-n"><span className="pn">{s.name}</span><small>{s.says}</small></div>
         <div className="ag-r" data-shelf>{on(i).length ? on(i).map((r) => (
-          <div className={`shc${r.innings < a.few ? " pale" : ""}`} key={r.team} title={`${r.team}: ${plural(r.runs, "run")} in ${plural(r.innings, "innings", "innings")}, best ${r.high}, ${plural(r.hundreds, "hundred")} and ${plural(r.fifties, "fifty", "fifties")}; their usual here ${f1(r.own)}`}>
-            <span className="disc"><Logo team={r.team} size={34} on="light" fallback /></span><span className="shc-t"><span className="pn">{wide(r.team.toUpperCase(), 24, 400, "Bebas Neue") > 150 ? ab(r.team) : r.team}</span><b className="nm">{f1(r.average)}</b></span>
+          <div className={`shc${r.innings < a.few ? " pale" : ""}`} key={r.team} title={`${r.team}: ${plural(r.runs, "run")} in ${plural(r.innings, "innings", "innings")}, best ${r.high}, ${plural(r.hundreds, "hundred")} and ${plural(r.fifties, "fifty", "fifties")}; their usual here ${fx(r.own, a.dec)}`}>
+            <span className="disc"><Logo team={r.team} size={34} on="light" fallback /></span><span className="shc-t"><span className="pn">{wide(r.team.toUpperCase(), 24, 400, "Bebas Neue") > 150 ? ab(r.team) : r.team}</span><b className="nm">{fx(r.average!, a.dec)}</b></span>
             <small>{plural(r.runs, "run")}, {plural(r.innings, "inns", "inns")}<br />{r.hundreds || !r.fifties ? plural(r.hundreds, "hundred") : plural(r.fifties, "fifty", "fifties")}</small></div>)) : <span className="ag-0">nobody</span>}</div></div>))}
       {out.length > 0 && <div className="note">Never out against: {out.map((r) => `${r.team} (${plural(r.runs, "run")} in ${plural(r.innings, "innings", "innings")})`).join(", ")}.</div>}
       {a.tell && <div className="plain">{a.tell}</div>}</div>
@@ -247,7 +247,7 @@ export function Situations({ s }: { s: SituationsT }) {
     <div data-chart><div className="sit"><span /><b className="bad">In trouble</b><b>About level</b><b className="good">On top</b>
       {s.rows.map((r) => [<span className="pn sit-n" key={r.section}>{r.section.length > 12 ? fmtOf(r.section) : r.section}</span>, ...r.cells.map((c) => (
         <div className="bd sit-b" key={r.section + c.name}><div className="bd-in"><div className="sit-h"><span>{c.at ? `in at ${c.at}` : "never yet"}</span><span>{plural(c.n, "innings", "innings")}</span></div>
-          <div className="sit-v">{c.average == null ? <span className="bd-none">{c.n ? "never out" : "–"}</span> : <Flip v={f1(c.average)} px={44} />}<span>{c.usual != null && <small>others {f1(c.usual)}</small>}{c.average != null && c.usual != null && <Gap v={c.average - c.usual} least={Math.max(0.5, c.least ?? 0)} />}</span></div></div></div>))])}</div>
+          <div className="sit-v">{c.average == null ? <span className="bd-none">{c.n ? "never out" : "–"}</span> : <Flip v={f1(c.average)} px={44} />}<span>{c.usual != null && <small>others {f1(c.usual)}</small>}{c.average != null && c.usual != null && <Gap v={c.average - c.usual} least={Math.max(0.5, c.least ?? 0)} n={c.n} />}</span></div></div></div>))])}</div>
       {s.tell && <div className="plain">{s.tell}</div>}</div>
   );
 }

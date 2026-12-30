@@ -131,7 +131,7 @@ type Rung = { team: string; elo: number; place: number; note?: string };
 export function Rungs({ list, team, room = 96 }: { list: Rung[]; team: string; room?: number }) {
   const drop = list.map((s, i) => (i && s.place === list[i - 1]!.place + 1 ? Math.max(0, list[i - 1]!.elo - s.elo) : 0)), sum = drop.reduce((a, b) => a + b, 0) || 1;
   let y = 14; const ys = list.map((_, i) => { if (i) y += RUNG + (drop[i]! / sum) * room; return y; });
-  return (<div className="rl-l" style={{ height: Math.max(...ys) + RUNG + 8 }}><i className="rl-r" /><i className="rl-r two" />{list.map((s, i) => (
+  return (<div className="rl-l" style={{ height: Math.max(...ys) + RUNG + 8 }}><i className="rl-r" /><i className="rl-r far_" />{list.map((s, i) => (
     <div key={s.team} className={`rl-o${s.team === team ? " me" : ""}`} style={{ top: ys[i] }} title={s.note}><span className="rl-p">{s.place}</span><span className="rl-b"><Disc team={s.team} px={38} /><span className={`rl-n${s.team.length > 13 ? " long" : ""}`}>{s.team}</span></span><b className="nm">{elo(s.elo)}</b></div>))}</div>);
 }
 export function RatingLadders({ tiles, team }: { tiles: BannerTile[]; team: string }) {

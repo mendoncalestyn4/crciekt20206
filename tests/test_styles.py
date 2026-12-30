@@ -53,10 +53,10 @@ def test_the_two_style_sheets_never_style_the_same_name():
     assert min(len(x) for x in alone) > 300 and not alone[0] & alone[1], alone[0] & alone[1]
 
 
-def _top_level():
+def _top_level(picks: bool = True):
     """[(selector, {property: value})] of every rule outside @media and @container, up to the block at the foot that only sets the smallest sizes."""
     css = re.sub(r"/\*.*?\*/", "", (SRC / "styles.css").read_text(encoding="utf-8"), flags=re.S)
-    css = css[:css.index(":root { --fmin")]
+    css = css[:css.index(":root { --fmin")] + (re.sub(r"/\*.*?\*/", "", (SRC / "picks.css").read_text(encoding="utf-8"), flags=re.S) if picks else "")
     out, depth, start = [], 0, 0
     for i, c in enumerate(css):
         if c == "{":
@@ -100,7 +100,8 @@ def test_no_name_is_given_to_two_different_things():
 
 def test_a_state_never_borrows_the_name_of_a_layout():
     """Found on 23 December: "a name in a column takes the room of the widest" and a match's chance ("51% · even") were both "even", so the words of
-    an even match broke onto two lines. A name written after another one (".lv.even": a state of it) is never one that has a layout of its own."""
+    an even match broke onto two lines. A name written after another one (".lv.even": a state of it) is never one that has a layout of its own. In the picked charts' sheet too since 30 December: the scoreboard's "On top" (".wk-m.m3") sat 12px lower than the three beside it, for ".m3" was
+    another chart's three columns."""
     meant = {(".meets", ".two")}                                       # (meetings in two columns)
     rules = _top_level()
     layouts = {sel for sel, props in rules if re.fullmatch(r"\.[\w-]+", sel) and re.search("grid|flex", props.get("display", ""))}

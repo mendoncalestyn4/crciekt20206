@@ -565,20 +565,21 @@ function BounceTile({ d, kind }: { d: PlayerPage; kind: "bat" | "bowl" }) {
 function FormatsTile({ f, kind }: { f: NonNullable<PlayerPage["formats"]>; kind: "bat" | "bowl" }) {
   const rows = f.rows.filter((r) => kind === "bat" ? r.average != null || r.runs > 0 : r.wickets > 0 || r.bowl_average != null);
   if (!rows.length) return null;
+  const { best, shows } = f.tabs[kind];
   return (
     <Tile span={12} title={`Every format side by side · ${kind === "bat" ? "batting" : "bowling"}`} right="each against the average player there" note={NP.formatsNote()}>
       <table className="c"><thead><tr><th>Format</th><th className="r">Mat</th>{kind === "bat"
         ? <><th className="r">Runs</th><th className="r">Avg</th><th className="r">v average</th><th className="r">SR</th><th className="r">v average</th></>
         : <><th className="r">Wkts</th><th className="r">Avg</th><th className="r">v average</th></>}</tr></thead>
         <tbody>{rows.map((r) => (
-          <tr key={r.section} className={r.best ? "me" : ""} data-parts={r.parts ? JSON.stringify(r.parts) : undefined}><td><Name p={r.section} mark={r.best ? "⭐" : ""} px={20} /></td>
+          <tr key={r.section} className={best.includes(r.section) ? "me" : ""} data-parts={r.parts ? JSON.stringify(r.parts) : undefined}><td><Name p={r.section} mark={best.includes(r.section) ? "⭐" : ""} px={20} /></td>
             <td className="r"><span className="tn dimn">{r.matches}</span></td>{kind === "bat" ? <>
               <td className="r"><span className="tn">{thou(r.runs)}</span></td><td className="r"><span className="tn dimn">{f1(r.average)}</span></td>
               <td className="r"><span className="tn">{pc(r.bat_vs)}</span></td><td className="r"><span className="tn dimn">{f1(r.strike_rate)}</span></td>
               <td className="r"><span className="tn">{pc(r.sr_vs)}</span></td></> : <>
               <td className="r"><span className="tn">{thou(r.wickets)}</span></td><td className="r"><span className="tn dimn">{f1(r.bowl_average)}</span></td>
               <td className="r"><span className="tn">{pc(r.bowl_vs)}</span></td></>}</tr>))}</tbody></table>
-      <Explain shows={f.shows} for_={f.for_} /></Tile>
+      <Explain shows={shows} for_={f.for_} /></Tile>
   );
 }
 

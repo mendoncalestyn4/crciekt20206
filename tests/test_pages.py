@@ -61,14 +61,13 @@ def test_the_best_format_goes_by_what_they_are_picked_for():
 
 def test_the_best_format_line_in_words():
     row = lambda s, judged, n=40: pd.Series(dict(section="IPL", score=s, judged=judged, matches=n))   # noqa: E731
-    assert PP._best_format_line(row(112.4, "bat")) == ("Best format: IPL, where they are 112% better than the average "
-                                                       "batter (judged on what they're picked for).")
+    assert PP._best_format_line(row(112.4, "bat")) == "Best format with the bat: IPL, where they are 112% better than the average batter."
     assert "46% worse than the average bowler" in PP._best_format_line(row(-46.2, "bowl"))   # never "-46% better"
     assert "level with the average batter" in PP._best_format_line(row(0.3, "bat"))
     # (25 December: "1,256% better than the average batter", from two matches)
     assert "3.8 times as good as the average batter" in PP._best_format_line(row(282.0, "bat"))
     few = PP._best_format_line(row(1256.0, "bat", 2))
-    assert few.startswith("Best format so far: IPL, where they are above the average batter, but 2 matches there are too few") and "%" not in few
+    assert few.startswith("Best format with the bat so far: IPL, where they are above the average batter, but 2 matches there are too few") and "%" not in few
 
 
 def test_the_best_format_is_judged_on_each_players_role_there(career):
@@ -90,6 +89,23 @@ def test_the_best_format_is_judged_on_each_players_role_there(career):
         else:
             assert not d.best.any()
     assert {"bat", "bowl"} <= seen
+
+
+def test_each_tab_names_its_own_best_format(career):
+    """30 December: the Batting tab of a bowler said "Best format: ODIs, where they are 25% better than the average bowler" under a table of their batting. Each tab goes by its own side, its star too."""
+    said = set()
+    for p in players_by_matches(career, 40):
+        f = PP._formats(career, p)
+        d = PP.all_formats(career, p)
+        for kind, vs, enough, word in (("bat", d.bat_vs, d.matches >= 3, "batter"), ("bowl", d.bowl_vs, d.wickets >= 5, "bowler")):
+            t, ok = f["tabs"][kind], d[enough & np.isfinite(vs.astype(float))]
+            assert bool(t["best"]) == bool(len(ok)) and set(t["best"]) <= set(ok.section)
+            if t["best"]:
+                assert f"the average {word}" in t["shows"] and t["best"][0] in t["shows"], t
+                said.add(kind)
+                if len(ok) == 1 or (ok.matches >= PD.BEST_FROM).sum() == 1:
+                    assert t["best"] == [ok.section[ok.matches >= PD.BEST_FROM].iloc[0] if (ok.matches >= PD.BEST_FROM).any() else ok.section.iloc[0]]
+    assert said == {"bat", "bowl"}
 
 
 def test_the_form_line_as_the_current_site_draws_it():

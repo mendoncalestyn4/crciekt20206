@@ -92,8 +92,8 @@ export function Skyline({ f }: { f: FormT }) {
 }
 
 const SAYS: Record<Band["state"], string> = { hot: "The danger zone", more: "More than most", safer: "Safer than most", same: "About the same",
-  big: "Goes big more often", small: "Goes big less often" };
-const paint = (t: Theme): Record<Band["state"], string> => ({ hot: t.loss, more: t.warm, safer: t.win, same: t.led, big: t.win, small: t.warm });
+  big: "Goes big more often", small: "Goes big less often", early: "Too early to say" };
+const paint = (t: Theme): Record<Band["state"], string> => ({ hot: t.loss, more: t.warm, safer: t.win, same: t.led, big: t.win, small: t.warm, early: t.grey });
 
 /** Chart 12: one box for each part of an innings: the share of the player's dismissals there, big, against every
  *  batter's under it; the danger zone outlined in red. */
@@ -107,11 +107,11 @@ export function DangerMeter({ rows }: { rows: Band[] }) {
   return (
     <div className="dms" ref={box} data-chart style={{ gridTemplateColumns: `repeat(${rows.length}, minmax(0, 1fr))` }}>
       {rows.map((r) => { const head = under(col[r.state]); return (
-        <div className={`dm ${r.state}`} key={r.label} style={{ ["--c" as string]: col[r.state], ["--c-t" as string]: asWords(t, col[r.state]) }}>
+        <div className={`dm ${r.state}`} key={r.label} style={{ ["--c" as string]: col[r.state], ["--c-t" as string]: r.state === "early" ? "var(--ink)" : asWords(t, col[r.state]) }}>
           <div className="dm-h" style={{ background: head, color: inkOn(head), fontSize: px }}>{SAYS[r.state]}</div>
           <div className="dm-o">{r.key ? "★ " : ""}Out for {r.label}</div>
           <div className="dm-n">{r.me == null ? "–" : `${rnd(r.me)}%`}</div>
-          {bar(r.me, col[r.state])}{bar(r.all, t.grey)}
+          {bar(r.me, r.state === "early" ? t.led : col[r.state])}{bar(r.all, t.grey)}
           <div className="dm-t"><b>every batter: {r.all == null ? "–" : `${rnd(r.all)}%`}</b><br />{r.note ?? plural(0, "dismissal")}</div>
         </div>); })}
     </div>

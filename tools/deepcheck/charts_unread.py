@@ -244,7 +244,7 @@ def leans(look, got):
         s = sorted(n)
         ms = [m for m in ms if m.season in s[-3 if len(s) > 1 and n[s[-1]] < n[s[-2]] and (ms[0].event == ms[0].section and not any(m.stage == "Final" for m in ms if m.season == s[-1]) or ms[0].section in ("Tests", "ODIs", "T20Is")) else -2:]]
     for x in c["cards"]:
-        mine = [i for m in ms for i in m.inns if i.team == x["team"]]
+        mine = [i for m in ms for i in m.inns if i.team == x["team"] and i.runs]          # (an innings of 0/0 when the match ended has no runs to have a share of)
         his = [(b, i) for i in mine for b in i.bat if b.player == x["player"] and b.batted]
         look.eq(f"{x['team']}: innings of {x['player']}", x["innings"], len(his)) if "innings" in x else None
         look.eq(f"{x['team']}: the share", x["share"], per(sum(b.runs for b, _ in his), sum(i.runs for _, i in his), 100), by=0.051)

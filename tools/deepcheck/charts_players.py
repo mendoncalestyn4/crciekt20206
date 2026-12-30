@@ -464,11 +464,11 @@ def edges(own: float, low, averages: list, said: list | None = None) -> list:
     if said is not None:          # (11.85 worked out in another order may be a hair under or over: both are right)
         ways = [edges(own + a, None if low is None else low + b, averages) for a in (0, 1e-12, -1e-12) for b in (0, 1e-12, -1e-12)]
         return said if said in ways else ways[0]
-    out = []
+    out, dec = [], 2 if own < 2 else 1          # (a tail-ender's edges are hundredths apart)
     for e in (own * 1.25, own, own * 0.87 if low is None else min(own * 0.87, low)):
-        v = round(e, 1)
-        under, over = [a for a in averages if a < e - 1e-9 and round(a, 1) >= v], [a for a in averages if a >= e - 1e-9 and round(a, 1) <= v]
-        out.append(f"{v + 0.1 if under and not over else v:,.1f}")
+        v = round(e, dec)
+        under, over = [a for a in averages if a < e - 1e-9 and round(a, dec) >= v], [a for a in averages if a >= e - 1e-9 and round(a, dec) <= v]
+        out.append(f"{v + 10 ** -dec if under and not over else v:,.{dec}f}")
     return [f"{out[0]} and more", f"{out[1]} to {out[0]}", f"{out[2]} to {out[1]}", f"under {out[2]}"]
 
 

@@ -26,7 +26,7 @@ export function MedalShelf({ d }: { d: ShelfT }) {
       {rows.map((r) => (
         <div key={r.player + r.team} className={`msh-r${r.place === 1 ? " first_" : ""}${r.mine ? " mine_" : ""}`} title={`${r.player}, ${r.team}: ${plural(r.awards, "award")} in ${plural(r.matches, "match")}`}>
           <b className="nm k_">{r.place}</b><Disc team={r.team} px={38} /><PName p={r.player} px={23} />
-          {each ? <span className="msh-m">{Array.from({ length: r.awards }, (_, i) => <i key={i} style={{ marginLeft: i ? step - m : 0, width: m }}><Medal px={34} /></i>)}</span>
+          {each ? <span className="msh-m" data-piled>{Array.from({ length: r.awards }, (_, i) => <i key={i} style={{ marginLeft: i ? step - m : 0, width: m }}><Medal px={34} /></i>)}</span>
             : <span className="msh-m"><i style={{ width: m }}><Medal px={34} /></i><b className="nm">× {r.awards}</b></span>}
           {!tiny && <span className="n_">{of(r)}</span>}<b className="nm p_">{r.rate == null ? "–" : `${r.rate}%`}</b></div>))}
       {rest}

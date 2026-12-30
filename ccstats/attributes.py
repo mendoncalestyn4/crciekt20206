@@ -278,6 +278,7 @@ def scout_report(career, section: str, name: str) -> dict:
         ov, place = float(two[name]), float(_place(two)[name])
         if two[name] >= two.max():        # (the best of a handful is one of the best)
             place = 0.0
+    ov = round(ov, 1)           # (as it's shown: 9.97 is said "10.0", and was judged under 10)
     if ov < FOR_BEST:         # (the only all-rounder there, 2.8 with the bat and 8.7 with the ball, was "one of the best", 30 December: it takes the middle of 20 as well)
         place = max(place, GOOD if ov >= FOR_GOOD else SQUAD)
     verdict = (f"One of the best {who}s in {section}" if place <= BEST else f"A good, reliable {who} at this level" if place <= GOOD

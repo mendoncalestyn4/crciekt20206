@@ -301,7 +301,7 @@ export type FormT = { values: number[]; rolling: (number | null)[]; labels: stri
   /** batting only: each innings' season, and the skyline's own sentence */
   seasons?: string[]; tell?: string };
 /** A band of the danger meter: `state` against every batter there (server/playerpage.py _band_states). */
-export type Band = Pair & { state: "hot" | "more" | "safer" | "same" | "big" | "small" };
+export type Band = Pair & { state: "hot" | "more" | "safer" | "same" | "big" | "small" | "early" };
 /** The standard batting or bowling table: `first` is "section" or "season", every other column a number as printed. */
 export type RecordTableT = { cols: string[]; first: string; help: Record<string, string>; rows: Record<string, string | number | null>[] };
 export type PlayersLanding = {
@@ -333,7 +333,7 @@ export type StoryLookT = { rows: { season: string; matches: number; won: number;
   five?: { tell: string; cards: { id: string; value: number; times: number | null; opp: string; section: string; date: string; did: string; outcome: "W" | "L" | "D"; result: string }[] } & Lines };
 /** Every opponent on its shelf (29A) by `ratio`, their average against it over their usual one. */
 export type AgainstT = { rows: { team: string; innings: number; runs: number; outs: number; average: number | null; own: number; ratio: number | null; hundreds: number; fifties: number;
-    high: number; shelf: number | null }[]; shelves: { name: string; says: string }[]; own: number | null; few: number; single: boolean; tell: string } & Lines;
+    high: number; shelf: number | null }[]; shelves: { name: string; says: string }[]; own: number | null; dec: number; few: number; single: boolean; tell: string } & Lines;
 /** The bowler's plan (23D): three stages of an innings, and the way that works on them more than on others. */
 export type PlanT = { cards: { name: string; span: string; reached: number; out: number; past: number | null; past_usual: number | null;
     way: { way: string; n: number; share: number; usual: number; real: boolean } | null }[]; tell: string } & Lines;
@@ -413,7 +413,7 @@ export type PlayerPage = {
     last10: number[]; last10_said?: string[]; last10_is?: string; last10_best?: string; last10_for?: string; badge_list: { badge: string; detail: string; times: number }[] } | null;
   bat_table: RecordTableT | null; bowl_table: RecordTableT | null;
   formats: { rows: { section: string; matches: number; runs: number; average: number | null; bat_vs: number | null; strike_rate: number | null;
-    sr_vs: number | null; wickets: number; bowl_average: number | null; bowl_vs: number | null; best: boolean; parts?: Parts }[]; shows: string; for_: string } | null;
+    sr_vs: number | null; wickets: number; bowl_average: number | null; bowl_vs: number | null; parts?: Parts }[]; tabs: Record<"bat" | "bowl", { best: string[]; shows: string }>; for_: string } | null;
   share: { section: string; season: string; team: string; matches: number; team_matches: number; runs: number; team_runs: number;
     run_share: number | null; wickets: number; team_wickets: number; wicket_share: number | null }[] | null;
   won: { id: string; section: string; opp: string; date: string; headline: string }[] | null;

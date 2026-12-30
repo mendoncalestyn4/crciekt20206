@@ -94,3 +94,5 @@ Each time the frozen copy (tests/frozen/fixtures.json.gz) is saved again, the re
 - 30 December 2026: The title race goes on through the knockouts with its two new charts; leagues without a final and South Africa's second divisions have their champions; Luck, Season progress and the last meeting put right (finds 398 to 416)
 - 30 December 2026 (the 20-season career): finds 430 to 446: a first-innings lead counts its ties, the first step of the predicted result has its decimal, every close game listed, a rating said as one, the WTC race lights your own side
 - 30 December 2026: finds 430 to 446: a first-innings lead counts its ties, the first step of the predicted result has its decimal, every close game listed, a rating said as one, the WTC race lights your own side
+- 30 December 2026: finds 447 to 451: each tab of a player names its own best format, danger zones say nothing under ten dismissals
+- 30 December 2026 (the 20-season career): finds 447 to 451: each tab of a player names its own best format, danger zones say nothing under ten dismissals

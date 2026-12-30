@@ -83,7 +83,7 @@ def match_lines(look, got):
             o = next((d[k] for k in ("outcome", "o") if d.get(k) in ("W", "L", "D", "T", "NR", "N")), None)
             if o:
                 # (a race's games, and the stops of a side's road, are the points table's: there a tie the super over settled is a win)
-                table = ("/race/teams/games" in path or "/race/race/road/" in path) and m.how == "tie" and m.kind != "multi" and m.tiebreak
+                table = ("/race/teams/games" in path or "/stood/teams/games" in path or "/race/race/road/" in path) and m.how == "tie" and m.kind != "multi" and m.tiebreak
                 look.eq(f"{at} how it went", {"NR": "N"}.get(o, o), ("W" if m.tiebreak == team else "L") if table else m.side(team))
             if d.get("counts") in ("W", "L", "") and "counts" in d:
                 look.eq(f"{at} in the series", d["counts"], {"W": "W", "L": "L"}.get(m.side(team), "" if not (m.how == "tie" and m.tiebreak) else "W" if m.tiebreak == team else "L"))

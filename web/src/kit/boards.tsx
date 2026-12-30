@@ -21,10 +21,12 @@ export function Board({ title, sub, children, foot, legs = true, className, styl
   );
 }
 
-/** "▲ 9 better", "▼ 4 worse", "as usual": a gap in words and an arrow, never in colour alone. `unit` goes after the number. */
-export function Gap({ v, dec = 0, words = ["better", "worse"], none = "as usual", unit = "", least }: { v: number | null; dec?: number; words?: [string, string]; none?: string; unit?: string; least?: number }) {
+/** "▲ 9 better", "▼ 4 worse", "as usual": a gap in words and an arrow, never in colour alone. `unit` goes after the number; `n`: how many innings (or goes) it rests on, "too early" under five,
+ *  as everywhere else ("▲ 87 better" from two innings, over a line saying it's too early to say, until 30 December). */
+export function Gap({ v, dec = 0, words = ["better", "worse"], none = "as usual", unit = "", least, n }: { v: number | null; dec?: number; words?: [string, string]; none?: string; unit?: string; least?: number; n?: number }) {
   const t = useTheme();
   if (v == null) return null;
+  if (n != null && n < 5) return <span className="gap" style={{ background: under(t.grey), color: inkOn(under(t.grey)) }}>too early</span>;
   const said = fx(Math.abs(v), dec), flat = Number(said) === 0 || (least != null && Math.abs(v) < least);
   const c = under(flat ? t.grey : v > 0 ? t.win : t.loss);
   return <span className="gap" style={{ background: c, color: inkOn(c) }}>{flat ? (Number(said) !== 0 && Math.abs(v) >= Math.max(1, 0.25 * (least ?? 0)) ? "could be luck" : none) : `${v > 0 ? "▲" : "▼"} ${said}${unit} ${words[v > 0 ? 0 : 1]}`}</span>;

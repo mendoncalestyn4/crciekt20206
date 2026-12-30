@@ -264,10 +264,12 @@ def against(career, secs, player: str, ids) -> dict:
     names = [n for _, n in BL.SHELVES]
     low = there.get(secs[0]) if single else None          # (a nightmare is under the usual batter's average too)
     known = [r for r in rows if r["average"] is not None]
+    dec = 2 if own is not None and own < 2 else 1          # (a number eleven who averages 0.54 had a shelf for "0.5 to 0.5", 30 December)
+    f1 = lambda v: plain(v, dec)      # noqa: E731
 
     def said(e: float) -> str:          # (an average just under an edge that rounds to the same figure isn't "9.0, under 9.0": the edge is said a tenth higher, 30 December)
-        v = round(e, 1)
-        return f1(v + 0.1 if any(r["average"] < e - 1e-9 and round(r["average"], 1) >= v for r in known) and not any(r["average"] >= e - 1e-9 and round(r["average"], 1) <= v for r in known) else v)
+        v = round(e, dec)
+        return f1(v + 10 ** -dec if any(r["average"] < e - 1e-9 and round(r["average"], dec) >= v for r in known) and not any(r["average"] >= e - 1e-9 and round(r["average"], dec) <= v for r in known) else v)
     edge = [said(min(own * lo, low) if lo == 0.87 and low is not None else own * lo) if own is not None else "" for lo, _ in BL.SHELVES]
     says = ([f"{edge[0]} and more", f"{edge[1]} to {edge[0]}", f"{edge[2]} to {edge[1]}", f"under {edge[2]}"] if single and own is not None else
             ["a quarter better or more", "better than usual", "about their usual", "worse, and under the usual batter"])
@@ -275,7 +277,7 @@ def against(career, secs, player: str, ids) -> dict:
     hi = max(enough, key=lambda r: (r["ratio"], r["team"])) if len(enough) > 1 or len(known) == 1 and enough else None          # (the only side met often enough isn't the best one: 62.4, with 87.2 over them all, 30 December)
     lo = min(enough, key=lambda r: (r["ratio"], r["team"])) if len(enough) > 1 else None
     line = lambda r: f"{r['team']}, {f1(r['average'])} in {r['innings']} innings"   # noqa: E731
-    return dict(rows=rows, shelves=[dict(name=n, says=s) for n, s in zip(names, says)], own=own, few=BL.FEW, single=single,
+    return dict(rows=rows, shelves=[dict(name=n, says=s) for n, s in zip(names, says)], own=own, dec=dec, few=BL.FEW, single=single,
                 is_="Every side on a shelf by their average against it, " + ("once they've been out" if own is None else f"beside their usual {f1(own)}") + (" (each competition against its own usual)" if not single else "")
                     + f". A nightmare is a side they average 13% less against or worse, and less than {USUAL} does. A pale one is fewer than {BL.FEW} innings.",
                 best_label="Best against", best=("nobody has got them out yet" if not known else "too early to say: only one side met more than twice" if enough else "nobody yet: only once against each") if hi is None else line(hi), best_team=None if hi is None else hi["team"],

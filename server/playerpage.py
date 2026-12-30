@@ -1025,25 +1025,28 @@ def _formats(career, player) -> dict | None:
     af = all_formats(career, player)
     if af.empty:
         return None
-    best = af[af.best]
-    return dict(rows=SG.rows(af, ["section", "matches", "runs", "average", "bat_vs", "strike_rate", "sr_vs", "wickets",
-                                  "bowl_average", "bowl_vs", "best", "parts"]),
-                shows=_best_format_line(best.iloc[0]) if len(best) else "Not enough games in any format yet to compare.",
-                for_="Compares formats fairly: a 35 average is great in T20 but ordinary in Tests, so each format is measured "
-                     "against its own average (bowling: lower average is better, so + means better). The best format "
-                     "goes by what they're picked for there: a batter's batting, a bowler's bowling, an all-rounder's "
-                     "better of the two; a lead from a few matches counts for less.")
+    rows = SG.rows(af, ["section", "matches", "runs", "average", "bat_vs", "strike_rate", "sr_vs", "wickets", "bowl_average", "bowl_vs", "parts"])
+    out = dict(rows=rows, tabs={}, for_="Compares formats fairly: a 35 average is great in T20 but ordinary in Tests, so each format is measured "
+                                        "against its own average (bowling: lower average is better, so + means better). A lead from a few matches counts for less.")
+    # (the Batting tab goes by the batting and the Bowling tab by the bowling: under a bowler's batting it said "Best format: ODIs, where they are 25% better than the average bowler", with the T20Is
+    # their best by far in the table above, until 30 December)
+    for kind in ("bat", "bowl"):
+        got = [PD.format_score(kind, r.bat_vs, r.matches, r.bowl_vs, r.wickets) for r in af.itertuples()]
+        own = PD.pick_best(af.assign(score=[float(s) for s, _ in got], judged=kind))
+        best = own[own.best]
+        out["tabs"][kind] = dict(best=best.section.tolist(), shows=_best_format_line(best.iloc[0]) if len(best) else "Not enough games in any format yet to compare.")
+    return out
 
 
 def _best_format_line(b) -> str:
-    """'Best format: IPL, where they are 112% better than the average batter (judged on what they're picked for).';
+    """'Best format with the bat: IPL, where they are 112% better than the average batter.';
     below average everywhere it says worse, not '-46% better'."""
-    s, who = round(float(b.score)), "bowler" if b.judged == "bowl" else "batter"
+    s, who, how_ = round(float(b.score)), *(("bowler", "ball") if b.judged == "bowl" else ("batter", "bat"))
     if b.matches < PD.BEST_FROM:
-        return (f"Best format so far: {b.section}, where they are {'above' if s > 0 else 'below' if s < 0 else 'level with'} the average {who}, but {counted(int(b.matches), 'match')} there "
-                f"{'is' if b.matches == 1 else 'are'} too few to say by how much (judged on what they're picked for).")
+        return (f"Best format with the {how_} so far: {b.section}, where they are {'above' if s > 0 else 'below' if s < 0 else 'level with'} the average {who}, but {counted(int(b.matches), 'match')} there "
+                f"{'is' if b.matches == 1 else 'are'} too few to say by how much.")
     how = f"{1 + s / 100:.1f} times as good as" if many_times(s) else f"{s}% better than" if s > 0 else f"{-s}% worse than" if s < 0 else "level with"
-    return f"Best format: {b.section}, where they are {how} the average {who} (judged on what they're picked for)."
+    return f"Best format with the {how_}: {b.section}, where they are {how} the average {who}."
 
 
 def all_formats(career, player) -> pd.DataFrame:
@@ -1399,7 +1402,7 @@ def _danger(career, ids, player, dz: pd.DataFrame | None = None) -> dict | None:
         kz = dz.iloc[at]
         key = (f"Got in, out before 50 ({key_label}): {kz.pct:.0f}% of their dismissals ({int(kz.outs)} of {n}), "
                f"every batter here {kz.all_pct:.0f}%" + (" · a weak spot" if state[at] in ("hot", "more") else
-                                                         " · better than most" if state[at] == "safer" else ""))
+                                                         " · better than most" if state[at] == "safer" else " · too early to say" if state[at] == "early" else ""))
     hot = dz[[x == "hot" for x in state]]
     worst = hot.iloc[0] if len(hot) else None
     return dict(key=key, dismissals=n,
@@ -1412,17 +1415,23 @@ def _danger(career, ids, player, dz: pd.DataFrame | None = None) -> dict | None:
                 is_="The share of their dismissals at each score, against every batter here.",
                 best_label="The danger zone",
                 best=f"{worst.zone}: {worst.pct:.0f}% of their dismissals, every batter here {worst.all_pct:.0f}%" if worst is not None else
-                     ("none: nowhere under 50 do they get out clearly more often than every batter here" if n >= 10 else
+                     ("none: nowhere under 50 do they get out clearly more often than every batter here" if n >= ZONES_FROM else
                       f"too early to say after {n} dismissal{'' if n == 1 else 's'}"),
                 for_="Shows when to attack this batter (or when to protect your own): a big share early means they're vulnerable "
                      "before they're set. The bands follow the format.")
+
+
+ZONES_FROM = 10          # dismissals before anything is said of where they get out
 
 
 def _band_states(dz: pd.DataFrame, n: int) -> list[str]:
     """How each band of scores compares with every batter's (22 December: the danger meter): "hot" the danger zone, the
     band under 50 where they get out most above the usual share; "more", "safer", "same" for the others under 50;
     "big", "small", "same" from 50 on, where being out there is a good innings. Only a gap bigger than chance alone would
-    give for that many dismissals (one standard error, and at least 3 points) counts as a difference."""
+    give for that many dismissals (one standard error, and at least 3 points) counts as a difference. Under ten dismissals every band is "early": a heading said "a weak spot" after eight, over
+    "the danger zone: too early to say" (30 December)."""
+    if n < ZONES_FROM:
+        return ["early"] * len(dz)
     out = []
     for r in dz.itertuples():
         high = int(re.match(r"\d+", r.zone).group()) >= 50
@@ -1431,7 +1440,7 @@ def _band_states(dz: pd.DataFrame, n: int) -> list[str]:
         gap = r.pct - 100 * p
         out.append(("big" if high else "more") if gap >= need else ("small" if high else "safer") if gap <= -need else "same")
     more = [(r.pct - (0 if pd.isna(r.all_pct) else r.all_pct), i) for i, (r, x) in enumerate(zip(dz.itertuples(), out)) if x == "more"]
-    if more and n >= 10:      # (a handful of dismissals names no danger zone)
+    if more:
         out[max(more, key=lambda q: (q[0], -q[1]))[1]] = "hot"
     return out
 

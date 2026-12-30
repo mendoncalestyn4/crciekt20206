@@ -84,7 +84,7 @@ export function recordNote(kind: "bat" | "bowl"): ReactNode {
 export function formatsNote(): ReactNode {
   return <P>Each format they've played side by side, each measured against the average player there: a 35 average is great in
     T20 but ordinary in Tests, so the comparison with that format's average player is what's fair. Best format: where
-    they're furthest above the average (judged on what they're picked for), a lead counting for less the fewer matches it
+    they're furthest above the average (with the bat on the Batting tab, with the ball on the Bowling tab), a lead counting for less the fewer matches it
     rests on: a few good games in one format don't beat years of nearly as good ones in another.</P>;
 }
 
@@ -207,7 +207,7 @@ export function dangerNote(x: { shows?: string; key?: string; dismissals?: numbe
       two bars and the line under them set it against every batter here. Green is good: out cheaply less often than most, or past
       fifty more often. Orange is a band where they get out more than most, and the red outline is the danger zone, the one under 50 where the gap is widest.</P>
     <P>A gap only counts when it's bigger than chance would give{x.dismissals ? <> for {plural(x.dismissals, "dismissal")}</> : null} (and at least 3 points); the
-      rest are "about the same". With fewer than 10 dismissals no danger zone is named. ★ marks the band that matters most in T20 (20–49:
+      rest are "about the same". With fewer than 10 dismissals it's too early to say of any of them. ★ marks the band that matters most in T20 (20–49:
       in, but out before fifty).</P>
     {here(x)}
   </>;

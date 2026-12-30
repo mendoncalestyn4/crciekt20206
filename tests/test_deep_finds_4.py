@@ -12,6 +12,15 @@ from server import playerpage as PP
 from server import teamlook as TK
 
 
+@pytest.fixture(scope="module")
+def career():
+    from pathlib import Path
+
+    from ccstats.loader import Career
+    new = Path(__file__).parent / "fixtures_2026" / "new_playthrough.zip"
+    return Career.build("2026", [(new.name, new.read_bytes())])
+
+
 def _times(c, order, step=1) -> dict:
     """The files' times: the matches of `order` saved one after another, `step` seconds apart."""
     return dict(zip(c.matches.set_index("match_id").source[list(order)], range(1_790_000_000, 1_790_000_000 + step * len(order), step) if step else [1_790_000_000] * len(order)))
@@ -205,3 +214,43 @@ def test_a_slide_from_nothing_is_said_so():
     c.fow = pd.DataFrame([dict(match_id="m", innings_no=1, team="A", wicket=k, score=v) for k, v in enumerate((5, 10, 15, 20, 60, 100, 140, 180), start=1)])
     said = WP.match_report(c, "m")
     assert "after sliding to " in said and "from 0/0" not in said, said
+
+
+def test_a_tail_enders_shelves_are_apart_as_they_read(career):
+    """30 December: a number eleven who averages 0.54 had the shelves "0.5 to 0.8" and "0.5 to 0.5". Under an average of two the edges and the averages are said to a hundredth."""
+    import re
+
+    from server import playerlook as LOOK
+    seen = 0
+    ids = career.matches.match_id
+    for (p, s), g in career.batting[career.batting.did_bat.astype(bool)].assign(s=lambda b: b.match_id.map(career.matches.set_index("match_id").section)).groupby(["player", "s"]):
+        outs = int(g.out.sum())
+        if not outs or not 0 < g.runs.sum() / outs < 2:
+            continue
+        a = LOOK.against(career, [s], p, ids)
+        lo, hi = (float(x) for x in re.findall(r"[\d.]+", a["shelves"][1]["says"]))
+        assert a["dec"] == 2 and lo < hi, a["shelves"]
+        seen += 1
+        if seen == 12:
+            break
+    assert seen >= 3
+
+
+def test_the_verdict_goes_by_the_overall_as_its_shown(monkeypatch):
+    """30 December: the best all-rounder there, an overall of 9.97, was "10.0" and judged as under 10: "a good, reliable" one in place of "one of the best"."""
+    from ccstats import attributes as AT
+    import inspect
+    body = inspect.getsource(AT)
+    at = body.index("if ov < FOR_BEST")
+    assert "ov = round(ov, 1)" in body[at - 200:at]
+
+
+def test_an_arrow_in_a_sentence_stays_with_the_words_before_it():
+    """30 December: "Planner / → Knocking on the door" at the end of a line. Wherever a page sends you somewhere else, the arrow is tied to the word before it."""
+    import re
+    from pathlib import Path
+    root = Path(__file__).resolve().parents[1]
+    loose = [f"{f.name}: {x[:80]}" for d in ("server", "ccstats") for f in sorted((root / d).glob("*.py"))
+             for x in re.findall(r'(?<!")"(?!")[^"\n]*\w → [A-Z][^"\n]*"', re.sub(r'""".*?"""|#[^\n"]*$', "", f.read_text(encoding="utf-8"), flags=re.S | re.M))]
+    loose += [f"{f.name}: {x[:80]}" for f in sorted((root / "web" / "src").rglob("*.tsx")) for x in re.findall(r"\w → [A-Z][^\n]*", re.sub(r"/\*.*?\*/|//[^\n]*", "", f.read_text(encoding="utf-8"), flags=re.S))]
+    assert not loose, loose

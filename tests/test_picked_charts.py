@@ -160,7 +160,10 @@ def test_the_danger_meter_only_calls_out_what_chance_wouldnt_give(career):
     assert star["rows"][3]["state"] == "big" and "hot" not in [r["state"] for r in star["rows"]] and star["best"].startswith("none")
     # a handful of dismissals names no danger zone
     new = zones([4, 0, 0, 0], [45, 25, 24, 6])
-    assert new["rows"][0]["state"] == "more" and new["best"] == "too early to say after 4 dismissals" and new["rows"][0]["note"] == "4 dismissals"
+    assert {r["state"] for r in new["rows"]} == {"early"} and new["best"] == "too early to say after 4 dismissals" and new["rows"][0]["note"] == "4 dismissals"
+    # (nor a weak spot in the heading, over "too early to say": 30 December)
+    eight = zones([2, 0, 5, 1], [54, 18, 22, 6])
+    assert eight["key"].endswith("every batter here 22% · too early to say") and eight["best"] == "too early to say after 8 dismissals"
     # and on the real cards, in every format
     m, seen = career.matches, 0
     for sec in ("Indian Premier League", "Tests", "ODIs", "T20Is"):
@@ -170,7 +173,8 @@ def test_the_danger_meter_only_calls_out_what_chance_wouldnt_give(career):
             if d is None:
                 continue
             assert abs(sum(r["me"] for r in d["rows"]) - 100) < 0.05 and sum(r["state"] == "hot" for r in d["rows"]) <= 1
-            for r in d["rows"]:
+            assert (d["dismissals"] < PP.ZONES_FROM) == ({r["state"] for r in d["rows"]} == {"early"})
+            for r in d["rows"] if d["dismissals"] >= PP.ZONES_FROM else []:
                 assert (r["state"] in ("big", "small", "same")) if int(r["label"].split("–")[0].rstrip("+")) >= 50 else r["state"] in ("hot", "more", "safer", "same")
                 if r["state"] in ("hot", "more", "big"):
                     assert r["me"] - r["all"] >= 3

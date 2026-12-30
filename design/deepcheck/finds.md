@@ -450,6 +450,14 @@ Every find: what was wrong, where, how many times in the owner's career when it 
 | 444 | 47 | Rankings history: "26 of the 1493 match days" (seen only with 12 seasons) | with its comma, beside the chart too |
 | 445 | 47 | A bowler's Series by series: an empty white disc over a cup the game has no picture for (the Asia Trophy 20) | the trophy symbol; in the calendar's foot too |
 | 446 | 47 | A bowler's page in one-innings cricket: a gap beside How they take wickets | the stands broken go into it, and the four after it pair up |
+| 447 | 13 | A bowler's Batting tab: "Best format: ODIs, where they are 25% better than the average bowler", under a table of their batting where another format was far ahead | each tab goes by its own side, its star too |
+| 448 | 13 | The situation they walked into and Conversion: "▲ 87 better" from two innings, over a line saying it's too early to say | "too early" under five, as everywhere else |
+| 449 | 12 | Team ratings: "Batting 1,012" where every other rating has no comma | the columns say they are ratings |
+| 450 | 13 | Danger zones: "a weak spot" in the heading after 8 dismissals, over "the danger zone: too early to say" | under ten dismissals every band and the heading say it's too early |
+| 451 | 47 | The situation they walked into: "On top" 12px lower than the three beside it (its style name was another chart's), a board never met 20px lower than the rest | a name of its own; every sheet is now checked for a state that borrows a layout's name |
+| 452 | 65 | A number eleven's Favourites and nightmares: shelves of "0.5 to 0.8" and "0.5 to 0.5" | under an average of two they're said to a hundredth |
+| 453 | 65 | The scout's verdict on an all-rounder of 9.97, shown as 10.0: judged as under 10 | the verdict goes by the figure as it's shown |
+| 454 | 43 | Match plan's suggested XI: "Planner", and "→ Knocking on the door" on the next line | the arrow is tied to the word before it, everywhere |
 
 Counters' own mistakes in the same runs (seeds 64733–64756): two innings of a match with a third-wicket stand of 63 each, "Trinidad & Tobago Stars" taken for a pair, "the last match" of a list of one, a chance rounded twice, Home or Away picked.
 

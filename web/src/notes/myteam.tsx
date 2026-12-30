@@ -215,9 +215,9 @@ export function howWinNote(word: string): ReactNode {
 }
 
 export const stood = (t: LeagueDays): ReactNode => chartNote(t, <>The number in a square is the side's place in the table after that match day, by {t.counts}s and then net run rate, as the league table has it; an empty one: they hadn't played yet. Point at a square
-  for the date and the {t.counts}s. {t.places ? `Green: among the ${t.places} who go through. ` : ""}The table match day by match day, with a play button, is on Teams → Season.</>);
+  for the date and the {t.counts}s. {t.places ? `Green: among the ${t.places} who go through. ` : ""}The table match day by match day, with a play button, is on Teams&nbsp;→ Season.</>);
 
-export const among = (a: AmongT): ReactNode => chartNote(a, <>The bar and the figure are the rating of Leaders → Rankings, on marks out of 10, and the place is the one there; a bowler is only among the bowlers and a batter only among the batters, so a place can be missing in between. Gold: your own players. A dashed row isn't ranked yet: they've played most of the innings needed, and stand where
+export const among = (a: AmongT): ReactNode => chartNote(a, <>The bar and the figure are the rating of Leaders&nbsp;→ Rankings, on marks out of 10, and the place is the one there; a bowler is only among the bowlers and a batter only among the batters, so a place can be missing in between. Gold: your own players. A dashed row isn't ranked yet: they've played most of the innings needed, and stand where
   their rating so far would put them. With several formats together each player's rating is their rating in each, weighed by their innings, and only ranked players are shown.</>);
 
 export function squadNote(): ReactNode {
