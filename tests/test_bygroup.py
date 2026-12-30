@@ -166,7 +166,9 @@ def test_which_team_played_last_and_where_is_what_going_through_every_match_says
     for k in [k for k in vars(other) if k.startswith("_")]:
         del other.__dict__[k]
     r = random.Random(5)
-    other.times = {x: 1_800_000_000 + r.randrange(10 ** 6) for x in career.matches.source}
+    # (by their dates give or take a few weeks: times that say nothing of the order are passed over since 30 December, and the dates taken)
+    days = (career.matches.date - career.matches.date.min()).dt.days
+    other.times = {x: 1_800_000_000 + (d + r.randrange(-25, 26)) * 86400 + r.randrange(80000) for x, d in zip(career.matches.source, days)}
     for c in (career, other):
         o = played_order(c)
         teams = sorted(set(o.home) | set(o.away))

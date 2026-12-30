@@ -191,7 +191,7 @@ def _in_step(t: pd.Series) -> bool:
     t = t.dropna()
     if len(t) < 20 or t.nunique() < 2:
         return True
-    a, b = t.rank().to_numpy(), np.arange(len(t), dtype=float)
+    a, b = t.round(2).rank().to_numpy(), np.arange(len(t), dtype=float)
     return float(np.corrcoef(a, b)[0, 1]) > 0.5
 
 
