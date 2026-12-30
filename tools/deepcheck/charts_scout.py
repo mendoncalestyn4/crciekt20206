@@ -68,7 +68,7 @@ def sheet(t, sec: str) -> dict:
                     d = b[q.player]
                     d.update(inns=1, runs=q.runs, outs=int(bool(q.out)), balls=q.balls, edge=4 * q.fours + 6 * q.sixes, decent=int(q.runs >= decent), big=int(q.runs >= big))
                     if m.other(x.team) in best:
-                        d.update(sr=q.runs, so=int(bool(q.out)))
+                        d.update(met=1, sr=q.runs, so=int(bool(q.out)))
                     if q.out and q.pos <= 3:
                         who = taker(x, q)
                         if who:
@@ -79,7 +79,7 @@ def sheet(t, sec: str) -> dict:
                     d = w[q.player]
                     d.update(inns=1, runs=q.runs, balls=q.balls, wkts=q.wkts, hauls=int(q.wkts >= haul), second=int(q.second or 0))
                     if x.team in best:
-                        d.update(sr=q.runs, sw=q.wkts)
+                        d.update(met=1, sr=q.runs, sw=q.wkts)
     dots = printed["D"] > sum(printed.values()) / 2
     out = dict(kind=kind, dots=dots)
     a = {p: d for p, d in b.items() if d["inns"] >= ENOUGH[kind][0] and job.get(p) != "bowl"}
@@ -93,7 +93,7 @@ def sheet(t, sec: str) -> dict:
              {p: d["edge"] / d["balls"] * 100 if d["balls"] else 0 for p, d in a.items()}, {p: (d["decent"] + 5 * share) / (d["inns"] + 5) for p, d in a.items()},
              {p: (d["big"] + 3 * on) / (d["decent"] + 3) for p, d in a.items()}, {p: (d["sr"] + k * savg) / (d["so"] + k) for p, d in a.items()}]
         s = [out_of_20(x, False) for x in v]
-        out["bat"] = {p: dict(d=d, marks=[None if i == 4 and d["decent"] < 2 else s[i][p] for i in range(6)]) for p, d in a.items()}
+        out["bat"] = {p: dict(d=d, marks=[None if i == 4 and d["decent"] < 2 or i == 5 and not d["met"] else s[i][p] for i in range(6)]) for p, d in a.items()}
     a = {p: d for p, d in w.items() if d["balls"] >= ENOUGH[kind][1] and job.get(p) != "bat"}
     tot = Counter()
     for d in a.values():
@@ -105,7 +105,7 @@ def sheet(t, sec: str) -> dict:
              ({p: d["second"] / d["balls"] for p, d in a.items()}, False), ({p: (d["top"] + 5 * top) / (d["wkts"] + 5) for p, d in a.items()}, False),
              ({p: (d["hauls"] + 5 * hauls) / (d["inns"] + 5) for p, d in a.items()}, False), ({p: (d["sr"] + k * savg) / (d["sw"] + k) for p, d in a.items()}, True)]
         s = [out_of_20(x, low) for x, low in v]
-        out["bowl"] = {p: dict(d=d, marks=[None if i == 3 and d["wkts"] < 3 else s[i][p] for i in range(6)]) for p, d in a.items()}
+        out["bowl"] = {p: dict(d=d, marks=[None if i == 3 and d["wkts"] < 3 or i == 5 and not d["met"] else s[i][p] for i in range(6)]) for p, d in a.items()}
     for j in ("bat", "bowl"):
         out.setdefault(j, {})
         for r in out[j].values():

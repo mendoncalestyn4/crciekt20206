@@ -116,7 +116,7 @@ def tokens(nation: str | None) -> dict:
     # as words on every light page)
     grounds = [t["page"], t["tile"], t["tile2"]]
     for k in ("win", "loss", "blue", "orange", "warm", "grey", "gold"):
-        t[k + "_t"] = _reads(t[k], grounds, 4.9 if dark else 5.3)
+        t[k + "_t"] = _reads(t[k], grounds, 5.3)
     # the panels that look like a TV graphic or the ground's scoreboard (22 December: 9C, 10E): always dark, in the side's
     # own main colour, deep enough for white and gold words on any part of them
     # (on a dark page they go towards the page's own deep shade, so they never turn greenish beside it)

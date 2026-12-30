@@ -88,4 +88,88 @@ ART.D = { title: "The run to the trophy", right: "Asia Trophy 2028 · after 11 A
     for (let i = 0; i < 10; i++) b += `<circle cx="${sx(i)}" cy="${sy}" r="${i === now ? 15 : 7}" fill="${i === now ? "#b8923f" : i < now ? "#15295e" : "#9aa8c2"}" ${i === now ? 'stroke="#fff" stroke-width="4"' : ""}/>` + T(sx(i), sy + 37, i === 9 ? "Final" : D(days[i]), { a: "middle", z: 14.5, w: i === now ? 700 : 500, c: i === now ? INK : DIM });
     box.innerHTML = svg(W, H, b);
   } };
+
+// ---- the second round (30 December, "Those weren't good ... redo them better"): E to H
+const AB = { Ireland: "Ireland", "Sri Lanka": "Sri Lanka", India: "India", England: "England", "South Africa": "South Africa", Zimbabwe: "Zimbabwe" };
+const smooth = (p) => p.map(([x, y], i) => { if (!i) return `M ${x} ${y}`; const [a, b] = p[i - 1], m = (a + x) / 2; return `C ${m} ${b} ${m} ${y} ${x} ${y}`; }).join(" ");
+const PILL = (x, y, s, c, w = 74, h = 28) => RR(x - w / 2, y - h / 2, w, h, c, { rx: h / 2 }) + B(x, y + 8, s, { a: "middle", z: 21, c: "#fff" });
+const CUP = (x, y, h) => `<image href="${window.CUPPIC}" x="${x - h / 2}" y="${y}" width="${h}" height="${h}"/>`;
+const mine = (M) => M.filter((m) => m.home === ME || m.away === ME).map((m) => ({ ...m, opp: m.home === ME ? m.away : m.home, won: m.result.startsWith(ME), by: m.result.replace(/^.* won by /, "") }));
+const DISC = (t, x, y, r, ring, op = 1) => `<g opacity="${op}"><circle cx="${x}" cy="${y}" r="${r}" fill="#fff" stroke="${ring}" stroke-width="3.5"/>${IMG(t, x, y, Math.round(r * 1.36))}</g>`;
+
+// E: today's chart, made clear: a colour and a badge for each side, the stages, the games that moved it
+ART.E = { title: "The climb to the title", right: "Asia Trophy 2028 · each side's chance", notes: [["What it is:", "each side's chance of the title after every match day. Yours is the thick gold line; a side's line stops the day it's out."], ["What it tells you:", "one win changed it all: beating India by 5 runs took Ireland from 23% to 52%, and the final did the rest."]],
+  draw(box, { L, days, M, W }) {
+    const H = 676, x0 = 104, top = 96, bot = 500, n = 9, xf = W - 170, X = (i) => (i < n ? x0 + (i * (xf - 150 - x0)) / (n - 1) : xf), Y = (v) => bot - (v / 100) * (bot - top); let b = "";
+    [["Groups", -44, X(2) + 36], ["Super Four", X(2) + 44, X(8) + 40], ["Final", X(8) + 48, W]].forEach(([w, a, z], i) => { const l = i ? a : x0 - 40; b += RR(l, 0, z - l, bot + 6, i % 2 ? "#eef2fa" : "#f5f7fc", { rx: 14 }) + B((l + z) / 2, 34, w, { a: "middle", z: 26, c: DIM }); });
+    [0, 25, 50, 75, 100].forEach((v) => { b += `<line x1="${x0 - 28}" x2="${W}" y1="${Y(v)}" y2="${Y(v)}" stroke="#d5ddec" stroke-width="${v ? 1.4 : 2.4}"/>` + N(x0 - 48, Y(v) + 6, `${v}%`, { a: "end", z: 17, c: DIM }); });
+    const at = (t) => { const p = []; for (let i = 0; i < 10; i++) { p.push([X(i), Y(L[t][i])]); if (!L[t][i]) break; } return p; };
+    const ord = ["Zimbabwe", "South Africa", "England", "India", "Sri Lanka", "Ireland"];
+    const me = at(ME); b += `<defs><linearGradient id="un" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#e6b23c" stop-opacity=".5"/><stop offset="1" stop-color="#e6b23c" stop-opacity=".03"/></linearGradient></defs><path d="${smooth(me)} L ${me[me.length - 1][0]} ${bot} L ${me[0][0]} ${bot} Z" fill="url(#un)"/>`;
+    ord.forEach((t) => { const p = at(t), m = t === ME; b += `<path d="${smooth(p)}" fill="none" stroke="#fff" stroke-width="${m ? 15 : 8}" stroke-linecap="round"/><path d="${smooth(p)}" fill="none" stroke="${m ? "#d49a1c" : COL[t]}" stroke-width="${m ? 9 : 4.5}" stroke-linecap="round"/>`; });
+    ord.forEach((t) => { const p = at(t), [x, y] = p[p.length - 1]; if (y >= bot - 1 && t !== "Sri Lanka") b += ""; });
+    const outs = {}; ord.forEach((t) => { const p = at(t); if (t !== ME) (outs[p.length - 1] ||= []).push(t); });
+    Object.entries(outs).forEach(([i, ts]) => ts.forEach((t, k) => { const x = X(+i) + (k - (ts.length - 1) / 2) * 54; b += DISC(t, x, bot, 23, BAD) + `<path d="M ${x + 11} ${bot - 23} l 12 12 m 0 -12 l -12 12" stroke="${BAD}" stroke-width="4.5" stroke-linecap="round"/>`; }));
+    // where they started
+    const st = ord.map((t) => [t, Y(L[t][0])]).sort((a, c) => a[1] - c[1]); for (let k = 1; k < st.length; k++) st[k][1] = Math.max(st[k][1], st[k - 1][1] + 37); const over = Math.max(0, st[st.length - 1][1] - (bot - 14)); st.forEach((q) => { q[1] -= over; });
+    st.forEach(([t, y]) => { b += DISC(t, x0 - 8, y, 17, t === ME ? "#d49a1c" : COL[t]); });
+    [[3, "India"], [6, "Sri Lanka"]].forEach(([i, t]) => { b += DISC(t, X(i), Y(L[t][i]) - 4, 21, COL[t]) + N(X(i), Y(L[t][i]) - 36, `${Math.round(L[t][i])}%`, { a: "middle", z: 21, c: COL[t], halo: "#fff" }); });
+    me.slice(1, 9).forEach(([x, y], i) => { b += `<circle cx="${x}" cy="${y}" r="7" fill="#fff" stroke="#d49a1c" stroke-width="4"/>`; });
+    const [ax, ay] = me[8]; b += RR(ax - 330, ay - 168, 252, 72, "#fff", { rx: 12, s: "#d49a1c", sw: 2.5 }) + IMG("India", ax - 298, ay - 132, 40) + B(ax - 268, ay - 136, "Beat India by 5 runs", { z: 25 }) + T(ax - 268, ay - 110, "11 Aug: 23% to 52%", { z: 16, c: GOOD, w: 700 }) + `<path d="M ${ax - 78} ${ay - 112} L ${ax - 11} ${ay - 14}" stroke="#d49a1c" stroke-width="2.5"/>`;
+    b += N(ax + 14, ay + 34, "52%", { z: 24, c: GOLD, halo: "#fff" });
+    b += CUP(xf + 62, Y(100) - 4, 176) + DISC(ME, xf, Y(100), 31, "#d49a1c") + B(xf + 60, Y(100) + 210, "Champions", { a: "middle", z: 40, c: GOLD }) + T(xf + 60, Y(100) + 236, "won the final by 22 runs", { a: "middle", z: 15, c: DIM });
+    [...days.slice(0, 9).map(D), "14 Aug"].forEach((d, i) => { b += T(X(i), bot + 50, d, { a: "middle", z: 16, c: DIM }); });
+    b += B(x0 - 40, bot + 96, "Ireland's games", { z: 24, c: GOLD }) + `<line x1="${x0 + 112}" x2="${W}" y1="${bot + 88}" y2="${bot + 88}" stroke="#e4cf9c" stroke-width="2"/>`;
+    mine(M).forEach((m) => { const i = m.date === "2028-08-14" ? 9 : days.indexOf(m.date), was = i ? L[ME][i - 1] : null, d = was == null ? null : Math.round(L[ME][i]) - Math.round(was); b += DISC(m.opp, X(i) - 24, bot + 136, 20, m.won ? GOOD : BAD) + B(X(i) + 4, bot + 134, m.won ? "Won" : "Lost", { z: 25, c: m.won ? GOOD : BAD }) + (d == null ? "" : N(X(i) + 4, bot + 158, `${d > 0 ? "+" : "−"}${Math.abs(d)}`, { z: 18, c: m.won ? GOOD : BAD })); });
+    box.innerHTML = svg(W, H, b);
+  } };
+
+// F: the win predictor, as on TV
+ART.F = { title: "Who wins the title?", right: "Asia Trophy 2028 · after 11 August", notes: [["What it is:", "the title race on the day you pick, as TV shows it: the bar is the whole title, shared out by chance; under it every side, how it got there and what moved it last."], ["What it tells you:", "two sides left and almost nothing between them. India, favourites on five of the days, went out on the last one before the final."]],
+  draw(box, { L, days, M, W }) {
+    const i = 8, H = 706; let b = "", x = 0; const live = Object.keys(L).filter((t) => L[t][i] > 0).sort((a, c) => L[c][i] - L[a][i]), tot = live.reduce((s, t) => s + L[t][i], 0), C = { Ireland: "#b8841a", "Sri Lanka": "#1c6fa5" };
+    live.forEach((t, k) => { const w = (L[t][i] / tot) * W, r = k === live.length - 1; b += `<path d="${k ? `M ${x} 0 H ${x + w - 16} q 16 0 16 16 V 118 q 0 16 -16 16 H ${x} Z` : `M ${x + 16} 0 H ${x + w - 4} V 134 H ${x + 16} q -16 0 -16 -16 V 16 q 0 -16 16 -16 Z`}" fill="${C[t]}"/>`;
+      const cx = r ? x + w - 74 : x + 74; b += DISC(t, cx, 67, 46, "#fff") + B(r ? cx - 66 : cx + 66, 58, t, { a: r ? "end" : "start", z: 40, c: "#fff" }) + T(r ? cx - 66 : cx + 66, 92, t === ME ? "beat India by 5 runs" : "waiting in the final", { a: r ? "end" : "start", z: 17, c: "#ffffffdd" }) + N(r ? x + 34 : x + w - 38, 96, `${Math.round(L[t][i])}%`, { a: r ? "start" : "end", z: 80, c: "#fff" }); x += w; });
+    const cols = [[0, "", "start"], [330, "The race so far", "start"], [640, "Best day", "start"], [812, "Since the day before", "start"], [1060, "What moved it", "start"]]; cols.forEach(([q, w, a]) => { b += T(q, 176, w, { a, z: 15, c: DIM }); });
+    const order = ["Ireland", "Sri Lanka", "India", "England", "South Africa", "Zimbabwe"], why = { Ireland: ["beat India", "by 5 runs"], "Sri Lanka": ["Ireland beat India", "to join them"], India: ["lost to Ireland", "by 5 runs"], England: ["lost to Ireland", "by 9 wickets"], "South Africa": ["lost to Sri Lanka", "by 9 wickets"], Zimbabwe: ["lost to England", "by 2 wickets"] };
+    order.forEach((t, r) => { const y = 192 + r * 86, me = t === ME, last = L[t].findIndex((v, k) => k <= i && v === 0), out = last >= 0 && last <= i, h = 76, a = out ? .62 : 1; b += RR(1, y, W - 2, h, me ? "#fbf3df" : "#f3f6fc", { rx: 13, s: me ? "#d49a1c" : "", sw: 2.5 });
+      b += `<g opacity="${a}">` + B(22, y + 49, String(r + 1), { z: 32, c: DIM }) + IMG(t, 78, y + 38, 48) + B(114, y + 49, t, { z: 32, c: me ? GOLD : INK }) + `</g>`;
+      const end = out ? last : i, sx = (k) => 332 + k * 30, sy = (v) => y + 62 - (v / 55) * 46, p = L[t].slice(0, end + 1).map((v, k) => [sx(k), sy(v)]), col = me ? "#d49a1c" : COL[t]; b += `<line x1="${sx(0)}" x2="${sx(8)}" y1="${y + 63}" y2="${y + 63}" stroke="#ccd5e6" stroke-width="1.6"/><path d="${smooth(p)} L ${p[p.length - 1][0]} ${y + 62} L ${p[0][0]} ${y + 62} Z" fill="${col}" opacity=".16"/><path d="${smooth(p)}" fill="none" stroke="${col}" stroke-width="4" stroke-linecap="round"/><circle cx="${p[p.length - 1][0]}" cy="${p[p.length - 1][1]}" r="6" fill="${col}"/>`;
+      const best = Math.max(...L[t].slice(0, i + 1)), bd = L[t].indexOf(best); b += N(640, y + 38, `${Math.round(best)}%`, { z: 26 }) + T(640, y + 60, D(days[bd]), { z: 15, c: DIM });
+      if (out) b += PILL(860, y + 38, `Out ${D(days[last])}`, BAD, 118, 34); else { const d = Math.round(L[t][i]) - Math.round(L[t][i - 1]), c = d > 1 ? GOOD : d < -1 ? BAD : DIM; b += (Math.abs(d) > 1 ? `<path d="M 812 ${y + 48} l 13 -22 l 13 22 z" fill="${c}" ${d < 0 ? `transform="rotate(180 825 ${y + 38})"` : ""}/>` : `<rect x="812" y="${y + 34}" width="26" height="8" rx="4" fill="${c}"/>`) + N(850, y + 48, `${d > 0 ? "+" : d < 0 ? "−" : ""}${Math.abs(d)}`, { z: 30, c }); }
+      b += T(1060, y + 34, why[t][0], { z: 17, w: 700 }) + T(1060, y + 57, why[t][1], { z: 16, c: DIM }); });
+    box.innerHTML = svg(W, H, b);
+  } };
+
+// G: the road of the side you pick, each stop as high as its chance
+ART.G = { title: "Ireland's road to the trophy", right: "Asia Trophy 2028", notes: [["What it is:", "the side you pick, game by game. A stop is one match: the number is the chance of the title after it, and the road climbs and falls with it. Between two stops: how much it moved, other sides' games included."], ["What it tells you:", "two defeats and still champions: the last three games, all won, took Ireland from 10% to the trophy."]],
+  draw(box, { L, days, M, W }) {
+    const H = 640, G = mine(M), n = G.length, X = (i) => 116 + i * ((W - 326) / (n - 1)), v = G.map((m) => (m.date === "2028-08-14" ? 100 : L[ME][days.indexOf(m.date)])), Y = (q) => 508 - (Math.sqrt(q / 100) * 370), p = v.map((q, i) => [X(i), Y(q)]); let b = "";
+    const road = smooth([[-30, Y(3)], ...p]); b += `<defs><linearGradient id="hill" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#8fc77a"/><stop offset="1" stop-color="#cfe6c0"/></linearGradient><clipPath id="hc"><rect width="${W}" height="${H}" rx="18"/></clipPath><linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#cfe2fb"/><stop offset="1" stop-color="#f4f9ff"/></linearGradient></defs><g clip-path="url(#hc)"><rect width="${W}" height="${H}" fill="url(#sky)"/>`;
+    b += `<path d="M -10 440 C 160 380 300 430 460 390 S 820 330 ${W + 10} 250 V ${H} H -10 Z" fill="#dcecd6"/><path d="${road} L ${W + 40} ${Y(100) + 26} V ${H} H -30 Z" fill="url(#hill)"/>`;
+    b += `<path d="${road} L ${W + 40} ${Y(100)}" fill="none" stroke="#7a5a2e" stroke-width="44" stroke-linecap="round" opacity=".28" transform="translate(0 7)"/><path d="${road} L ${W + 40} ${Y(100)}" fill="none" stroke="#e3cb98" stroke-width="40"/><path d="${road} L ${W + 40} ${Y(100)}" fill="none" stroke="#fff" stroke-width="4" stroke-dasharray="18 16"/>`;
+    G.forEach((m, i) => { const [x, y] = p[i], c = m.won ? GOOD : BAD, last = i === n - 1, k = v[i] / 100, r = 43, per = 2 * Math.PI * (r - 5);
+      b += `<circle cx="${x}" cy="${y}" r="${r + 5}" fill="#fff"/><circle cx="${x}" cy="${y}" r="${r - 5}" fill="none" stroke="#dbe2f0" stroke-width="10"/><circle cx="${x}" cy="${y}" r="${r - 5}" fill="none" stroke="#d49a1c" stroke-width="10" stroke-dasharray="${per * k} ${per}" transform="rotate(-90 ${x} ${y})"/>` + N(x, y + 9, `${Math.round(v[i])}%`, { a: "middle", z: last ? 24 : 27 });
+      const cy = y + 62, w = 190; b += RR(x - w / 2, cy, w, 122, "#ffffff", { rx: 14, s: c, sw: 2.5 }) + IMG(m.opp, x - 66, cy + 38, 42) + B(x - 38, cy + 34, `v ${m.opp}`, { z: 24 }) + T(x - 38, cy + 56, last ? "the final" : D(m.date), { z: 15, c: DIM }) + PILL(x - 54, cy + 90, m.won ? "Won" : "Lost", c, 64, 30) + T(x - 14, cy + 96, `by ${m.by.replace("wickets", "wkts")}`, { z: 16, w: 600 });
+      if (i && !last) { const d = Math.round(v[i]) - Math.round(v[i - 1]); b += PILL((p[i - 1][0] + x) / 2, (p[i - 1][1] + y) / 2 - 52, `${d > 0 ? "+" : "−"}${Math.abs(d)}`, d > 0 ? GOOD : BAD, 58, 30); } });
+    const [lx, ly] = p[n - 1]; b += CUP(lx + 118, ly - 132, 170) + `</g>` + RR(24, 22, 418, 92, "#ffffffee", { rx: 16 }) + IMG(ME, 72, 68, 62) + B(118, 62, "Champions", { z: 38, c: GOLD }) + T(118, 90, "4 won, 2 lost · from 6% to the title", { z: 17, c: DIM });
+    box.innerHTML = svg(W, H, b);
+  } };
+
+// H: a cup for each side, filled as far as its chance
+ART.H = { title: "Whose cup is filling?", right: "Asia Trophy 2028 · after 8 August", notes: [["What it is:", "a cup for each side, filled as far as its chance of the title on the day you pick. An empty cup is a side already out."], ["What it tells you:", "India's was the fullest after 8 August, but losing to England that day took 12 out of it, and it never filled again."]],
+  draw(box, { L, days, W }) {
+    const i = 5, H = 466, ord = Object.keys(L).sort((a, c) => L[c][i] - L[a][i] || L[c][i - 3] - L[a][i - 3]), cw = W / 6; let b = "";
+    const BOWL = "M26 10 H94 Q97 70 67 80 H53 Q23 70 26 10 Z", top = 14, foot = 79;
+    b += `<path d="M 0 269 H ${W} V 287 H 0 Z" fill="#8a5a2c"/><path d="M 0 269 H ${W}" stroke="#c58f4f" stroke-width="5"/>`;
+    ord.forEach((t, k) => { const v = L[t][i], cx = cw * (k + .5), me = t === ME, out = v === 0, s = 1.72, ox = cx - 60 * s, oy = 78, lv = foot - (v / 100) * (foot - top), col = me ? "#e0a526" : COL[t], ink = "#1b2743", id = `cl${k}`;
+      if (me) b += RR(cx - cw / 2 + 6, 2, cw - 12, H - 4, "#fbf3df", { rx: 18, s: "#d49a1c", sw: 3 }) + `<path d="M ${cx - cw / 2 + 8} 269 H ${cx + cw / 2 - 8} V 287 H ${cx - cw / 2 + 8} Z" fill="#8a5a2c"/>`;
+      b += `<g transform="translate(${ox} ${oy}) scale(${s})" opacity="${out ? .45 : 1}"><defs><clipPath id="${id}"><path d="${BOWL}"/></clipPath></defs><path d="M27 22 Q2 18 6 42 Q11 64 40 68 L39 59 Q19 54 16 41 Q14 30 29 32 Z M93 22 Q118 18 114 42 Q109 64 80 68 L81 59 Q101 54 104 41 Q106 30 91 32 Z" fill="#e7ecf5" stroke="${ink}" stroke-width="1.9" stroke-linejoin="round"/>
+        <path d="${BOWL}" fill="#f8fafe"/><g clip-path="url(#${id})">${out ? "" : `<path d="M0 ${lv} q 15 -4 30 0 t 30 0 t 30 0 t 30 0 V 90 H 0 Z" fill="${col}"/><path d="M0 ${lv} q 15 -4 30 0 t 30 0 t 30 0 t 30 0" fill="none" stroke="#fff" stroke-width="1.6" opacity=".8"/>`}${[25, 50, 75].map((q) => `<path d="M 60 ${foot - (q / 100) * (foot - top)} m -7 0 h 14" stroke="${ink}" stroke-width="1" opacity=".35"/>`).join("")}<path d="M33 12 Q32 46 46 66" fill="none" stroke="#fff" stroke-width="4" opacity=".55"/></g>
+        <path d="${BOWL}" fill="none" stroke="${ink}" stroke-width="2.2" stroke-linejoin="round"/><path d="M54 80 H66 V89 H74 L79 98 H41 L46 89 H54 Z" fill="#e7ecf5" stroke="${ink}" stroke-width="1.9" stroke-linejoin="round"/><rect x="34" y="98" width="52" height="13" rx="2.5" fill="${out ? "#b9c3d6" : "#5a3219"}" stroke="${ink}" stroke-width="1.9"/></g>`;
+      b += out ? PILL(cx, 40, `Out ${D(days[L[t].indexOf(0)])}`, BAD, 116, 34) : N(cx, 54, `${Math.round(v)}%`, { a: "middle", z: 46, c: me ? GOLD : INK });
+      b += IMG(t, cx, 324, 54, out ? .5 : 1) + B(cx, 382, t, { a: "middle", z: 32, c: out ? DIM : me ? GOLD : INK });
+      if (!out) { const d = Math.round(v) - Math.round(L[t][i - 1]), c = d > 0 ? GOOD : d < 0 ? BAD : DIM; b += N(cx, 416, d ? `${d > 0 ? "▲ +" : "▼ −"}${Math.abs(d)}` : "no change", { a: "middle", z: 22, c }) + T(cx, 442, "since 7 Aug", { a: "middle", z: 15, c: DIM }); } else b += T(cx, 416, "best chance " + Math.round(Math.max(...L[t])) + "%", { a: "middle", z: 16, c: DIM }); });
+    box.innerHTML = svg(W, H, b);
+  } };
 })();

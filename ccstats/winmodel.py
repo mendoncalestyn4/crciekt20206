@@ -136,10 +136,14 @@ def learn(f, x, y, start, pull: float, weight: float = EACH) -> tuple[np.ndarray
         return -weight * np.log(np.maximum(f(p, x)[row, y], 1e-9)).sum() + pull / 2 * ((p - start) ** 2).sum()
     now, hold = miss(p), pull * np.eye(len(p))
     turn = hold
-    for _ in range(60):
+    for _ in range(200):
         q, by = np.maximum(f(p, x), 1e-9), _slope(f, p, x)
         up = (weight / q[row, y]) @ by[row, y] - pull * (p - start)
         turn = sum((by[:, c] / q[:, [c]]).T @ by[:, c] for c in range(q.shape[1])) * weight + hold
+        # (the top is where a whole step would gain nothing more. A small gain is no sign of it: a step held short after a freak result gains little wherever it is, and the search stopped there, up to
+        # 0.6% beside the best shape's chance: 30 December)
+        if up @ np.linalg.solve(turn, up) < 1e-9 * abs(now):
+            break
         while damp < 1e8:
             new = p + np.linalg.solve(turn + damp * np.diag(np.diag(turn)), up)
             then = miss(new)
@@ -148,9 +152,7 @@ def learn(f, x, y, start, pull: float, weight: float = EACH) -> tuple[np.ndarray
             damp *= 5
         else:
             break
-        gain, p, now, damp = now - then, new, then, max(damp / 5, 1e-7)
-        if gain < 1e-7 * abs(now):
-            break
+        p, now, damp = new, then, max(damp / 5, 1e-7)
     return p, turn
 
 

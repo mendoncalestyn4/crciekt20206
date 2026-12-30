@@ -101,7 +101,7 @@ export function SeasonStack({ rows, star }: { rows: SeasonRow[]; star: string })
         return (<g key={r.season}><title>{tip}</title>
           {r.average != null && <>{r.usual != null && <><line x1={at(i)} x2={at(i)} y1={ay(r.average)} y2={ay(r.usual)} stroke={c} strokeWidth="6" opacity=".45" /><line x1={at(i) - Math.min(18, cw * 0.32)} x2={at(i) + Math.min(18, cw * 0.32)} y1={ay(r.usual)} y2={ay(r.usual)} className="ss-us" /></>}
             <circle cx={at(i)} cy={ay(r.average)} r="8" fill={c} stroke="var(--tile)" strokeWidth="2" /><text x={at(i)} y={above ? ay(r.average) - 14 : ay(r.average) + 13 + 0.71 * num} textAnchor="middle" className="ss-n" fill={up ? t.win_t : t.loss_t} style={{ fontSize: num }}>{f1(r.average)}</text></>}
-          <rect x={at(i) - bar / 2} y={y} width={bar} height={h} rx="6" fill={r === best && n > 1 ? "var(--led)" : "color-mix(in srgb, var(--led) 44%, var(--tile))"} />
+          <rect x={at(i) - bar / 2} y={y} width={bar} height={h} rx="6" fill={r === best && n > 1 ? "var(--led)" : "color-mix(in srgb, var(--led) 38%, var(--tile))"} />
           <text x={at(i)} y={inside ? y0 + barH - 10 : y - 8 - (r.stars ? 20 : 0)} textAnchor="middle" className="ss-n" style={{ fontSize: num }} fill={inside ? (r === best && n > 1 ? "var(--led-ink)" : "var(--ink)") : "var(--ink)"}>{th(r.runs)}</text>{starsOf(r, i)}
           {i % every === 0 && <text x={at(i)} y={y0 + barH + 32} textAnchor="middle" className="ss-s" style={{ fontSize: name }}>{r.season}</text>}<rect x={x0 + cw * i} y="0" width={cw} height={H} fill="transparent" /></g>); })}
     </svg>
@@ -232,8 +232,8 @@ export function BowlersPlan({ p }: { p: PlanT }) {
   return (
     <div data-chart><div className="bpl">{p.cards.map((c, i) => (
       <div className="bpc" key={c.name}><div className={`bpc-h h${i}`}><span className="pn">{c.name}</span><small>{c.span}</small></div>
-        {c.way ? <><WayPic way={c.way.way} px={118} /><div className="pn bpc-w" style={{ color: wayOf(c.way.way).c }}>{wayOf(c.way.way).name}</div>
-          <div className="bpc-v"><b className="nm" style={{ color: wayOf(c.way.way).c }}>{rnd(c.way.share)}%</b><small>of their wickets here<br />usually {rnd(c.way.usual)}%</small></div>
+        {c.way ? <><WayPic way={c.way.way} px={118} /><div className="pn bpc-w" style={{ ["--w" as string]: wayOf(c.way.way).c }}>{wayOf(c.way.way).name}</div>
+          <div className="bpc-v" style={{ ["--w" as string]: wayOf(c.way.way).c }}><b className="nm">{rnd(c.way.share)}%</b><small>of their wickets here<br />usually {rnd(c.way.usual)}%</small></div>
           <span className={`luck ${c.way.real ? "real" : "luck"}`}>{c.way.real ? "✔ Real" : "could be luck"}</span></> : <div className="bd-none">{c.out ? "no way out stands out" : c.reached ? "never out here yet" : "never got here yet"}</div>}
         <div className="bpc-f">got here {plural(c.reached, "time")}, out here {c.out}{c.way ? <><br />{c.way.n} of {c.out} {c.way.way}</> : null}
           {c.past != null && c.past_usual != null && i < 2 ? <><br />{i ? "goes on to be well set" : "gets past it"} {rnd(c.past * 100)}% of the time, usually {rnd(c.past_usual * 100)}%</> : null}</div></div>))}</div>

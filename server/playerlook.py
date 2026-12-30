@@ -111,7 +111,7 @@ def seasons(career, secs, player: str, ids, label) -> dict:
     kinds = {WK.kind(career, s) for s in secs}
     star = "fifty" if kinds == {"t20"} else "hundred" if "t20" not in kinds else "hundred (fifty in the T20s)"
     known = [r for r in rows if r["average"] is not None and r["usual"] is not None]
-    up = [r for r in known if r["average"] > r["usual"]]
+    up = [r for r in known if r["average"] > r["usual"] + 1e-9]
     top = max(rows, key=lambda r: (r["runs"], r["season"]))
     tell = ("" if not known else f"Better than the usual batter in {len(up)} of {counted(len(known), 'season')}." if len(known) > 1 else
             f"{'Better' if up else 'Not better'} than the usual batter in their one season here.")
@@ -262,10 +262,14 @@ def against(career, secs, player: str, ids) -> dict:
     rows = [dict(r, shelf=BL.shelf(r["ratio"], r["average"], r["level"])) for r in rows]
     names = [n for _, n in BL.SHELVES]
     low = there.get(secs[0]) if single else None          # (a nightmare is under the usual batter's average too)
-    edge = [f1(min(own * lo, low) if lo == 0.87 and low is not None else own * lo) if own is not None else "" for lo, _ in BL.SHELVES]
+    known = [r for r in rows if r["average"] is not None]
+
+    def said(e: float) -> str:          # (an average just under an edge that rounds to the same figure isn't "9.0, under 9.0": the edge is said a tenth higher, 30 December)
+        v = round(e, 1)
+        return f1(v + 0.1 if any(r["average"] < e - 1e-9 and round(r["average"], 1) >= v for r in known) and not any(r["average"] >= e - 1e-9 and round(r["average"], 1) <= v for r in known) else v)
+    edge = [said(min(own * lo, low) if lo == 0.87 and low is not None else own * lo) if own is not None else "" for lo, _ in BL.SHELVES]
     says = ([f"{edge[0]} and more", f"{edge[1]} to {edge[0]}", f"{edge[2]} to {edge[1]}", f"under {edge[2]}"] if single and own is not None else
             ["a quarter better or more", "better than usual", "about their usual", "worse, and under the usual batter"])
-    known = [r for r in rows if r["average"] is not None]
     enough = next((x for x in ([r for r in known if r["innings"] >= n] for n in (BL.FEW, 3, 2)) if x), [])
     hi = max(enough, key=lambda r: (r["ratio"], r["team"])) if len(enough) > 1 or len(known) == 1 and enough else None          # (the only side met often enough isn't the best one: 62.4, with 87.2 over them all, 30 December)
     lo = min(enough, key=lambda r: (r["ratio"], r["team"])) if len(enough) > 1 else None

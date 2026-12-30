@@ -45,7 +45,7 @@ export function TeamVsTeam() {
   const d = q.data, p = d.page;
   if (!p) return <>{head}<div className="grid"><Tile span={12}><Missing why={NO_MATCHES} /></Tile></div></>;
   const b = p.body, m = b?.missing ?? {};
-  const mark = (t: string) => `${t}${p.todo.includes(t) ? " (0 games)" : ""}`;
+  const mark = (t: string) => `${t}${p.todo.includes(t) ? " (no games)" : ""}`;
   return (
     <>
       {head}

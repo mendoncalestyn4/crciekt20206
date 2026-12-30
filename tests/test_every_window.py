@@ -87,3 +87,18 @@ def test_every_page_looked_at_as_a_reader_would(tmp_path, args, pages):
     found = [f"{r['kind']}: {r['what']} · {r['url']} · {r['window']} · {r['clicked']}" for r in found if r["kind"] != "not sent"]
     assert " looks, " in got.stdout, got.stdout[-800:] + got.stderr[-800:]
     assert not found, "\n".join(found[:12])
+
+
+def test_every_rule_for_a_named_box_has_its_box():
+    """"@container tile" stood on seven charts and no box was called "tile": their rules for narrow windows never worked, and figures hung over the sides of the seven ladders (30 December). And a
+    rule for a class nobody draws any more is a rule that never works either."""
+    css = {f: re.sub(r"/\*.*?\*/", "", (SRC / f).read_text(encoding="utf-8"), flags=re.S) for f in ("styles.css", "picks.css")}
+    every = "\n".join(css.values())
+    asked = set(re.findall(r"@container\s+(?!\()([\w-]+)", every))
+    assert asked and asked <= set(re.findall(r"container:\s*([\w-]+)\s*/", every)), asked
+    drawn = "\n".join(p.read_text(encoding="utf-8") for p in SRC.rglob("*.ts*"))
+    made = set(re.findall(r"([\w-]+)\$\{", drawn))                                                      # (put together as it's drawn: `b-${kind}`, `s${i}`)
+    ends = set(re.findall(r"\}(_[\w-]*)", drawn))
+    dead = sorted({c for one in css.values() for c in re.findall(r"\.(-?[a-zA-Z][\w-]*)", re.sub(r"\{[^{}]*\}", "{}", one)) if not re.search(rf"(?<![\w-]){re.escape(c)}(?![\w-])", drawn)
+                   and not any(c.startswith(m) and (len(m) > 1 or re.fullmatch(r"[0-9A-Z]+", c[1:])) for m in made) and not any(c.endswith(e) for e in ends)})
+    assert not dead, dead

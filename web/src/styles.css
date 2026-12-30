@@ -110,7 +110,7 @@ svg text { text-rendering: geometricPrecision; }      /* (the words in a drawing
 .bar i { display: block; height: 100%; background: var(--led); }
 .glow .bar i { filter: drop-shadow(0 0 4px rgba(255, 198, 90, .6)); }
 .tag { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 999px; font: 600 16.3px Inter;
-  background: var(--track); color: var(--dim); white-space: nowrap; }
+  background: var(--track); color: var(--soft); white-space: nowrap; } .tag .how { color: inherit; }
 
 /* tables: Bento's (c) and Broadcast's TV table (tv) */
 table.c { width: 100%; border-collapse: separate; border-spacing: 0; font-size:  14px; }
@@ -571,7 +571,7 @@ table.best .why { font: 400 15.4px/1.45 Inter; color: var(--soft); }
 .batt-c.L { border: 2px dashed color-mix(in srgb, var(--loss) 75%, var(--tile)); background: color-mix(in srgb, var(--loss) 8%, var(--tile)); color: color-mix(in srgb, var(--loss) 72%, var(--ink)); }
 .batt-c.L .disc { opacity: .72; }
 a.batt-c:hover { outline: 3px solid var(--led); outline-offset: 2px; }
-.batt-c .tag { position: absolute; top: -13px; right: 8px; background: var(--gold); color: var(--tile); font: 700 max(var(--fmin), 13px)/1 Inter; letter-spacing: .04em; text-transform: uppercase; border-radius: 11px; padding: 5px 10px; }
+.batt-c .tag { position: absolute; top: -13px; right: 8px; background: var(--gold-t); color: var(--tile); font: 700 max(var(--fmin), 13px)/1 Inter; letter-spacing: .04em; text-transform: uppercase; border-radius: 11px; padding: 5px 10px; }
 .batt-r { display: flex; align-items: center; gap: 16px; min-width: 250px; }
 .batt-r .st { display: flex; align-items: center; gap: 7px; font: 400 29px/1 'Bebas Neue'; letter-spacing: .03em; color: var(--dim); }
 .batt-r .st.Charging { color: var(--win-t); } .batt-r .st.Draining { color: var(--loss-t); }
@@ -645,7 +645,6 @@ table.marks td { vertical-align: middle; } table.marks .pn { white-space: normal
 table.marks .why { font: 400 15.4px/1.4 Inter; color: var(--soft); }
 .why { font: 400 15.4px/1.45 Inter; color: var(--soft); }
 a.lk { color: var(--soft); text-decoration: none; } a.lk:hover { color: var(--ink); text-decoration: underline; }
-a.plink { color: var(--ink); text-decoration: none; } a.plink:hover { text-decoration: underline; }
 .adv + .adv { border-top: 1px solid var(--edge); margin-top: 14px; padding-top: 14px; }
 .verdict2 { font: 400 27px/1.1 'Bebas Neue'; letter-spacing: .05em; color: var(--led); margin-bottom: 4px; }
 .pickx { display: grid; grid-template-columns: 30px minmax(0, 1fr) auto; gap: 10px; align-items: start; padding: 9px 0; border-top: 1px solid var(--edge); }
@@ -856,9 +855,7 @@ details summary.lk { cursor: pointer; margin-top: 10px; font-size:  15px; }
 .wbar .btn:disabled { opacity: .45; cursor: default; }
 
 /* Teams · every player's contribution: the donut beside a table sorted by a click on a column */
-.contrib { display: grid; grid-template-columns: minmax(300px, 4fr) 8fr; gap: 26px; align-items: start; }
 table.c th.sortable { cursor: pointer; user-select: none; } table.c th.sortable.on { color: var(--led); }
-.sharecell { display: inline-flex; flex-direction: column; align-items: center; gap: 4px; min-width: 90px; } .sharecell .bar { width: 80px; margin-top: 0; }
 
 /* Opponent preview · how they play: bowling and batting side by side */
 .htp { display: grid; grid-template-columns: 1fr 1fr; gap: 26px; margin-top: 10px; }
@@ -950,13 +947,6 @@ a.lkrow:hover, a.mlk:hover { background: var(--tile2); }
 .field label.tick { font: 600 14px Inter; letter-spacing: 0; text-transform: none; color: var(--dim); }
 .field label.tick.on { color: var(--ink); }
 td.bold .tn, td.bold { font-weight: 800; }
-.keylist { list-style: none; margin: 10px 0 0; padding: 0; display: grid; gap: 4px; font: 400 15.4px/1.45 Inter; color: var(--dim); }
-.keylist li { padding-left: 22px; position: relative; }
-.keylist li::before { content: ""; position: absolute; left: 0; top: 7px; width: 14px; height: 6px; }
-.keylist li.line::before { border-top: 2px dashed var(--dim); height: 0; top: 9px; }
-.keylist li.shade::before { background: color-mix(in srgb, var(--win) 25%, transparent); height: 12px; top: 4px; }
-.keylist li.dot::before { width: 10px; height: 10px; border-radius: 50%; background: var(--blue); top: 5px; }
-.keylist li.dot.neg::before { background: var(--loss); }
 
 /* dropdowns at the top of a page (24 November): a row of them, each a button that opens its list */
 .drops { display: grid; grid-template-columns: repeat(auto-fill, minmax(232px, 1fr)); gap: 18px 28px; align-items: start; }
@@ -1226,19 +1216,6 @@ table.c .lkc { white-space: nowrap; } .lkc .luck { margin-left: 0; }
 .sj-s.open { border-color: var(--loss); color: var(--ink); border-style: dashed; }
 
 /* N4 · team X-ray */
-.xr { margin-top: 6px; }
-.xr-r { display: grid; grid-template-columns: minmax(180px, 1.15fr) minmax(0, 2.3fr) minmax(146px, .85fr) minmax(140px, .75fr); gap: 20px; align-items: center; padding: 9px 0;
-  border-top: 1px solid var(--edge); }
-.xr-n small { display: block; margin-top: 2px; color: var(--dim); }
-.xr-s { position: relative; height: 38px; }
-.xr-s::before { content: ''; position: absolute; left: 0; right: 0; top: 50%; height: 3px; margin-top: -1.5px; background: var(--track); border-radius: 2px; }
-.xr-s u { position: absolute; top: 5px; bottom: 5px; width: 2px; margin-left: -1px; background: var(--dim); }
-.xr-s i { position: absolute; top: 50%; width: 14px; height: 14px; margin: -7px 0 0 -7px; border-radius: 50%; background: var(--grey); border: 2px solid var(--tile); }
-.xr-s b { position: absolute; top: 50%; width: 32px; height: 32px; margin: -16px 0 0 -16px; border-radius: 50%; background: var(--led); color: var(--led-ink); border: 2px solid var(--tile);
-  display: grid; place-items: center; font: 700 15px 'Space Grotesk'; z-index: 2; }
-.xr-r.weak .xr-s b { background: var(--loss); color: #fff; }
-.xr-v small { display: block; color: var(--dim); margin-top: 2px; }
-.xr-w { display: flex; flex-direction: column; align-items: flex-start; gap: 5px; } .xr-w small { color: var(--dim); }
 
 /* N10 · best stretches */
 .str { margin-top: 4px; }

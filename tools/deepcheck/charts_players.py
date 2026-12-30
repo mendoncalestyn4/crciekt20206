@@ -306,7 +306,7 @@ def c24(look, got):
         look.eq(f"{r['season']} average", r["average"], a)
         look.eq(f"{r['season']} usual", r["usual"], u)
         if a is not None and u is not None:
-            known, better = known + 1, better + (a > u)
+            known, better = known + 1, better + (a > u + 1e-9)
     if known > 1:
         look.eq("the sentence", d["tell"], f"Better than the usual batter in {better} of {known} seasons.")
 
@@ -459,6 +459,16 @@ def c28(look, got):
     look.eq("every innings is somewhere", sum(b["n"] for b in d["boards"] if b) + (d["opening"] or {}).get("n", 0) + d["unknown"], len(mine))
 
 
+def edges(own: float, low, averages: list) -> list:
+    """What the four shelves say: a quarter better, their usual, and the lower of 13% worse and the usual batter there; an edge that an average just under it rounds to is said a tenth higher."""
+    out = []
+    for e in (own * 1.25, own, own * 0.87 if low is None else min(own * 0.87, low)):
+        v = round(e, 1)
+        under, over = [a for a in averages if a < e - 1e-9 and round(a, 1) >= v], [a for a in averages if a >= e - 1e-9 and round(a, 1) <= v]
+        out.append(f"{v + 0.1 if under and not over else v:,.1f}")
+    return [f"{out[0]} and more", f"{out[1]} to {out[0]}", f"{out[2]} to {out[1]}", f"under {out[2]}"]
+
+
 @check("29A favourites and nightmares", "players pages", "")
 def c29(look, got):
     o = picked(look, got)
@@ -485,6 +495,8 @@ def c29(look, got):
         lev = mean(others[i.section] for i in g)
         look.eq(r["team"] + " the usual batter", r["level"], lev)
         fair = q is not None and q < 0.87 - 1e-9 and lev is not None and a >= lev - 1e-9          # (still as good as the usual batter: no nightmare)
+        if len(secs) == 1 and r is d["rows"][-1] and ave(mine) is not None:
+            look.eq("the shelves' edges", [s["says"] for s in d["shelves"]], edges(ave(mine), others.get(secs[0]), [ave([i for i in mine if i.opp == q["team"]]) for q in d["rows"] if q["average"] is not None]))
         look.eq(r["team"] + " shelf", r["shelf"], None if q is None else 2 if fair else 0 if q >= 1.25 - 1e-9 else 1 if q > 1 + (-1e-9 if BEFORE else 1e-9) else 2 if q >= 0.87 - 1e-9 else 3)
 
 

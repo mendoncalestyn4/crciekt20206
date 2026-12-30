@@ -329,9 +329,9 @@ def quirks(look, got):
     x = find("After a hundred")
     look.eq("after a hundred", x.split("hundred: ")[1].split(" (")[0] if x else "", ", ".join(f"{i.runs}{'' if i.out else '*'}" for i in nxt))
     if x and nxt:
-        g = re.search(r"average ([\d.,]+) against ([\d.,–]+) overall", x) or re.search(r"(not out in any of them); averages ([\d.,–]+) overall", x)
+        g = re.search(r"average ([\d.,]+) against ([\d.,–]+) overall", x) or re.search(r"(not out in any of them)(?:; averages ([\d.,]+) overall)?", x)
         look.text("after a hundred, on average", g[1] if g[1][0] != "n" else "–", said_ave(nxt), 1)
-        look.text("overall", g[2], said_ave(mine), 1)
+        look.text("overall", g[2] or "–", said_ave(mine), 1)
 
 
 @check("two seasons side by side", "players", "")

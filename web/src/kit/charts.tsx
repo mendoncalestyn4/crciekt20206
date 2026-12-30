@@ -19,6 +19,8 @@ export const alpha = (hex: string, a: number) => {
 type Row = { player: string; team: string } & Record<string, unknown>;
 
 /** Broadcast's leaderboard bars: names on the left, the number and team on the right, my team lit up. */
+/** (1,087 points, as everywhere else on the page: not "1087", 30 December) */
+const comma = (v: number): string => v.toLocaleString("en-GB");
 export function LeaderBars({ rows, value, mine, colour, height, right = 96, nameSize = 22, valSize = 26, fmt, noTeam, label }: {
   rows: Row[]; value: string; mine: string | null; colour?: string; height: number; right?: number; nameSize?: number;
   valSize?: number; fmt?: (v: number) => string; noTeam?: boolean; label?: string;
@@ -33,12 +35,12 @@ export function LeaderBars({ rows, value, mine, colour, height, right = 96, name
       xAxis: { show: false, max: Math.max(...vals, 1) },
       yAxis: { type: "category", inverse: true, data: rows.map((r) => r.player), axisLine: { show: false }, axisTick: { show: false },
         axisLabel: { color: t.ink, fontFamily: "Bebas Neue", fontSize: ts(nameSize), margin: 12, ...names.axis } },
-      tooltip: { ...L.TT, formatter: (p: { dataIndex: number; value: number }) => `${rows[p.dataIndex]?.player} (${rows[p.dataIndex]?.team}): ${fmt ? fmt(p.value) : p.value}` },
+      tooltip: { ...L.TT, formatter: (p: { dataIndex: number; value: number }) => `${rows[p.dataIndex]?.player} (${rows[p.dataIndex]?.team}): ${(fmt ?? comma)(p.value)}` },
       series: [{ type: "bar", barWidth: "62%",
         data: rows.map((r, i) => ({ value: vals[i], itemStyle: { color: r.team === mine ? col : L.OTHER, borderRadius: 0,
           ...(r.team === mine ? L.glow(alpha(t.led, 0.5)) : {}) } })),
         label: { show: true, position: "right", ...L.VAL(valSize),
-          formatter: (p: { value: number; dataIndex: number }) => `{v|${fmt ? fmt(p.value) : p.value}}` + (noTeam ? "" : `{t|${ab(rows[p.dataIndex]?.team ?? "")}}`),
+          formatter: (p: { value: number; dataIndex: number }) => `{v|${(fmt ?? comma)(p.value)}}` + (noTeam ? "" : `{t|${ab(rows[p.dataIndex]?.team ?? "")}}`),
           rich: { v: { ...L.VAL(valSize) }, t: { fontFamily: "Bebas Neue", fontSize: ts(19), color: t.dim, padding: [0, 0, 0, 10] } } } }],
     };
   }, [t, rows, value, mine, colour, right, nameSize, valSize, fmt, noTeam, names.key]);

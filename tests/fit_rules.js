@@ -29,6 +29,8 @@
     const st = getComputedStyle(el);
     if (st.visibility === "hidden" || st.display === "none" || +st.opacity === 0) continue;
     const range = document.createRange(); range.selectNodeContents(el);
+    // (a calendar opened inside the line, over the page on purpose, isn't part of its words)
+    if (el.querySelector(".dp-pop, .dropmenu")) { const first = [...el.childNodes].find(n => n.nodeType === 3 && n.textContent.trim()); range.selectNodeContents(first); }
     const r = range.getBoundingClientRect();
     if (r.width < 1 || r.height < 1) continue;
     const sh = r.height * .18;   // the letters sit inside the font's box: trim its empty top and bottom
@@ -59,6 +61,7 @@
     return {left: l, right: r, top: t, bottom: b, width: r - l, height: b - t};
   };
   for (const svg of document.querySelectorAll(".t svg, .hero svg")) {
+    if (svg.closest("details:not([open]) > :not(summary)")) continue;      // (folded away again: it keeps its place in the browser's books, over what follows)
     const box = svg.getBoundingClientRect();
     for (const tx of svg.querySelectorAll("text")) {
       const ink = inkOf(tx), r = ink || tx.getBoundingClientRect();
@@ -73,7 +76,7 @@
   // dot: a chart's dot over somebody's name or a number (the best bowlers' stood on "The match-winners", the big ones at 0% on the numbers under the chart, 29 December): each dot against
   // every word drawn in its chart, by the letters' own ink; a number written in the middle of its own dot is what it's for
   for (const ch of document.querySelectorAll("[data-chart], .t svg")) {
-    if (ch.parentElement.closest("[data-chart]") || !ch.getClientRects().length) continue;
+    if (ch.parentElement.closest("[data-chart]") || !ch.getClientRects().length || ch.closest("details:not([open]) > :not(summary)")) continue;
     const dots = [...ch.querySelectorAll("svg circle")].filter(c => { const s = getComputedStyle(c), w = c.getBoundingClientRect().width;
       return w >= 6 && w <= 80 && s.fill !== "none" && +s.opacity > .15 && +s.fillOpacity > .15 && s.visibility !== "hidden" && !c.closest(".lgslot, .lgx, .ic, defs"); });
     if (!dots.length) continue;

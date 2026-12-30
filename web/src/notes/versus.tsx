@@ -3,9 +3,10 @@ import type { AddedT, DuelsT, TossT } from "../api";
 import { plural, rnd } from "../format";
 
 const pc = (v: number | null) => (v == null ? "–" : `${rnd(v)}%`);
+const way = (x: { won: number; decided: number; pct: number | null }, how: string) => (x.decided ? `${x.won} of ${x.decided} ${how} (${pc(x.pct)})` : `none ${how} yet`);
 export const toss = (t: TossT) => <><p>For each format, how many of the games with a result were won batting first and batting second (a draw is a game not won; ties and no-results are left out). The dashed mark is how often every side there wins that way.</p>
   <p>One way is called better only from 5 games each way, when it's 5 points or more ahead and more than luck alone would usually make of so many games.</p>
-  <p>{t.rows.map((r) => `${r.section}: ${r.first.won} of ${r.first.decided} batting first (${pc(r.first.pct)}), ${r.second.won} of ${r.second.decided} ${r.multi ? "batting second" : "chasing"} (${pc(r.second.pct)})`).join(" · ")}.</p></>;
+  <p>{t.rows.map((r) => `${r.section}: ${way(r.first, "batting first")}, ${way(r.second, r.multi ? "batting second" : "chasing")}`).join(" · ")}.</p></>;
 export const duels = (d: DuelsT) => <><p>{plural(d.bat.length, "batter")} and {plural(d.ball.length, "bowler")} a side, most runs and most wickets first, each against the one opposite. The better average wins the duel{d.one ? "" : "; with several formats together it's how much better than the usual average in each (+20% is a fifth better), so nobody gains from playing more of one"}.</p>
   <p>Batters are here for their runs and bowlers for their wickets; all-rounders can be in both. With the bat {d.score_bat[0]}–{d.score_bat[1]}, with the ball {d.score_ball[0]}–{d.score_ball[1]}.</p></>;
 export const boards = (d: DuelsT) => <><p>The same players on two scoreboards. The two boxes beside a name are {d.heads.bat[0]} and average for a batter, {d.heads.ball[0]} and average for a bowler; gold when it's better than the player's on the same row of the other board.</p></>;

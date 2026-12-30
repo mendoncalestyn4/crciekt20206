@@ -6,6 +6,7 @@ import re
 from pathlib import Path
 from types import SimpleNamespace
 
+import numpy as np
 import pandas as pd
 import pytest
 
@@ -427,3 +428,58 @@ def test_the_readable_check_tells_a_faint_word():
     assert [f["what"] for f in R.judge(word("rgb(153, 153, 153)"), img)] == ["faint"]
     assert not R.judge(word("rgb(0, 0, 0)"), img) and [f["what"] for f in R.judge(word("rgb(0, 0, 0)", 0.3), img)] == ["faint"]
     assert not R.judge(word("rgb(130, 130, 130)", 1, 30), img) and [f["what"] for f in R.judge(word("rgb(0, 0, 0)", 1, 11), img)] == ["small"]
+
+
+def test_the_likeliest_shape_is_the_likeliest():
+    """A chase won from where nobody wins (30 December): every step of the search was held short after it, a short step gains little, and the search took that for the top: chances 0.6% off."""
+    from ccstats import winmodel as WM
+    worst = 0.0
+    for seed, pull in ((9, 3.0), (1, 3.0), (6, 30.0), (9, 30.0)):                 # (where the search as it was stopped 0.3% short)
+        rnd = np.random.default_rng(seed)
+        x = np.column_stack([rnd.normal(0, 0.5 if seed != 1 else 1.2, 300), rnd.uniform(0, 1, 300), rnd.normal(0, 0.3, 300)])
+        start = WM.SHAPE["one", 2]
+        y = (rnd.uniform(0, 1, 300) > WM._chasing(start, x)[:, 0]).astype(int)
+        x[:20], y[:20] = np.column_stack([rnd.uniform(-8, -3, 20), rnd.uniform(0, 1, 20), rnd.normal(0, 0.5, 20)]), 0      # (won from nowhere)
+        p, _ = WM.learn(WM._chasing, x, y, start, pull)
+        cost = lambda q: -WM.EACH * np.log(np.maximum(WM._chasing(q, x)[np.arange(300), y], 1e-9)).sum() + pull / 2 * ((q - start) ** 2).sum()  # noqa: E731,B023
+        slope = np.array([(cost(p + h) - cost(p - h)) / 2e-5 for h in np.eye(len(p)) * 1e-5])
+        worst = max(worst, float(np.abs(slope).max()))
+    assert worst < 0.05, worst
+
+
+def test_no_mark_against_sides_never_met():
+    """The Hundred, 30 December: 15 out of 20 "against the best" beside "no innings against the stronger half yet"."""
+    from ccstats import attributes as AT
+    from fakecareer import Book
+    from test_round8 import _career
+    b, k = Book(), 0
+    # (A and B, the stronger half, meet C and D; C's new batter plays only D)
+    for a, z in (("A", "C"), ("B", "D"), ("A", "D"), ("B", "C"), ("C", "D"), ("D", "C"), ("C", "D"), ("D", "C"), ("C", "D"), ("D", "C"), ("C", "D")):
+        k += 1
+        b.match(f"m{k}", f"2030-01-{k:02d}", a, z, section="T20Is", fmt="T20I", winner=a)
+        for no, (t, o) in enumerate(((a, z), (z, a)), 1):
+            who = [("new", 30 + k, 20, True)] if t == "C" and o == "D" else []
+            b.inns(f"m{k}", no, t, o, [*who, (f"{t}1", 25 + k, 20, True), (f"{t}2", 10 + 2 * k, 15, True)])
+            b.bowl(f"m{k}", no, o, t, [(f"{o}3", 24, 30, 2)])
+    t = AT.table(_career(b), "T20Is")
+    bt = t["bat"]
+    assert "new" in bt.index and bt.loc["new", "s_n"] == 0
+    assert bt.loc[bt.s_n == 0, "Against the best"].isna().all() and bt.loc[bt.s_n > 0, "Against the best"].notna().all()
+
+
+def test_an_edge_reads_right_beside_the_averages():
+    """"Under 9.0" over a side they average 9.0 against (9.0 and 9.05, 30 December): the edge is said a tenth higher."""
+    from fakecareer import Book
+    from server import playerlook as PL
+    from test_round8 import _career
+    b = Book()
+    # (117 for 11.25... : own 10.4 = 104 for 10; 9.0 against C)
+    for k, (opp, runs, out) in enumerate([("C", 9, True), ("C", 9, True), ("B", 11, True), ("B", 11, True), ("B", 11, True), ("B", 11, True), ("B", 11, True), ("B", 11, True), ("B", 10, True), ("B", 10, True)]):
+        b.match(f"m{k}", f"2030-01-{k + 1:02d}", "A", opp, section="ODIs", fmt="ODI", winner="A")
+        b.inns(f"m{k}", 1, "A", opp, [("me", runs, 20, out), ("other", 60, 60, True)])
+        b.inns(f"m{k}", 2, opp, "A", [("x", 50, 60, True)])
+    d = PL.against(_career(b), ("ODIs",), "me", None)
+    r = next(q for q in d["rows"] if q["team"] == "C")
+    edge = float(d["shelves"][3]["says"].split()[-1])
+    assert abs(d["own"] - 10.4) < 0.01 and r["average"] == 9.0
+    assert (r["shelf"] == 3) == (9.0 < edge), (r, d["shelves"])

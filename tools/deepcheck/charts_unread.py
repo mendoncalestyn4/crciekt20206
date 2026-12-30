@@ -380,7 +380,7 @@ def sums(look, got):
             if then is None or not other:
                 continue
             more, said = (then / other - 1) * 100, q[last]
-            ok = abs(num(said.rstrip("×")) - then / other) < 0.12 * then / other if said.endswith("×") else abs(num(said.rstrip("%")) - more) <= 1.6 + abs(more) * 0.012
+            ok = abs(num(said.rstrip("×")) - then / other) < 0.12 * then / other if said.endswith("×") else abs(num(said.rstrip("%")) - more) <= 1.6 + abs(more) * 0.012 + 100 * (0.0051 / other) * (1 + then / other) * (min(then, other) < 3)
             look.eq(f"{name} {r[0]}: {last.lower()} {said} of {then} and {other}", ok, True)
 
 

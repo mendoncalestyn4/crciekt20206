@@ -774,7 +774,7 @@ def _wtc(career, team, tracked) -> dict:
         up = AH.rows(career, tracked, team)
         later = up[(up.section == "Tests") & up.opponent.isin(SN.WTC_TEAMS) & (up.when >= end)] if len(up) else up
         out["caption"] = (f"No Tests left in your schedule for this cycle (to May {race['cycle'] + 2}). "
-                          + (f"Your next {counted(len(later), 'Test')} (from {later.when.min():%b %Y}) count{'s' if len(later) == 1 else ''} in the next championship, "
+                          + (f"Your next {'Test' if len(later) == 1 else f'{len(later)} Tests'} (from {later.when.min():%b %Y}) count{'s' if len(later) == 1 else ''} in the next championship, "
                              f"{race['cycle'] + 2}–{str(race['cycle'] + 4)[-2:]}." if len(later) else
                              "Add your Tests for this cycle on the Add matches tab to see what you need to reach the final."))
     return out

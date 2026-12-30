@@ -163,7 +163,7 @@ def goals(look, got):
             p, bat, aim, fmt, sea = q[1], q[2] == "batting", float(q[3]), FORMATS.get(q[4]), q[5]
             g_ = [i for i in innings(t)[1].get(p, []) if i.m.format == fmt and of[i.m.id] == sea] if bat else [w for w in spells(t)[1].get(p, []) if w[1].format == fmt and of[w[1].id] == sea]
             if not g_:
-                look.eq(lab, text.startswith("Not "), True)
+                look.eq(lab, text.startswith(("Not ", "Didn't play that season")), True)
                 continue
             runs, outs = (sum(i.runs for i in g_), sum(i.out for i in g_)) if bat else (sum(w.runs for w, *_ in g_), sum(w.wkts for w, *_ in g_))
             if q := re.match(r"Averaging ([\d.,]+) from (\d+) \w+ \(([\d,]+) \w+\)", text):

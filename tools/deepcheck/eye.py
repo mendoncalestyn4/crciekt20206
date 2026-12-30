@@ -106,13 +106,14 @@ def worked_out(v: str, row: str) -> bool:
 # (every team's logo, and the name that stands right beside it: a player's, or a team's own; by where they are on the screen, whatever they're made of)
 BESIDE = r"""() => {
   const vis = (r) => r.width > 0 && r.height > 0, out = [], open = (e) => !e.closest('details:not([open]) > :not(summary)');      // (what's folded away has a place too, on top of what's on screen)
-  const names = [...document.querySelectorAll('main [data-player]')].filter(open).map((e) => [e.getAttribute('data-player'), e.getBoundingClientRect()]).filter((x) => vis(x[1]));
+  const names = [...document.querySelectorAll('main [data-player]')].filter(open).map((e) => [e.getAttribute('data-player'), e.getBoundingClientRect(), e.closest('.t, .hero')]).filter((x) => vis(x[1]));
   const words = [...document.querySelectorAll('main .badged > span, main .badged')].filter((e) => e.querySelectorAll('img.lg').length === 1);
   for (const w of words) out.push(['team', w.querySelector('img.lg').title, w.innerText.trim()]);
   for (const im of document.querySelectorAll('main img.lg[src*="/api/logo/team/"]')) {
     const r = im.getBoundingClientRect(); if (!vis(r) || !open(im)) continue;
     const y = (r.top + r.bottom) / 2, z = r.width / 40 + 1;
-    const near = names.filter(([, n]) => n.top - 2 < y && n.bottom + 2 > y && ((n.left - r.right > -3 && n.left - r.right < 9 * z) || (r.left - n.right > -3 && r.left - n.right < 9 * z)))
+    const own = im.closest('.t, .hero');                                                       // (its own tile's names: at size 70 the next tile's are 11 pixels away)
+    const near = names.filter(([, n, its]) => its === own && n.top - 2 < y && n.bottom + 2 > y && ((n.left - r.right > -3 && n.left - r.right < 9 * z) || (r.left - n.right > -3 && r.left - n.right < 9 * z)))
       .sort((a, b) => Math.abs(a[1].left - r.right) - Math.abs(b[1].left - r.right));
     if (near.length) out.push(['player', im.title, near[0][0]]);
   }

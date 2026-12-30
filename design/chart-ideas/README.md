@@ -53,7 +53,7 @@ scripts that worked out the extra numbers on the loaded career, `capture.py` kee
 | 53 | What wins games, luck, and runs above expected | Analytics | **53A** From a coin toss to a sure thing · **53B** Lucky and unlucky sides · **53C** Par, and what they added |
 | 54 | Style maps | Analytics | **54A** Four kinds of batter · **54B** Your side on the map · **54C** Four kinds of bowler |
 | 55 | Who carries their team, and most impact | Insights and Stories | **55A** The weight on their shoulders · **55B** With them, and without them · **55C** Most impact, with the luck taken out |
-| 56 | Title race (asked for on 29 December) | Season | **56A** Who owned the title · **56B** The race, day by day · **56C** The days that turned it · **56D** The run to the trophy (drawn in `js/r56.js`; the owner's pick is awaited) |
+| 56 | Title race (asked for on 29 December) | Season | **56A** Who owned the title · **56B** The race, day by day · **56C** The days that turned it · **56D** The run to the trophy. The owner: "Those weren't good ... redo them better": **56E** The climb · **56F** The win predictor · **56G** The road to the trophy · **56H** The cups (all drawn in `js/r56.js`). **Picked 30 December: "F and G both"** |
 
 ## The second round (23 December, better ideas for the ones the owner sent back)
 
@@ -153,3 +153,9 @@ Drawn by `js/p*.js`, with the original sent first each time.
 | 53 | 53D What wins, in every format, 53F Above par: three honours boards and 53G Three questions, three answers, all three (the luck list stays under 53G) | | built: Analytics → What wins games, Runs above expected, Luck; `tests/test_insight_charts.py` |
 | 54 | 54A Four kinds of batter and 54C Four kinds of bowler, both | | built: Analytics → Style maps; `tests/test_stage3_analytics.py` |
 | 55 | 55D The one each side leans on and 55F Who carries your side?, both ("Most impact per match" stays as it is) | | built: Player stories → Under pressure; `tests/test_insight_charts.py` |
+
+## The icons (30 December)
+
+The owner: "Can we improve the graphics of the catch lbw all those icons and other icons in the site ?", "The trophy etc all need a redo", "Check online how they look and make 3 sets", "Worknon them a bit more a bit more realistic
+please / And well lit", "Make the hands diff not joined together", "No need to shine with reflection a 2d is enough". Three sets were made from the same models (`icons/model.py`, run with Blender's python package on the
+building machine only; `icons/sheet.py` lays out the sheet): natural, soft, and a 2D drawing with a clean line. **Picked 30 December: "Set 3"**, the 2D drawing, for every symbol of the site.

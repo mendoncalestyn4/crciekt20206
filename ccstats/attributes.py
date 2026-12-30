@@ -146,6 +146,7 @@ def _table(career, section: str) -> dict:
             bt[name] = _score(bt[col].fillna(0), False).astype(float)
         # too few starts to say how often they become big scores: no score rather than the pool's own rate
         bt.loc[bt.decent < MIN_STARTS, "Big scores"] = np.nan
+        bt.loc[bt.s_n == 0, "Against the best"] = np.nan          # (nobody is 15 out of 20 against sides they've never met: 30 December)
         bt["overall"] = _overall(bt, BAT, WEIGH["bat"][kind])
         bt["place"] = _place(bt.overall)
 
@@ -185,6 +186,7 @@ def _table(career, section: str) -> dict:
                                   [True, True, False, False, False, True]):
             wt[name] = _score(wt[col].fillna(wt[col].median()), low).astype(float)
         wt.loc[wt.wickets < MIN_WICKETS, "Top-order hunter"] = np.nan
+        wt.loc[wt.s_n == 0, "Against the best"] = np.nan
         wt["overall"] = _overall(wt, BOWL, WEIGH["bowl"][kind])
         wt["place"] = _place(wt.overall)
     return dict(bat=bt, bowl=wt, kind=kind, dots=bool(dots), strong=sorted(strong), bars=bars)
@@ -289,7 +291,7 @@ def scout_report(career, section: str, name: str) -> dict:
     for job in jobs:
         for x in a[job]:
             key = f"{job}:{x['name']}" if x["name"] == "Against the best" else x["name"]
-            if x["score"] is None or x["name"] == "Against the best" and not t[job].loc[name, "s_n"]:         # (never met them: no strength and no weakness)
+            if x["score"] is None:
                 continue
             if x["score"] >= 15:
                 strengths.append((x["score"], f"{STRONG[key].capitalize()} ({x['text']}, {x['score']}/20)"))

@@ -6,6 +6,7 @@ from __future__ import annotations
 import re
 from collections import defaultdict
 
+import charts_players as CP
 from charts import BIG, check, per
 from charts_comps import said
 from charts_rest3 import by_day
@@ -180,8 +181,10 @@ def shelves(look, got):
     v = [(b, m, i.team) for m in look.t.pick(section=secs[0]) for i in m.inns for b in i.bat if b.batted and b.player == player]
     own = per(sum(b.runs for b, *_ in v), sum(b.out for b, *_ in v))
     look.eq("their own average", d["own"], own)
-    cut = [own * x for x in (1.25, 1.0, 0.87)]
-    look.eq("the shelves' edges", [s["says"] for s in d["shelves"]], [f"{cut[0]:.1f} and more", f"{cut[1]:.1f} to {cut[0]:.1f}", f"{cut[2]:.1f} to {cut[1]:.1f}", f"under {cut[2]:.1f}"])
+    low = CP.mean(CP.usual(look.t, secs[0], "24", CP.SEASON, lambda q: q.runs, lambda q: q.out, 10)(i) for i in CP.innings(look.t)[1].get(player, []) if i.section == secs[0])
+    cut = [own * 1.25, own, own * 0.87 if low is None else min(own * 0.87, low)]          # (a nightmare is under the usual batter there too)
+    met = [per(sum(b.runs for b in x), sum(b.out for b in x)) for x in ([b for b, m, t in v if m.other(t) == r["team"]] for r in d["rows"])]
+    look.eq("the shelves' edges", [s["says"] for s in d["shelves"]], CP.edges(own, low, [a for a in met if a is not None]))
     for r in d["rows"]:
         x = [b for b, m, t in v if m.other(t) == r["team"]]
         avg = per(sum(b.runs for b in x), sum(b.out for b in x))

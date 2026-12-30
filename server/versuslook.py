@@ -113,7 +113,7 @@ def duels(career, a: str, b: str, sides: dict, sections: list[str], where: str) 
     most = " and ".join(x for x in (f"{r['player']}, {counted(r['value'], 'run')}" if r else "", f"{w['player']}, {counted(w['value'], 'wicket')}" if w else "") if x)
     return dict(bat=bat, ball=ball, score_bat=s1, score_ball=s2, one=one, fast=fast, heads=dict(bat=["strike rate", "average", "runs"], ball=["economy" if fast and one else "balls a wicket" if one else "how often", "average", "wickets"]),
                 duel=dict(SG.lines(f"The seven with the most runs and the five with the most wickets of each side {where}, one against one. The bar is the runs or the wickets, the box beside it the average, lit for the better of the two.{against}",
-                                   (f"level, {won[0]} duels each" if won[0] == won[1] else f"{a if won[0] > won[1] else b}, {max(won)} of the {counted(n, 'duel')}") if n else "nobody yet",
+                                   (f"level, {won[0]} duels each" if won[0] == won[1] else f"{a if won[0] > won[1] else b}, " + (f"{max(won)} of the {n} duels" if n > 1 else "in the only duel")) if n else "nobody yet",
                                    "Which side has the better players, name against name.", best_label="Ahead"), tell=tell),
                 boards=dict(SG.lines(f"A scoreboard for each side {where}: the six with the most runs, then the five with the most wickets. Beside each name the average and how fast; gold is the better of the two on the same row.{against}",
                                      most, "Who each side leans on, and how they compare line by line.", best_label="Most")))

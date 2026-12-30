@@ -147,11 +147,13 @@ def _learn(x: tuple, y: np.ndarray, w: np.ndarray, start: np.ndarray, pull: floa
     def miss(p):
         return -(w * np.log(odds(p, x)[row, y])).sum() + pull / 2 * ((p - start) ** 2).sum()
     now = miss(p)
-    for _ in range(40):
+    for _ in range(200):
         q = np.maximum(odds(p, x), 1e-6)
         by = np.stack([(odds(p + e, x) - odds(p - e, x)) / 2e-4 for e in np.eye(len(p)) * 1e-4], 2)
         up = (w / q[row, y]) @ by[row, y] - pull * (p - start)
         turn = np.einsum("nc,nck,ncl->kl", w[:, None] / q, by, by, optimize=True) + pull * np.eye(len(p))
+        if up @ np.linalg.solve(turn, up) < 1e-8 * abs(now):                    # (the top: a whole step would gain nothing. A small gain alone is no sign of it: ccstats/winmodel.py)
+            break
         while damp < 1e8:
             new = p + np.linalg.solve(turn + damp * np.diag(np.diag(turn)), up)
             then = miss(new)
@@ -160,9 +162,7 @@ def _learn(x: tuple, y: np.ndarray, w: np.ndarray, start: np.ndarray, pull: floa
             damp *= 5
         else:
             return p
-        p, gain, now, damp = new, now - then, then, max(damp / 5, 1e-6)
-        if gain < 1e-6 * abs(now):
-            break
+        p, now, damp = new, then, max(damp / 5, 1e-6)
     return p
 
 

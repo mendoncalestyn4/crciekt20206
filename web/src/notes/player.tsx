@@ -122,8 +122,7 @@ export function formBatNote(b: Batting): ReactNode {
       or more (a hundred is brighter, with a ★), pale ones 30 to 49, dark ones under 30. The three tallest are named; the seasons are
       marked underneath. Towers close together mean a good run, a stretch of low roofs a lean one.</P>
     <P>Point at a building for the match, the balls and the average over the last {b.form.window} innings (runs ÷ times out) at that moment;
-      click one to open its match. Over every innings shown they average{" "}
-      {b.form.overall != null ? <b>{f1(b.form.overall)}</b> : "–"}.</P>
+      click one to open its match. {b.form.overall != null ? <>Over every innings shown they average <b>{f1(b.form.overall)}</b>.</> : "They haven't been out in the innings shown."}</P>
   </>;
 }
 
@@ -178,7 +177,7 @@ export function finishNote(b: Batting): ReactNode {
 export function matchUpsNote(b: Batting): ReactNode {
   return <>
     <P>Four match-ups, each between two halves of the same innings, by batting average (runs ÷ times out): the better half is on the left and takes more of the bar (wins are always on the left). A neutral ground, a draw, a tie or no result is said
-      underneath. Over everything they average {b.splits.overall == null ? "–" : f1(b.splits.overall)}.</P>
+      underneath. {b.splits.overall == null ? "They haven't been out yet." : `Over everything they average ${f1(b.splits.overall)}.`}</P>
     <P>{LUCK}</P>
   </>;
 }

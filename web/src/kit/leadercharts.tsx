@@ -3,7 +3,7 @@
 import { useState } from "react";
 import type { RankRaceT, SbsBar } from "../api";
 import { fx, ord } from "../format";
-import { useTheme } from "../theme";
+import { asWords, useTheme } from "../theme";
 import { Logo, Num, PName } from "./base";
 import { alpha, useWidth } from "./charts";
 import { NUMF, sc } from "./look";
@@ -64,7 +64,7 @@ export function RankRaceChart({ race }: { race: RankRaceT }) {
   const colour = (q: RankRaceT["teams"][number]) => (q.mine ? t.led : q.follow ? hues[rivals.indexOf(q.team)] ?? t.blue : t.dark ? alpha(t.grey, 0.55) : "#b7c1d4");
   const f = sc(14), every = Math.max(1, Math.ceil((Math.max(...race.labels.map((s) => wide(s, f, 600))) + 12) / (plot / Math.max(1, n - 1))));
   const order = [...race.teams].sort((a, b) => Number(a.team === over) - Number(b.team === over) || Number(a.mine) - Number(b.mine) || Number(a.follow) - Number(b.follow));
-  const place = (k: number) => <text key={k} x={0} y={y(k)} dominantBaseline="central" fontFamily="Bebas Neue" fontSize={24} letterSpacing=".02em" fill={k <= 3 ? t.gold : t.dim}>{k > rows + 1 ? "" : k > rows ? "lower" : ord(k)}</text>;
+  const place = (k: number) => <text key={k} x={0} y={y(k)} dominantBaseline="central" fontFamily="Bebas Neue" fontSize={24} letterSpacing=".02em" fill={k <= 3 ? t.gold_t : t.dim}>{k > rows + 1 ? "" : k > rows ? "lower" : ord(k)}</text>;
   return (
     <div ref={box} className="rrace" data-chart style={{ height: H }}>
       {w > 0 && <svg width={w} height={H} role="img" aria-label="Each team's place by rating">
@@ -78,7 +78,7 @@ export function RankRaceChart({ race }: { race: RankRaceT }) {
               <path d={curve(pts.map((p) => p.p))} fill="none" stroke="transparent" strokeWidth={18} />
               <path d={curve(pts.map((p) => p.p))} fill="none" stroke={col} strokeWidth={q.mine ? 11 : lit ? 7 : q.follow ? 5 : 3.5} strokeLinecap="round" />
               {pts.map(({ p: [px, py], i }) => { const r = q.ranks[i]!, words = `${q.team}, ${i === n - 1 ? "now" : race.by === "season" ? `after ${race.labels[i]}` : race.labels[i]}: ${ord(r)}, rated ${q.ratings[i]}`; return bold
-                ? <g key={i}><circle cx={px} cy={py} r={13} fill={t.dark ? t.tile : "#fff"} stroke={col} strokeWidth={4} /><text x={px} y={py} dy={0.5} dominantBaseline="central" textAnchor="middle" fontFamily={NUMF} fontWeight={700} fontSize={sc(13)} fill={col}>{r}</text><title>{words}</title></g>
+                ? <g key={i}><circle cx={px} cy={py} r={13} fill={t.dark ? t.tile : "#fff"} stroke={col} strokeWidth={4} /><text x={px} y={py} dy={0.5} dominantBaseline="central" textAnchor="middle" fontFamily={NUMF} fontWeight={700} fontSize={sc(13)} fill={asWords(t, col)}>{r}</text><title>{words}</title></g>
                 : <circle key={i} cx={px} cy={py} r={pts.length === 1 ? 5 : 9} fill={pts.length === 1 ? col : "transparent"}><title>{words}</title></circle>; })}
             </g>);
         })}
