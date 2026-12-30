@@ -56,9 +56,11 @@ def places(look, got):
         look.eq(f"no. {r['position']}: only a few", r["small"], r["innings"] < 5)
         look.eq(f"no. {r['position']}: made from", tuple(r["parts"][k] for k in ("runs", "outs", "inns")), (r["runs"], outs, r["innings"]))
     ok = {p: e for p, (r, e) in rows.items() if r["innings"] >= 2 and e is not None and (r["runs"] or r["innings"] > r["not_outs"])}          # (not out without a run: nothing to go by)
-    best = min(ok, key=lambda p: (-round(ok[p], 1), -rows[p][0]["innings"], -rows[p][0]["runs"], p)) if len(ok) >= 2 else None
-    # (the usual is in the answer to two figures only: of two places as good as level, the one named)
-    if best and d["best_position"] in ok and ok[best] - ok[d["best_position"]] < 0.2:
+    order = lambda p: (-round(ok[p]), -rows[p][0]["innings"], -rows[p][0]["runs"], p)                    # noqa: E731  (level as they're shown, in whole per cents)
+    # (the usual is in the answer to two figures only, so a place on the very edge of a half may be either)
+    edgy = lambda *ps: any(abs(abs(ok[p] - round(ok[p])) - 0.5) < 0.011 + 1.1 / max(rows[p][0]["all_average"] or 1, 1) for p in ps)            # noqa: E731
+    best = min(ok, key=order) if len(ok) >= 2 else None
+    if best and d["best_position"] in ok and best != d["best_position"] and edgy(best, d["best_position"]):
         best = d["best_position"]
     look.eq("the best place", d["best_position"], best)
     look.eq("the starred place", [r["position"] for r in d["table"] if r["best"]], [best] if best else [])
@@ -79,8 +81,10 @@ def places(look, got):
         else:
             same_pct(look, "the best place: counted as", g[8], e, 0.51 + 1.1 / max(r["all_average"], 1))
     long_ = {p: v for p, v in ok.items() if rows[p][0]["innings"] >= 5}
-    proven = max(sorted(long_), key=lambda p: round(long_[p], 9)) if long_ and r["innings"] < 5 else None
+    proven = min(long_, key=order) if long_ and r["innings"] < 5 else None
     g = re.search(r"over a longer run, no\. (\d+) \((.+?) in (\d+) innings\)", d["shows"])
+    if g and proven and int(g[1]) in long_ and int(g[1]) != proven and edgy(proven, int(g[1])):
+        proven = int(g[1])
     look.eq("the best place over a longer run", g and (int(g[1]), int(g[3])), (proven, rows[proven][0]["innings"]) if proven and proven != best else None)
     said = dict(re.findall(r"no\. (\d+): ([^·]+?)(?= ·|\.$)", d["shows"].split(". ", 2)[-1] if ". no. " in d["shows"] else ""))
     for p, v in ok.items():

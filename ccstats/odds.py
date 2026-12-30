@@ -732,7 +732,9 @@ def odds_history(career, event: str, season: str, games: int | None = None, plac
         days = [d for d in days if d < ko.date[ko.stage == "Final"].iloc[-1]]            # (a washed-out final has no winner: the race stands as it was before it)
     for i, day in enumerate(days):
         nxt = pd.Timestamp(days[i + 1]) if i + 1 < len(days) else pd.Timestamp(day) + pd.Timedelta(days=1)
-        r = season_odds(career, event, season, games, places, sims, before=nxt, _s=S, known=known, ko=ko if len(ko) and (ko.date < nxt).any() else None)
+        # (the league over and the final on the cards: the sides that did go on, not the ones the table has: a scorecard may be missing from it)
+        on = len(ko) and ((ko.date < nxt).any() or day >= S.league.date.max() and (ko.stage == "Final").any())
+        r = season_odds(career, event, season, games, places, sims, before=nxt, _s=S, known=known, ko=ko if on else None)
         if r["state"] == "none":
             continue
         now = {x.team: (x.top, x.playoffs, x.title, bool(x.out)) for x in r["table"].itertuples()}
@@ -740,6 +742,10 @@ def odds_history(career, event: str, season: str, games: int | None = None, plac
         now |= {t: (0.0, 0.0 if S.knockouts else np.nan, 0.0, True) for t in seen if t not in now}
         seen |= now
         out += [(pd.Timestamp(day), t, *v) for t, v in now.items()]
+    # a side that played on was never out before it: 0.01 where the table, a scorecard short, has it out (a finalist "out" three days before their final: 30 December)
+    if len(ko) and S.knockouts:
+        went = {*ko.home, *ko.away}
+        out = [(d, t, a, max(b, 0.01), max(c, 0.01), False) if o and t in went and d < ko.date.min() else (d, t, a, b, c, o) for d, t, a, b, c, o in out]
     # the season decided: the champion (or the league winner) at 100%
     h = honours(career)
     h = h[(h.section == event) & (h.season == season) & ~h.how.str.contains("so far")]

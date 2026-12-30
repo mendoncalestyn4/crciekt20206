@@ -72,7 +72,7 @@ def awards(career, player: str, ids) -> dict | None:
 def two_tables(each: list[pd.DataFrame], t: pd.DataFrame, where: str, upto: str, mine) -> dict:
     """`t`: rankings.team_totals (runs off the bat; every wicket that fell to them); `each`: the same for each competition on its own. Several together: beside the totals, how a side does against
     the usual side of the competitions it played in (a Test has several times the runs of a T20: "a match" would only say who plays more Tests)."""
-    several = len(each) > 1
+    several = sum(len(x) > 0 for x in each) > 1               # (of those ticked, the ones with a match by this day)
     if several:
         for col in ("runs", "wickets"):
             exp = pd.concat([x.set_index("team").matches * (x[col].sum() / x.matches.sum()) for x in each if len(x)]).groupby(level=0).sum()

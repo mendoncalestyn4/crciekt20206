@@ -517,8 +517,8 @@ def take_forecasts(career, tracked: pd.DataFrame, team: str, saved: dict) -> dic
             continue
         o = FX.series_outlook(career, team, s)
         likely = next(iter(o["scorelines"]), None)
-        new[k] = dict(made=f"{today:%Y-%m-%d}" if pd.notna(today) else "", win=round(float(o["odds"]["A"]), 1),
-                      draw=round(float(o["odds"].get("level", 0.0)), 1), lose=round(float(o["odds"]["B"]), 1),
+        new[k] = dict(made=f"{today:%Y-%m-%d}" if pd.notna(today) else "", win=round(float(o["odds"]["A"]), 6),
+                      draw=round(float(o["odds"].get("level", 0.0)), 6), lose=round(float(o["odds"]["B"]), 6),
                       likely=f"{likely[0]}–{likely[1]}" if likely else "", games=int(s["total"]),
                       opponent=s["opponent"], format=s["format"])
     return new

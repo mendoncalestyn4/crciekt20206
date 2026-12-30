@@ -184,6 +184,17 @@ def test_every_kind_of_number_it_shows_is_looked_at(career):
     assert {"win_pct", "rr_for", "nrr", "rpw_against", "Highest team totals", "Lowest completed totals", "Biggest wins by runs", "Highest partnerships", "Best bowling in a match", "Most chases finished"} <= kinds
 
 
+def test_the_records_of_a_career_of_one_match_agree_too():
+    """Lists that aren't full yet: the page leaves out what is nobody's record ("0/24", a season's "0"), and so does the count of its own (find 461: it would have said they were missing)."""
+    for f in sorted(p for p in (HERE / "fixtures").rglob("*.txt"))[:12] + sorted((HERE / "fixtures_rain").glob("*.txt")):
+        c = _career([f])
+        k = _check(c, only=dict(cards=set(), players=set(), teams=set(), records=set(c.matches.section)))
+        _run(k)
+        assert not k.found, (f.name, k.found[:2])
+        said = [str(r[2]) for g in NC.site_books(c, [], kept)("records", c.matches.section.iloc[0])["groups"] for t in g["tables"] if t["title"] not in ("Lowest completed totals", "Innings wins") for r in t["rows"]]
+        assert not [v for v in said if v.startswith("0")] and (said or not c.innings.balls.sum() or "rain" in str(f))          # (a washed-out match has no records at all)
+
+
 def test_a_match_washed_out_after_the_toss_is_among_no_records():
     """"Southern Brave 0/0" stood fifth among The Hundred's highest totals: the card has an innings nobody bowled a ball of."""
     c = _career(sorted((HERE / "fixtures_rain").glob("*.txt")))

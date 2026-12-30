@@ -92,7 +92,7 @@ def biggest_swing(line: pd.DataFrame, multi: bool = False) -> dict | None:
     if len(w) < 2 or not np.isfinite(w).any():
         return None
     diffs = np.diff(w)
-    i = int(np.argmax(np.abs(diffs)))
+    i = int(np.argmax(np.round(np.abs(diffs), 6)))
     real = pd.Series(line.W, dtype=float).to_numpy()
     j = i
     while j > 0 and not np.isfinite(real[j]):   # (a blank keeps the point before it: the stretch starts there)
@@ -120,15 +120,22 @@ def _stretch(since: str, at: str) -> str:
     return f"between {a} and {b}"
 
 
+def last_low(chance) -> int:
+    """Where a chance was at its lowest, the last time when it was there twice (level to a millionth: the last bits of a sum differ from one computer to another)."""
+    v = np.round(np.asarray(chance, dtype=float), 6)
+    return len(v) - 1 - int(np.nanargmin(v[::-1]))
+
+
 def lowest_for_winner(line: pd.DataFrame) -> tuple[float, str] | None:
-    """The winner's lowest chance during the match (a comeback when it was low), on the line as drawn."""
+    """The winner's lowest chance during the match (a comeback when it was low), on the line as drawn; at the same chance twice (1% is as low as it goes), the last
+    time: they came back from there (30 December: "1% at Somerset 7/2" under the chart, "a comeback from 1% at Somerset 76/3" beside it)."""
     out = line.attrs.get("outcome")
     if out not in ("W", "L") or line.empty:
         return None
     ch = _as_drawn(line.W if out == "W" else line.L)
     if not np.isfinite(ch).any():
         return None
-    i = int(np.nanargmin(ch.to_numpy()))
+    i = last_low(ch.to_numpy())
     return float(ch.iloc[i]), line.label.iloc[i]
 
 

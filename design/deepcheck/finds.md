@@ -458,6 +458,19 @@ Every find: what was wrong, where, how many times in the owner's career when it 
 | 452 | 65 | A number eleven's Favourites and nightmares: shelves of "0.5 to 0.8" and "0.5 to 0.5" | under an average of two they're said to a hundredth |
 | 453 | 65 | The scout's verdict on an all-rounder of 9.97, shown as 10.0: judged as under 10 | the verdict goes by the figure as it's shown |
 | 454 | 43 | Match plan's suggested XI: "Planner", and "→ Knocking on the door" on the next line | the arrow is tied to the word before it, everywhere |
+| 455 | 74 | A bowler's page, With and without wickets: "What it's for:" with nothing after it while there were too few spells to judge | The words came only with a verdict; an empty line now has no label anywhere, and this box always says what it's for |
+| 456 | 74 | A player's story: the career in three acts, impact and rank: A short column cut its figure in half ("16"), or left it out | A column too short to hold its figure has it on top |
+| 457 | 74 | Rankings, the strength board (and the toss, the race, a side up close): 1452 beside a ladder's 1453 | Rounded twice, to a tenth by the server and to a whole number by the page: sent whole now; `tests/test_rounded_once.py` looks for the whole kind |
+| 458 | 74 | Analytics, three questions: "2 more games than their runs deserved" under "+1.5" | The words take the card's own figure |
+| 459 | 74 | Rankings by runs and wickets, the match-by-match table: The browser's own date box: "12/24/2029", opening on today's real date | The site's own calendar ("24 Dec 2029"), with a year at a time over long careers |
+| 460 | 66 | A player's best place in the order: "over a longer run, no. 5 (−62%)" with "no. 2: −61%" beside it | Two places level to a tenth were ordered by innings and runs: now they're level only when they read the same |
+| 461 | 61 | Records, who held it: "Most wickets in a season" began with a bowler's 0 | Nothing is nobody's record, in any of the lists; the site's own number check follows the same rule (it would have called them missing) |
+| 462 | 61 | Stat by stat, several formats together: "113 behind" under "+117%" with a leader on "3.3×" | The gap in the leader's own words: "1.1× behind", "42% behind" |
+| 463 | 61 | Teams by runs and wickets, up to an early day: A comparison "with the usual side of several competitions" when only one had begun | Only the competitions with a match by that day count as several |
+| 464 | 61 | Stat by stat and Compare, runs added with formats together: "+78 runs added, 3.4× of a usual innings" | A share of a usual innings isn't so many times one: "+240% of a usual innings" |
+| 465 | 61 | Stat by stat, four boxes and every innings: "0 wickets, −100% on the usual", "the 1 bowler with" | "no wickets", "the only bowler with" |
+| 466 | 56 | A match's win chance and its excitement: The winner's lowest point "1% at 7/2" in one and "1% at 76/3" in the other, and on Windows sometimes the other way round | Level to the last bits: one rule now, the last of the lowest points (they came back from there) |
+| 467 | 61 | The title race: A side "out" three days before it played the final, when a scorecard is missing from the table | A side that played on was never out before it; with the final on the cards the league's last day has the sides that did go on |
 
 Counters' own mistakes in the same runs (seeds 64733–64756): two innings of a match with a third-wicket stand of 63 each, "Trinidad & Tobago Stars" taken for a pair, "the last match" of a list of one, a chance rounded twice, Home or Away picked.
 

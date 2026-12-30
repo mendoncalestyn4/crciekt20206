@@ -25,10 +25,11 @@ export function ThreeActs({ l }: { l: StoryLookT }) {
     <div data-chart className="acts">{a.acts.map((x, i) => { const n = x.seasons.length; return (
       <div className="act" key={x.act} style={{ ["--c" as string]: c[x.act], ["--c-ink" as string]: inkOn(c[x.act]!), flex: `${n} ${n} ${Math.max(236, 150 + 34 * n)}px` } as CSSProperties}>
         <div className="act-h"><span><small>{["Act one", "Act two", "Act three"][i]}</small><b className="pn">{x.name}</b></span><em>{l.rows[x.seasons[0]!]!.season}{n > 1 ? ` to ${l.rows[x.seasons[n - 1]!]!.season}` : ""}</em></div>
-        <div className="act-b">{x.seasons.map((k) => { const r = l.rows[k]!; return (
+        <div className="act-b">{x.seasons.map((k) => { const r = l.rows[k]!, h = Math.max(14, (r.value / most) * 150); return (
           <div className="act-c" key={r.season} title={`${r.season}: ${said(l, r.value)} ${l.unit} in ${plural(r.matches, "match", "matches")}${r.place ? `, ${ord(r.place)} of ${r.of} ${l.who}` : ""}`}>
             {r.place === 1 && <Crown px={25} />}<span className={`act-p${r.place && r.place <= a.top ? " on" : ""}`}>{r.place ? ord(r.place) : "–"}</span>
-            <i style={{ height: `${Math.max(14, (r.value / most) * 150)}px` }}>{said(l, r.value)}</i><span className="pn act-s">{short(r.season, n)}</span></div>); })}</div>
+            {/* (a column too short to hold its figure has it on top: "16" was cut in half, 30 December) */}
+            {h < 30 && <b className="nm act-v">{said(l, r.value)}</b>}<i style={{ height: `${h}px` }}>{h < 30 ? "" : said(l, r.value)}</i><span className="pn act-s">{short(r.season, n)}</span></div>); })}</div>
         <div className="act-f"><span><b className="nm">{said(l, x.value)}</b><small>{l.unit}</small></span>
           {x.act === "top" && n > 2 && <span className="end"><b className="nm">{x.at_top} of {n}</b><small>seasons in {a.top_said} {l.here}</small></span>}</div>
         <div className="act-w">{plural(x.matches, "match", "matches")} · best <MatchLink id={x.best.id} className="lk">{said(l, x.best.value)} v {x.best.opp}</MatchLink></div></div>); })}</div>
@@ -48,6 +49,7 @@ export function ImpactRank({ l }: { l: StoryLookT }) {
           <div className="ir-t" style={{ height: high + 74 }}>
             <u style={{ bottom: y(r.usual) }} />
             {r.place === 1 && <Crown px={30} />}<span className={`ir-d ${tone(r.place)}`}>{r.place ? ord(r.place) : "–"}</span>
+            {y(r.value) <= 34 && cw > 38 && <b className="nm ir-v">{said(l, r.value)}</b>}
             <i className={r.value >= r.usual ? "hi" : ""} style={{ height: Math.max(8, y(r.value)), width: Math.min(66, cw - (wide ? 24 : 8)) }}>{y(r.value) > 34 && cw > 38 ? said(l, r.value) : ""}</i></div>
           <span className="pn ir-s">{short(r.season, cw < 60 ? 9 : cw < 92 ? 6 : 1)}</span><small>{wide ? `${r.won} of ${r.matches} won` : `${r.won}/${r.matches}`}</small></div>))}</div>
       <div className="legend"><span><u className="ir-u" />{l.usual_said}{l.several ? " (100%)" : `, ${f0(l.usual)}`}</span><span><i className="ir-d p1" />first</span><span><i className="ir-d p3" />2nd or 3rd</span><span><i className="ir-d p10" />in the top ten of all {l.who}</span></div>

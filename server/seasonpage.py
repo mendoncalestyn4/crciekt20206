@@ -405,7 +405,7 @@ def _progress(career, team, only=None) -> dict:
         pct = min(len(g) / full * 100, 100) if full else None
         rows.append(dict(name=f"{shown_name(g.section.iloc[0], event)} {season}", event=str(event), season=str(season),
                          played=("all " if len(g) > 1 else "") + counted(len(g), "match", "matches") if stage.startswith("Finished") else f"{len(g)} of about {counted(full, 'match')}" if full else f"{len(g)} match{'es' if len(g) != 1 else ''} so far",
-                         pct=None if pct is None else round(pct, 1), stage=stage, leader=leader))
+                         pct=None if pct is None else round(pct, 6), stage=stage, leader=leader))
     rows.sort(key=lambda r: (-int(str(r["season"])[:4]), r["name"]))
     if not rows:
         return dict(none="No competitions running" + ("" if team == ALL else f" with {team}") + (f" in {SG.listed(list(only))}" if only else "") + ".", rows=[])

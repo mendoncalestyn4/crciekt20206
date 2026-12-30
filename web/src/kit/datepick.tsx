@@ -27,19 +27,26 @@ export function dayAfter(iso: string) {
   const k = monthOf(iso), d = Number(iso.slice(8, 10));
   return d < daysIn(k) ? isoOf(k, d + 1) : isoOf(k + 1, 1);
 }
+/** The first day of a month written "Jan 2030" (an empty one, or one that can't be read: "") */
+export function fromWords(month: string) {
+  const m = /^\s*([A-Za-z]{3})[a-z]*\s+(\d{4})\s*$/.exec(month), k = m ? SHORT.findIndex((s) => s.toLowerCase() === m[1]!.toLowerCase()) : -1;
+  return k < 0 ? "" : `${m![2]}-${pad(k + 1)}-01`;
+}
 /** "12 Feb 2031" */
 export function said(iso: string) {
   return `${Number(iso.slice(8, 10))} ${SHORT[Number(iso.slice(5, 7)) - 1]} ${iso.slice(0, 4)}`;
 }
 
-export function DatePick({ value, min, max, open, label, onChange }: {
-  value: string; min: string; max: string; open: string; label: string; onChange: (v: string) => void;
+/** `must`: a day is always picked (no "Clear"). Where the days reach over more than a year, « and » go a year at a time. */
+export function DatePick({ value, min, max, open, label, onChange, must = false, id }: {
+  value: string; min: string; max: string; open: string; label: string; onChange: (v: string) => void; must?: boolean; id?: string;
 }) {
   const [shown, setShown] = useState(false);
   // a date already picked outside the months allowed (an older schedule) is still shown, and its month allowed
   const lo = Math.min(monthOf(min), value ? monthOf(value) : Infinity);
   const hi = Math.max(monthOf(max), value ? monthOf(value) : -Infinity);
   const [at, setAt] = useState(monthOf(value || open));
+  const years = hi - lo > 12, step = (k: number) => setAt(Math.min(hi, Math.max(lo, at + k)));
   const box = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (!shown) return;
@@ -53,13 +60,15 @@ export function DatePick({ value, min, max, open, label, onChange }: {
   const first = (new Date(Math.floor(at / 12), at % 12, 1).getDay() + 6) % 7;
   return (
     <div className="dp" ref={box}>
-      <button type="button" className={`dp-btn${value ? "" : " unset"}`} aria-label={label} aria-expanded={shown}
+      <button type="button" id={id} className={`dp-btn${value ? "" : " unset"}`} aria-label={value ? `${label}: ${said(value)}` : label} aria-expanded={shown}
         onClick={() => setShown(!shown)}>{value ? said(value) : "Pick a date"} <span aria-hidden>📅</span></button>
       {shown && <div className="dp-pop" ref={keepIn} role="dialog" aria-label={label}>
         <div className="dp-h">
-          <button type="button" className="btn quiet sm" aria-label="Month before" disabled={at <= lo} onClick={() => setAt(at - 1)}>‹</button>
-          <b>{MONTHS[at % 12]} {Math.floor(at / 12)}</b>
-          <button type="button" className="btn quiet sm" aria-label="Month after" disabled={at >= hi} onClick={() => setAt(at + 1)}>›</button>
+          <span>{years && <button type="button" className="btn quiet sm" aria-label="Year before" disabled={at <= lo} onClick={() => step(-12)}>«</button>}
+            <button type="button" className="btn quiet sm" aria-label="Month before" disabled={at <= lo} onClick={() => step(-1)}>‹</button></span>
+          <b>{(years ? SHORT : MONTHS)[at % 12]} {Math.floor(at / 12)}</b>
+          <span><button type="button" className="btn quiet sm" aria-label="Month after" disabled={at >= hi} onClick={() => step(1)}>›</button>
+            {years && <button type="button" className="btn quiet sm" aria-label="Year after" disabled={at >= hi} onClick={() => step(12)}>»</button>}</span>
         </div>
         <div className="dp-g">{DAYS.map((d) => <span key={d} className="dn">{d.slice(0, 2)}</span>)}
           {Array.from({ length: first }, (_, k) => <span key={`e${k}`} />)}
@@ -68,7 +77,7 @@ export function DatePick({ value, min, max, open, label, onChange }: {
             return <button type="button" key={day} className={`dp-d${day === value ? " on" : ""}`} disabled={!ok}
               aria-label={said(day)} onClick={() => { onChange(day); setShown(false); }}>{k + 1}</button>;
           })}</div>
-        {value && <div className="dp-f"><button type="button" className="btn quiet sm" onClick={() => { onChange(""); setShown(false); }}>Clear (don't know)</button></div>}
+        {value && !must && <div className="dp-f"><button type="button" className="btn quiet sm" onClick={() => { onChange(""); setShown(false); }}>Clear (don't know)</button></div>}
       </div>}
     </div>
   );

@@ -203,11 +203,11 @@ def test_the_strength_board_and_the_chance_by_hand(two_years):
     b = RL.strength_board(two_years, "ODIs", ["India"])
     assert [r["team"] for r in b["rows"]] == list(elo.team) and b["own"] == "India"
     me = next(r for r in b["rows"] if r["mine"])
-    assert me["road"][0] == 1500 and me["road"][1:] == [round(v, 1) for v in hist[hist.team == "India"].after] and me["last"] == ["W", "L", "W", "L", "W"][-5:] or me["last"]
+    assert me["road"][0] == 1500 and me["road"][1:] == [round(v, 6) for v in hist[hist.team == "India"].after] and me["last"] == ["W", "L", "W", "L", "W"][-5:] or me["last"]
     c = RL.chances(two_years, ["ODIs", "Nowhere"], "India")
     s = R.chance_scale(two_years, "ODIs")["scale"]
     mine = float(elo.elo[elo.team == "India"].iloc[0])
-    assert {r["team"]: r["pct"] for r in c["sections"][0]["rows"]} == {t: round(100 / (1 + 10 ** (-s * (mine - e) / 400)), 1) for t, e in zip(elo.team, elo.elo) if t != "India"}
+    assert {r["team"]: r["pct"] for r in c["sections"][0]["rows"]} == {t: round(100 / (1 + 10 ** (-s * (mine - e) / 400)), 6) for t, e in zip(elo.team, elo.elo) if t != "India"}
     assert RL.chances(two_years, ["ODIs"], "Peru") is None
 
 
@@ -706,8 +706,8 @@ def test_win_the_toss_bat_or_bowl_by_hand(tosses):
     ids = _toss_ids(tosses)
     d = TL.rings(tosses, "T20Is", "India", ids, SG.bat_first(tosses, "India", ids))
     a, b = d["halves"]
-    assert (a["name"], a["record"], a["n"], a["pct"], a["usual"]) == ("Batting first", "2–1", 3, 66.7, 71.4)      # (five of the seven were won batting first)
-    assert (b["name"], b["record"], b["n"], b["pct"], b["usual"]) == ("Chasing", "1–2", 3, 33.3, 28.6)
+    assert (a["name"], a["record"], a["n"], round(a["pct"], 1), round(a["usual"], 1)) == ("Batting first", "2–1", 3, 66.7, 71.4)      # (five of the seven were won batting first)
+    assert (b["name"], b["record"], b["n"], round(b["pct"], 1), round(b["usual"], 1)) == ("Chasing", "1–2", 3, 33.3, 28.6)
     assert [(r["id"], r["o"], r["total"], r["word"]) for r in a["rows"]] == [("t5", "L", 155, "made"), ("t2", "W", 162, "made"), ("t1", "W", 180, "made")]
     assert [(r["id"], r["o"], r["total"], r["word"]) for r in b["rows"]] == [("t6", "L", 191, "needed"), ("t4", "W", 134, "needed"), ("t3", "L", 172, "needed")]          # (one more than was set)
     assert {f["label"]: f["score"] for f in a["facts"] + b["facts"]} == {"Lowest total defended": 162, "Highest total they lost with": 155, "Highest total chased down": 133, "Lowest total they failed to chase": 171}
@@ -717,7 +717,7 @@ def test_win_the_toss_bat_or_bowl_by_hand(tosses):
 def test_you_and_the_usual_side_by_hand(tosses):
     from server import tosslook as TL
     d = TL.beside_usual(tosses, _toss_ids(tosses), "India", ["England", "India", "Kenya"], "T20Is")
-    assert [(h["name"], h["won"], h["of"], h["pct"], h["usual"], h["games"]) for h in d["halves"]] == [("Batting first", 2, 3, 66.7, 71.4, 7), ("Chasing", 1, 3, 33.3, 28.6, 7)]
+    assert [(h["name"], h["won"], h["of"], round(h["pct"], 1), round(h["usual"], 1), h["games"]) for h in d["halves"]] == [("Batting first", 2, 3, 66.7, 71.4, 7), ("Chasing", 1, 3, 33.3, 28.6, 7)]
     assert d["verdict"] == dict(do="Bat first", way="first", line="67% batting first, 33% chasing", sure="only a lean: 6 matches")
     assert d["tell"] == "India are behind the usual side batting first and better than the usual side chasing. Everybody together does better batting first: 71% against 29%, over 7 matches."
 

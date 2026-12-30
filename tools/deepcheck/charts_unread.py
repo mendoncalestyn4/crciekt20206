@@ -258,7 +258,11 @@ def list_(look, got):
     first = r[0]["value"]
     for x in r:
         if x.get("behind") is not None:
-            look.eq(f"{x['player']}: how far behind", num(x["behind"]), abs(num(first) - num(x["value"])), by=1.01 if num(x["behind"]) == int(num(x["behind"])) else 0.11)          # (each rounded on its own first)
+            b = x["behind"] or "0"
+            gap, by = (num(b[:-1]) * 100, 10.1) if b.endswith("×") else (num(b.rstrip("%")), 10.1 if b == "0" and "×" in x["text"] else 5.2 if b.endswith("%") and "×" in r[0]["text"] + x["text"] else 1.01 if num(b.rstrip("%")) == int(num(b.rstrip("%"))) else 0.11)
+            look.eq(f"{x['player']}: how far behind", gap, abs(num(first) - num(x["value"])), by=by)          # (each rounded on its own first)
+            look.eq(f"{x['player']}: level or not", x["behind"] == "", x["text"] == r[0]["text"])
+            look.eq(f"{x['player']}: the gap in the leader's own words", b == "0" or b.endswith("×") == r[0]["text"].endswith("×"), True)
     shown = got["bars"].get("shows") or ""
     if g := re.match(r"Top: (.+?) with (.+?)\. ([\d,]+) players qualify", shown):
         look.eq("the words: who is top", g[1] in {x["player"] for x in r if x["value"] == first} or "," in g[1] or " and " in g[1], True)

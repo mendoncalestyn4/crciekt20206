@@ -255,14 +255,14 @@ export const three = (x: { is_?: string; best?: string; best_label?: string; bes
 
 /** A part's three lines; a "Who's best" that names one match (`best_id`) opens it when clicked. */
 export function Explain({ is_, best, best_label, best_id, shows, for_, luck }: { is_?: ReactNode; best?: ReactNode; best_label?: string;
-  best_id?: string; shows?: ReactNode; for_: ReactNode; luck?: LuckMark | null }) {
+  best_id?: string; shows?: ReactNode; for_?: ReactNode; luck?: LuckMark | null }) {
   const top = best ?? shows;
   return (
     <div className="explain">
       {is_ ? <div><b>What it is:</b> <T>{is_}</T></div> : null}
       {top ? <div><b>{best_label ?? (best != null ? "Who's best" : "What it shows")}:</b> {best != null && best_id
         ? <MatchLink id={best_id} className="lk"><T>{top}</T></MatchLink> : <T>{top}</T>}<Luck m={luck} /></div> : null}
-      <div><b>What it's for:</b> {for_}</div></div>
+      {for_ ? <div><b>What it's for:</b> {for_}</div> : null}</div>
   );
 }
 

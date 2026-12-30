@@ -237,7 +237,7 @@ def strength_board(career, sec: str, mine: list[str], picked=()) -> dict | None:
     for i, r in enumerate(elo.itertuples(), start=1):
         g = of[r.team]
         road = [R.ELO_START, *g.after.tail(GAMES).tolist()] if len(g) <= GAMES else g.after.tail(GAMES).tolist()
-        rows.append(dict(rank=i, team=r.team, elo=round(float(r.elo), 1), peak=round(float(r.peak), 1), at_peak=round(float(r.peak)) == round(float(r.elo)), played=int(r.played), road=[round(float(x), 1) for x in road], last=result(g.tail(5), r.team),
+        rows.append(dict(rank=i, team=r.team, elo=round(float(r.elo), 6), peak=round(float(r.peak), 6), at_peak=round(float(r.peak)) == round(float(r.elo)), played=int(r.played), road=[round(float(x), 6) for x in road], last=result(g.tail(5), r.team),
                          ids=[str(x) for x in g.tail(5).match_id], mine=r.team == own, follow=r.team in set(picked)))
     say = []
     a, b = rows[0], rows[1] if len(rows) > 1 else None
@@ -267,7 +267,7 @@ def chances(career, ticked: list[str], team: str) -> dict | None:
             continue
         scale = R.chance_scale(career, sec)["scale"]
         mine = float(elo.elo[elo.team == team].iloc[0])
-        rows = [dict(team=r.team, pct=round(100 * R.win_chance(mine, float(r.elo), scale), 1), elo=round(float(r.elo)), rank=int(i)) for i, r in zip(elo.index, elo.itertuples()) if r.team != team]
+        rows = [dict(team=r.team, pct=round(100 * R.win_chance(mine, float(r.elo), scale), 6), elo=round(float(r.elo)), rank=int(i)) for i, r in zip(elo.index, elo.itertuples()) if r.team != team]
         rows.sort(key=lambda r: (r["pct"], r["team"]))
         out.append(dict(section=sec, rows=rows, elo=round(mine), rank=int(elo.index[elo.team == team][0]), of=len(elo), harder=sum(round(r["pct"]) < 50 for r in rows), level=sum(round(r["pct"]) == 50 for r in rows)))
     if not out:

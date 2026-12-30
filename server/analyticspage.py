@@ -108,7 +108,7 @@ def _rae(career, ids, where, several=False) -> dict:
                         f"{t0.player}, {signed_num(t0.above)} ({counted(t0.runs, 'run')} against {num(round(t0.expected))} expected, {on_usual(edge)})",
                         "Fair credit for batting position: a no. 7 who makes 30 coming in at 5 down has done more than an "
                         "opener making 30 at 0 for 0. " + spots, best_label="Most above expected")
-    bars = dict(rows=[dict(label=r.player, value=round(float(r.worth if several else r.above), 1), text=signed_num(r.worth if several else r.above),
+    bars = dict(rows=[dict(label=r.player, value=round(float(r.worth if several else r.above), 6), text=signed_num(r.worth if several else r.above),
                            note=f"{counted(r.runs, 'run')} in {r.innings} innings, {num(round(r.expected))} expected · usually bats {r.usual_position}")
                       for r in top.itertuples()], **says)
     rows = [[r.player, r.team, int(r.innings), int(r.runs), num(round(r.expected)), signed_num(r.above), signed_num(r.per_innings, 1), *([signed_num(r.worth, 1)] if several else [])]
@@ -150,7 +150,7 @@ def _what_wins(career, ids, where, several=False) -> dict:
     if ww.empty:
         return dict(wins_none="No finished games yet.")
     top, low = ww.iloc[0], ww.iloc[-1]
-    return dict(wins=dict(rows=[dict(label=r.measure, value=round(float(r.won_pct), 1), text=f"{r.won_pct:.0f}%",
+    return dict(wins=dict(rows=[dict(label=r.measure, value=round(float(r.won_pct), 6), text=f"{r.won_pct:.0f}%",
                                      note=_n(int(r.games), "game")) for r in ww.itertuples()],
                           reference=50, **SG.lines(
                               f"The share of games in {where} won by the side that did more of each thing (games level on "

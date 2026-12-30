@@ -8,10 +8,9 @@ import numpy as np
 from ccstats import comparelook as CL
 from ccstats import deep as D
 from ccstats import leaders as L
-from ccstats.stats import as_read, counted, on_usual, plain, signed_num
+from ccstats.stats import as_read, counted, on_usual, plain, signed_num, signed_pct
 
 from . import styleguide as SG
-from .teamlook import step
 
 COUNTED = 10           # fewer than this of something counted (hundreds, ducks) and the round is never "the clearest" or "the closest"
 ROUNDS = {"start": ("The start", "first {n} innings"), "peak": ("The peak", "best {n} in a row"), "now": ("Now", "last {n} innings")}
@@ -31,7 +30,7 @@ def fight(career, scope, stats, rows, chosen: list[str], one: bool, disc: str, w
         if st.signed:
             each = L.an_innings(career, scope, disc)
             vals = {p: float(each.get(p, np.nan)) for p in chosen}
-            shown, low, dec = {p: signed_num(v, 1) if one else "–" if not np.isfinite(v) else step(v) for p, v in vals.items()}, False, 1 if one else 0
+            shown, low, dec = {p: signed_num(v, 1) if one else "–" if not np.isfinite(v) else signed_pct(v) for p, v in vals.items()}, False, 1 if one else 0          # (a share of a usual innings, not so many times one)
             small = {p: f"{signed_num(v)} in all" if np.isfinite(v) else "" for p, v in raw.items()}
             label = f"{label} an innings"
             usual = (f"against the usual {'batter in their place' if disc == 'Batting' else 'bowler'}" if one else "% of a usual innings in each")

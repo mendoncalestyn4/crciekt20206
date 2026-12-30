@@ -1044,6 +1044,9 @@ table.fxt td :is(img, .lgslot) { vertical-align: middle; flex: none; } table.fxt
 .dp-d.on { background: var(--led); color: var(--page); }
 .dp-d:disabled { opacity: .25; cursor: default; background: transparent; }
 .dp-f { margin-top: 8px; text-align: right; }
+.dp-h > span { display: flex; gap: 4px; }
+.tablewrap:has(.dp-pop) { padding-bottom: 330px; }   /* (the calendar opens under its row: the last rows' was cut off by the table's own edge) */
+table.fxedit .dp-btn { min-width: 158px; padding: 6px 8px; font-size: 15px; }
 pre.ex { font: 400 15px/1.5 ui-monospace, Consolas, monospace; background: var(--page); border: 1px solid var(--edge); border-radius: 10px;
   padding: 10px 14px; color: var(--soft); margin: 8px 0; }
 textarea.typed { width: 100%; font: 400 16px/1.5 Inter; background: var(--page); color: var(--ink); border: 1px solid var(--edge);

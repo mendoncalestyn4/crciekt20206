@@ -8,7 +8,7 @@ import { get, type CalBar, type CalMonth, type GridT, type HowSureT, type Outcom
 import { Drop, Explain, FormatTicks, Lamps, Logo, MatchLink, Missing, Pick, three, Tile } from "../kit/base";
 import { HowSure, MonthCard, SeasonBar, SeriesScenes, Surprises } from "../kit/seasonlook";
 import { RoadAhead } from "../kit/seasonboards";
-import { DatePick, dayAfter, endOfNextMonth, firstOf } from "../kit/datepick";
+import { DatePick, dayAfter, endOfNextMonth, firstOf, fromWords } from "../kit/datepick";
 import { Even, widest } from "../kit/even";
 import { Grid, Md, WordIn } from "../kit/teams";
 import { useReady } from "../ready";
@@ -469,7 +469,7 @@ function TableEditor({ b, run, busy, y }: { b: Change; run: Run; busy: boolean; 
               <td><input className="typed num" type="number" min={0} max={20} value={r.no} title="1 for the 1st Test, 2 for the 2nd …" onChange={(e) => edit(i, "no", e.target.value)} /></td>
               <td><select className="typed" value={r.venue} onChange={(e) => edit(i, "venue", e.target.value)}>{["home", "away", "neutral", ""].map((o) => <option key={o} value={o}>{o}</option>)}</select></td>
               <td><input className="typed" value={r.month} placeholder={`e.g. Jan ${y}`} onChange={(e) => edit(i, "month", e.target.value)} /></td>
-              <td><input className="typed" type="date" value={r.date} title="Only if you know it" onChange={(e) => edit(i, "date", e.target.value)} /></td>
+              <td><DatePick value={r.date} min={`${y - 3}-01-01`} max={`${y + 5}-12-31`} open={fromWords(r.month) || `${y}-01-01`} label={`Date of ${r.series || "this match"}${r.no ? `, match ${r.no}` : ""} (only if you know it)`} onChange={(v) => edit(i, "date", v)} /></td>
               <td><input className="typed num" type="number" min={0} max={20} value={r.games} onChange={(e) => edit(i, "games", e.target.value)} /></td>
               <td><button className="btn quiet sm" aria-label="Delete this row" onClick={() => setGone(new Set([...gone, i]))}>✕</button></td>
             </tr>))}</tbody></table></div>

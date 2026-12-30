@@ -198,7 +198,7 @@ def test_the_podium_places_gaps_and_badges(career):
             assert [r["value"] for r in rows] == sorted((r["value"] for r in rows), reverse=True)
             for r in rows:
                 assert r["value"] == totals[r["player"]] and r["place"] == 1 + sum(x["value"] > r["value"] for x in rows)
-                assert r["behind"] == f"{int(rows[0]['value'] - r['value']):,}"
+                assert r["behind"] == (f"{int(rows[0]['value'] - r['value']):,}" if r["value"] < rows[0]["value"] else "")
                 mine = career.batting[career.batting.match_id.isin(ids) & (career.batting.player == r["player"])]
                 order = mine.assign(d=mine.match_id.map(m.set_index("match_id").date)).sort_values(["d", "match_id"])
                 assert r["badge"] == order.team.iloc[-1]

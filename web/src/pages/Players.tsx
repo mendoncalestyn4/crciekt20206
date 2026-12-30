@@ -324,7 +324,7 @@ export function PlayerView() {
             <table className="c"><thead><tr><th /><th className="r">Spells</th><th className="r">Wkts</th><th className="r">Econ</th><th className="r">Maidens per 10 overs</th></tr></thead>
               <tbody>{ww.rows.map((r) => <tr key={r.label} data-parts={r.parts ? JSON.stringify(r.parts) : undefined}><td><Name p={r.label} px={19} /></td><td className="r"><span className="tn dimn">{r.spells}</span></td>
                 <td className="r"><span className="tn">{thou(r.wickets)}</span></td><td className="r"><span className="tn">{r.economy}</span></td><td className="r"><span className="tn dimn">{r.maidens}</span></td></tr>)}</tbody></table>
-            {ww.shows && <Explain shows={ww.shows} for_={ww.for_ ?? ""} />}</Box>)}
+            {ww.shows && <Explain shows={ww.shows} for_={ww.for_} />}</Box>)}
           {lift && breaker}
           <Box span={12} title={`Every season in ${d.section}`} right="the same columns as the table at the top" note={NP.seasonTableNote()}><RecordTable t={w.season_table} /></Box>
           {per(d.each?.bowl_innings, d.bowl_innings, (x, sfx) => <InningsTile x={x} sfx={sfx} />)}

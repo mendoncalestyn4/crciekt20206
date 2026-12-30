@@ -72,7 +72,7 @@ def rings(career, sec: str, team: str, ids, bf: dict) -> dict:
         fact = lambda label, b: dict(label=label, score=b["score"], opp=b["opp"], date=b["date"]) if b else None          # noqa: E731
         facts = ([fact("Lowest total defended", bf.get("lowest_defended")), fact("Highest total they lost with", bf.get("highest_lost"))] if mine else
                  [fact("Highest total chased down", bf.get("highest_chased")), fact("Lowest total they failed to chase", bf.get("lowest_missed"))])
-        halves.append(dict(key=k, name=name, pct=None if not me["decided"] else round(me["win_pct"], 1), usual=None if not all_["decided"] else round(all_["win_pct"], 1),
+        halves.append(dict(key=k, name=name, pct=None if not me["decided"] else round(me["win_pct"], 6), usual=None if not all_["decided"] else round(all_["win_pct"], 6),
                            record=record(me["won"], me["lost"], me["drawn"], multi), n=me["decided"], rows=rows, facts=[f for f in facts if f]))
     a, b = halves
     v = verdict((own[0]["won"], own[0]["decided"]), (own[1]["won"], own[1]["decided"]), multi)
@@ -107,7 +107,7 @@ def beside_usual(career, ids, team: str, teams: list[str], where: str) -> dict |
         won, n = (sum(p[1][i][k] for p in parts) for k in ("won", "decided"))
         use = [(p[1][i]["decided"] if several else 1, p[2][i]["win_pct"], p[2][i]["decided"]) for p in parts if p[2][i]["decided"]]
         w = sum(x[0] for x in use)
-        out.append(dict(name=name, won=won, of=n, pct=None if not n else round(won / n * 100, 1), usual=None if not w else round(sum(a * b for a, b, _ in use) / w, 1), games=sum(x[2] for x in use)))
+        out.append(dict(name=name, won=won, of=n, pct=None if not n else round(won / n * 100, 6), usual=None if not w else round(sum(a * b for a, b, _ in use) / w, 6), games=sum(x[2] for x in use)))
     a, b = out
     v = verdict((a["won"], a["of"]), (b["won"], b["of"]), multi or several)
     say, word = [], {1: "better than the usual side", 0: "level with the usual side", -1: "behind the usual side"}
@@ -162,7 +162,7 @@ def should(career, sec: str, team: str) -> dict | None:
     for r in SG.in_played_order(career, [dict(id=x.match_id, date=x.date, win=float(x.win), draw=float(x.draw), lose=float(x.lose)) for x in d.itertuples()])[::-1]:
         x = rs[r["id"]]
         a, b = round(r["win"]), round(r["lose"])
-        rows.append(dict(id=r["id"], date=x["date"], opp=x["opp"], o=x["outcome"], win=round(r["win"], 1), draw=round(r["draw"], 1), text=f"{r['win']:.0f}%", how=re.sub(r"^(won|lost) ", "", how(x)),
+        rows.append(dict(id=r["id"], date=x["date"], opp=x["opp"], o=x["outcome"], win=round(r["win"], 6), draw=round(r["draw"], 6), text=f"{r['win']:.0f}%", how=re.sub(r"^(won|lost) ", "", how(x)),
                          tag="a let-down" if a > b and x["outcome"] == "L" else "a good one" if a < b and x["outcome"] == "W" else ""))
     due, won = sum(float(x) for x in d.win) / 100, sum(r["o"] == "W" for r in rows)
     down, up = sum(r["tag"] == "a let-down" for r in rows), sum(r["tag"] == "a good one" for r in rows)

@@ -2,13 +2,13 @@
 // picked on 23 December are in leaderlook.tsx.
 import { useMemo } from "react";
 import type { SbsBar } from "../api";
-import { ab, fx } from "../format";
+import { ab, fx, rnd } from "../format";
 import { useTheme } from "../theme";
 import { alpha, nameRoom, useWidth } from "./charts";
 import { EChart, type Option } from "./EChart";
 import { look, ts } from "./look";
 
-const show = (v: number, d: number) => (d ? fx(v, d) : Math.round(v).toLocaleString("en-GB"));
+const show = (v: number, d: number) => (d ? fx(v, d) : rnd(v).toLocaleString("en-GB"));
 
 /** One bar per player, best (or worst) first; the player you looked for lit in gold; the average as a dashed line. */
 export function RankBars({ rows, reference, decimals, best }: { rows: SbsBar[]; reference: number | null; decimals: number; best: boolean }) {

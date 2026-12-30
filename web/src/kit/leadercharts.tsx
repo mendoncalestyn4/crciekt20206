@@ -2,14 +2,14 @@
 // race (15A).
 import { useState } from "react";
 import type { RankRaceT, SbsBar } from "../api";
-import { fx, ord } from "../format";
+import { fx, ord, rnd } from "../format";
 import { asWords, useTheme } from "../theme";
 import { Logo, Num, PName } from "./base";
 import { alpha, useWidth } from "./charts";
 import { NUMF, sc } from "./look";
 import { useFonts, wide } from "./measure";
 
-const show = (v: number, d: number) => (d ? fx(v, d) : Math.round(v).toLocaleString("en-GB"));
+const show = (v: number, d: number) => (d ? fx(v, d) : rnd(v).toLocaleString("en-GB"));
 const BLOCK: Record<number, number> = { 1: 214, 2: 160, 3: 122 };
 
 /** Chart 13: the best three on a podium (level ones on the same step), everyone else beside it with how far they are
@@ -33,7 +33,7 @@ export function Podium({ rows, reference, decimals }: { rows: SbsBar[]; referenc
       {rest.length > 0 && <div className="pod-l"><div className="k3">Still chasing</div>
         <div className={rest.length > 7 ? "cols" : ""}>{rest.map((r) => (
           <div className={`pod-r${r.hi ? " hi" : ""}`} key={r.player}><i>{r.place}</i><Logo team={r.badge ?? r.team} size={36} room={rest.map((x) => x.badge ?? x.team)} />
-            <span><PName p={r.player} px={17} /><small>{Number(r.behind?.replace(/,/g, "")) ? `${r.behind} behind` : "level with the leader"}</small></span><b>{r.text}</b></div>))}</div></div>}
+            <span><PName p={r.player} px={17} /><small>{r.behind ? `${r.behind} behind` : "level with the leader"}</small></span><b>{r.text}</b></div>))}</div></div>}
       {reference != null && <div className="pod-a">The average player here: <b>{show(reference, Math.max(decimals, 1))}</b></div>}
     </div>
   );

@@ -30,9 +30,9 @@ NUMBER = {1: "a", 2: "two", 3: "three", 4: "four", 5: "five", 6: "six", 7: "seve
 def share(points: pd.DataFrame, multi: bool) -> list[float | None]:
     """The tug-of-war number at every point of winprob.line_points (a draw, or a tie, counts half over several days)."""
     if not multi:
-        return [None if pd.isna(w) else float(w) for w in points.W]
+        return [None if pd.isna(w) else round(float(w), 6) for w in points.W]          # (level is level on any computer)
     half = points.D.fillna(0) + points["T"].fillna(0)
-    return [None if pd.isna(w) else float(w) + float(d) / 2 for w, d in zip(points.W, half)]
+    return [None if pd.isna(w) else round(float(w) + float(d) / 2, 6) for w, d in zip(points.W, half)]
 
 
 def _turns(v: list[float], idx: list[int], least: float) -> list[int]:
@@ -233,7 +233,7 @@ def chapters(points: pd.DataFrame, line: pd.DataFrame, innings: pd.DataFrame, st
                 title = first_new("{t} hit back" if out and out[-1]["gain"] == X else "{t} take charge", "{t} chip away", "{t} keep at it", "{t} turn it round")
                 words = f"{runs:,} more{for_}: {done}"
         out.append(dict(a=a, b=b, no=k, side=side, gain=gained if side else "", title=title, team=gained, batting=X, words=words,
-                        before=round(v[a], 1), after=round(v[b], 1), swing=False))
+                        before=round(v[a], 6), after=round(v[b], 6), swing=False))
     at = len(points) - 1 if swing_at == THE_END else next((q for q, lab in enumerate(points.label.tolist()) if lab == swing_at), None) if swing_at else None
     for c in out:
         c["swing"] = at is not None and c["a"] < at <= c["b"]

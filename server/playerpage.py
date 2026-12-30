@@ -1510,7 +1510,8 @@ def _bowl_rules(career, player, section, season, ids, spells, kind) -> dict:
     ww = PD.with_without(career, ids, player)
     a, b = ww["with"], ww["without"]
     test = ww["kind"] == "multi"
-    shows = for_ = ""
+    shows = ""
+    for_ = "Tells a strike bowler from a containing one, so you know who to bowl when you must stop the runs." + (" In Tests, maidens show the control too." if test else "")
     if min(a["spells"], b["spells"]) < FEW_SPELLS:
         shows = f"Too few spells yet to say which kind they are: {FEW_SPELLS} with a wicket and {FEW_SPELLS} without are needed." if a["spells"] + b["spells"] else ""
     elif np.isfinite(a["economy"]) and np.isfinite(b["economy"]) and a["economy"]:
@@ -1518,8 +1519,6 @@ def _bowl_rules(career, player, section, season, ids, spells, kind) -> dict:
         word = ("a strike bowler: when the wickets don't come, the runs do" if d > 15 else
                 "a container: tight whether or not the wickets come" if d < 5 else "in between")
         shows = f"Economy {fmt(a['economy'], 2)} in spells with a wicket, {fmt(b['economy'], 2)} without ({signed_pct(d)}): {word}."
-        for_ = ("Tells a strike bowler from a containing one, so you know who to bowl when you must stop the runs."
-                + (" In Tests, maidens show the control too." if test else ""))
     out["with_without"] = dict(rows=[dict(label="Took a wicket", spells=a["spells"], wickets=a["wickets"], economy=fmt(a["economy"], 2),
                                           maidens=fmt(a["maidens_per_10"], 1) if test else "–",
                                           parts=dict(bruns=a["runs"], bballs=a["balls"], wkts=a["wickets"], binns=a["spells"])),

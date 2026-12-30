@@ -150,7 +150,7 @@ def whole_match(career, ids) -> dict:
         low = at = None
         if won in ("W", "L"):
             y = x if won == "W" else 100 - x
-            i = int(np.argmin(y))
+            i = W.last_low(y)
             low, j = float(y[i]), a + i
             again = "2nd " if names[j] in names[a:j][no[a:j] < no[j]] else ""
             at = f"the start of {poss(names[j])} {again}innings" if not wk[j] else f"{names[j]} {sc[j]}" + (" all out" if wk[j] >= 10 else f"/{wk[j]}")

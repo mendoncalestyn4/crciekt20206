@@ -96,3 +96,9 @@ Each time the frozen copy (tests/frozen/fixtures.json.gz) is saved again, the re
 - 30 December 2026: finds 430 to 446: a first-innings lead counts its ties, the first step of the predicted result has its decimal, every close game listed, a rating said as one, the WTC race lights your own side
 - 30 December 2026: finds 447 to 451: each tab of a player names its own best format, danger zones say nothing under ten dismissals
 - 30 December 2026 (the 20-season career): finds 447 to 451: each tab of a player names its own best format, danger zones say nothing under ten dismissals
+- 30 December 2026: finds 452 to 459
+- 30 December 2026 (the 20-season career): finds 452 to 459
+- 30 December 2026: finds 452 to 460
+- 30 December 2026 (the 20-season career): finds 452 to 460
+- 30 December 2026: finds 461 to 467
+- 30 December 2026 (the 20-season career): finds 461 to 467

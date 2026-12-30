@@ -10,7 +10,7 @@ import numpy as np
 from ccstats import insightlook as IL
 from ccstats import together as TG
 from ccstats.competitions import section_rank
-from ccstats.stats import FEW_IN_100, counted, many_times, ordinal, poss, signed_num, times_won, win_pct
+from ccstats.stats import FEW_IN_100, counted, many_times, ordinal, plain, poss, signed_num, times_won, win_pct
 
 from . import styleguide as SG
 from . import whoteams as WT
@@ -349,7 +349,9 @@ def three_answers(career, ids, where: str) -> dict:
         lucky = [dict(team=r.team, won=int(r.won), due=float(r.expected), luck=float(r.luck)) for d in (top, low) for r in d.itertuples()]
     r9 = TG.runs_above_expected(career, ids)
     par = [dict(player=r.player, team=r.team, runs=int(r.runs), due=round(float(r.expected)), above=float(r.worth if several else r.above)) for r in r9.head(5).itertuples()] if len(r9) else []
-    say = ["" if not wins_ else f"{wins_[0]['name']} and you win {wins_[0]['value']:.0f} in 100" if wins_[0]["games"] >= FEW_IN_100 else f"{wins_[0]['name']}: the side that did has won {times_won(wins_[0]['value'], wins_[0]['games'])}", f"{lucky[0]['team']} have won {counted(round(lucky[0]['luck']), 'more game')} than their runs deserved" if lucky and lucky[0]["luck"] >= 0.5 else "",
+    # (as the card has it: "2 more games than their runs deserved" stood under "+1.5", 30 December)
+    more = plain(lucky[0]["luck"]).removesuffix(".0") if lucky else ""
+    say = ["" if not wins_ else f"{wins_[0]['name']} and you win {wins_[0]['value']:.0f} in 100" if wins_[0]["games"] >= FEW_IN_100 else f"{wins_[0]['name']}: the side that did has won {times_won(wins_[0]['value'], wins_[0]['games'])}", f"{lucky[0]['team']} have won {more} more game{'' if more == '1' else 's'} than their runs deserved" if lucky and lucky[0]["luck"] >= 0.5 else "",
            "" if not par else f"nobody beats par: {par[0]['player']} is the nearest to it" if round(par[0]["above"]) < 1 else
            f"{par[0]['player']} beats par by " + (counted(round(par[0]["above"]), "average innings", "average innings") if several else counted(par[0]["above"], "run"))]
     tell = "; ".join(x for x in say if x) + "."

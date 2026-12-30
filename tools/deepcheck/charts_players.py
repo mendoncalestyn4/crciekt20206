@@ -518,7 +518,8 @@ def older(look, got):
         look.eq("nemesis in order", [r["value"] for r in b["nemesis"]["rows"]], sorted((r["value"] for r in b["nemesis"]["rows"]), reverse=True))
         beaten_by(look.t)
         by = Counter(i.by for i in mine if i.out and i.way in ("caught", "bowled", "lbw", "stumped", "hit wicket"))
-        if not by[""]:                       # (every wicket of theirs has one bowler it can be)
+        # (reprinted "rtrd ht" while the bowlers' figures count them out: somebody got them, the card doesn't say who: the site works it out from the figures)
+        if not by[""] and not any(i.out and i.way == "out, how not printed" for i in mine):                       # (every wicket of theirs has one bowler it can be)
             for r in b["nemesis"]["rows"]:
                 look.eq(f"out to {r['label']}", r["value"], by[r["label"]])
             look.eq("the ones who got them most", [r["value"] for r in b["nemesis"]["rows"]], sorted(by.values(), reverse=True)[:len(b["nemesis"]["rows"])])

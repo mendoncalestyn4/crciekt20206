@@ -84,6 +84,8 @@ def records(look, got):
             if name in ("Highest partnerships", "Most chases finished"):
                 continue
             want = sorted(every[name], key=lambda x: x[0], reverse=True)
+            if not name.startswith("Lowest") and name != "Innings wins":                  # (nothing is nobody's record)
+                want = [x for x in want if (x[0][0] if isinstance(x[0], tuple) else x[0]) > 0]
             nums = [x[0] for x in want]
             page = [number(name, r[2]) for r in tb["rows"]]
             look.eq(f"{name}: the numbers", page, nums[:len(page)])

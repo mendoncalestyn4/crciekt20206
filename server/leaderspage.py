@@ -30,7 +30,7 @@ from . import whoteams as WT
 from . import winnerslook as WN
 from .cache import kept
 from .teampage import asked_of, called, choices, fmt, seasons_said, table, ticked_seasons, yours
-from ccstats.stats import as_read, beside_usual, on_usual, signed_num, signed_pct
+from ccstats.stats import as_read, beside_usual, many_times, on_usual, signed_num, signed_pct
 from ccstats.stats import signed_whole
 from ccstats.stats import on_day
 
@@ -231,11 +231,13 @@ def _board(career, scope, disc, q, view, top, minimum, only, mine, ticked, event
     say = on_usual if fair else lambda v: _value(v, stat.decimals, stat.signed)
     placed = _places([as_read(float(x)) if fair else float(x) for x in shown[stat.column]], stat.decimals)
     look = WT.lookup(career)      # (a player of several teams stands under the badge of the latest)
+    # (the gap in the leader's own words: "113 behind" stood under "+117%" with a leader on "3.3×", 30 December; level: nothing)
+    gap = lambda b: "" if not b else _value(b, stat.decimals) if not fair else f"{b / 100:.1f}×" if many_times(as_read(v0)) else f"{b:.0f}%"                       # noqa: E731
     out["bars"] = dict(
         title=f"{view} {min(n_top, len(pool))} · {stat.label}",
         rows=[dict(player=r.player, team=r.teams, value=float(getattr(r, stat.column)),
                    text=say(float(getattr(r, stat.column))), hi=r.player == find, place=k,
-                   badge=WT.team_of(look, r.player, ticked), behind=_value(back, stat.decimals), **({"line": _podium_line(r, disc, stat.column)} if k <= 3 else {}))
+                   badge=WT.team_of(look, r.player, ticked), behind=gap(back), **({"line": _podium_line(r, disc, stat.column)} if k <= 3 else {}))
               for r, (k, back) in zip(shown.itertuples(), placed)],
         reference=ref if ref is not None and np.isfinite(ref) else None,
         decimals=stat.decimals, lower=lower,

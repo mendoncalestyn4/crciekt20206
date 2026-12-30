@@ -254,3 +254,136 @@ def test_an_arrow_in_a_sentence_stays_with_the_words_before_it():
              for x in re.findall(r'(?<!")"(?!")[^"\n]*\w → [A-Z][^"\n]*"', re.sub(r'""".*?"""|#[^\n"]*$', "", f.read_text(encoding="utf-8"), flags=re.S | re.M))]
     loose += [f"{f.name}: {x[:80]}" for f in sorted((root / "web" / "src").rglob("*.tsx")) for x in re.findall(r"\w → [A-Z][^\n]*", re.sub(r"/\*.*?\*/|//[^\n]*", "", f.read_text(encoding="utf-8"), flags=re.S))]
     assert not loose, loose
+
+
+def test_a_part_with_nothing_to_say_leaves_no_label():
+    """The bowler's page had "What it's for:" with nothing after it, for as long as there were too few spells to judge (find 455)."""
+    import re
+    with open("web/src/kit/base.tsx", encoding="utf-8") as f:
+        box = f.read().split("export function Explain", 1)[1].split("\n}\n", 1)[0]
+    for label in ("What it is:", "What it's for:"):
+        assert re.search(r"\{\w+ \? <div><b>" + label, box), label
+
+
+def test_few_spells_still_say_what_the_box_is_for(career):
+    seen = 0
+    for sec in ("Tests", "ODIs"):
+        ids = set(career.matches[career.matches.section == sec].match_id)
+        spells = career.bowling[career.bowling.match_id.isin(ids)]
+        for who in spells.player.value_counts().tail(6).index.tolist() + spells.player.value_counts().head(3).index.tolist():
+            box = PP._bowl_rules(career, who, sec, "All seasons", ids, spells[spells.player == who], "multi" if sec == "Tests" else "one")["with_without"]
+            assert not box["shows"] or box["for_"], (sec, who)
+            seen += bool(box["shows"].startswith("Too few"))
+    assert seen
+
+
+def test_the_strength_board_has_the_ladders_ratings(monkeypatch):
+    """1452.51 stood as 1452 on the board (through "1452.5") and as 1453 on the ladder beside it (find 457)."""
+    from ccstats import rankings as R
+    from server import ranklook as RL
+    b = Book()
+    for i in range(12):
+        home, away = ("Kent", "Essex", "Surrey")[i % 3], ("Essex", "Surrey", "Kent")[i % 3]
+        b.match(str(i), f"2026-0{1 + i // 4}-{1 + i % 4 * 7:02d}", home, away, winner=home)
+    c = b.career()
+    elo, hist = R.team_elo(c, "Tests")
+    elo = elo.assign(elo=[1452.51, 1500.49, 1547.0][:len(elo)])
+    monkeypatch.setattr(RL.R, "team_elo", lambda *a: (elo, hist))
+    rows = {r["team"]: r["elo"] for r in RL.strength_board(c, "Tests", [])["rows"]}
+    assert {t: round(v) for t, v in rows.items()} == {t: round(v) for t, v in zip(elo.team, elo.elo)}
+
+
+def test_the_luck_in_words_is_the_cards_figure(monkeypatch):
+    """"Sri Lanka have won 2 more games than their runs deserved" stood under "+1.5" (find 458)."""
+    from server import insightlook as IK
+    for luck, words in ((1.5, "have won 1.5 more games than"), (1.04, "have won 1 more game than"), (2.0, "have won 2 more games than")):
+        monkeypatch.setattr(IK.TG, "apart", lambda *a: [("Tests", ["1"])])
+        monkeypatch.setattr(IK.TG, "what_wins", lambda *a: pd.DataFrame(columns=["measure", "won_pct", "games"]))
+        monkeypatch.setattr(IK.TG, "expected_wins", lambda *a: pd.DataFrame([dict(team="Kent", won=9, expected=9 - luck, luck=luck)]))
+        monkeypatch.setattr(IK.TG, "runs_above_expected", lambda *a: pd.DataFrame())
+        assert words in IK.three_answers(None, ["1"], "Tests")["tell"], luck
+
+
+def test_no_page_has_the_browsers_own_date_box():
+    """It writes the day the computer's way ("12/24/2029"), and opens on today's real date, years from the game's (find 459)."""
+    import glob
+    for f in glob.glob("web/src/**/*.tsx", recursive=True):
+        with open(f, encoding="utf-8") as fh:
+            assert 'type="date"' not in fh.read(), f
+
+
+def test_the_best_place_is_the_one_with_the_better_figure():
+    """"Over a longer run, no. 5 (−62%) … no. 2: −61%": of two that are level to a tenth, the shown figure chose the other (find 460)."""
+    from ccstats import attributes as AT
+    row = lambda p, inns, runs, edge: dict(position=p, innings=inns, runs=runs, average=10.0, all_average=30.0, edge=edge)   # noqa: E731
+    out = AT.best_of(pd.DataFrame([row(1, 2, 36, -57.4), row(2, 6, 87, -61.49), row(5, 6, 105, -61.51)]))
+    assert (out["position"], out["proven"]["position"]) == (1, 2)
+    level = AT.best_of(pd.DataFrame([row(3, 7, 100, 12.4), row(4, 9, 90, 11.8)]))
+    assert level["position"] == 4, "level as they're shown: the place with more innings"
+
+
+def test_nothing_is_nobodys_record():
+    """"Most wickets in a season" began with a bowler's 0, from the only game they had (find 461)."""
+    b = Book()
+    for i, w in enumerate((0, 3, 0)):
+        b.match(str(i), f"2026-0{i + 1}-01", "Kent", "Essex", winner="Kent")
+        b.inns(str(i), 1, "Kent", "Essex", [(f"Batter {i}", 10 * w, 60, True)])
+        b.bowl(str(i), 1, "Essex", "Kent", [(f"Bowler {i}", 60, 30, w)])
+    c = b.career()
+    for lists in (RC.steps(c, c.matches.match_id), RC.records(c, c.matches.match_id)):
+        assert list(lists["Most wickets in a season"].holder) == ["Bowler 1"]
+        assert "Batter 0" not in set(lists["Highest individual scores"].holder) | set(lists["Most runs in a season"].holder)
+
+
+def test_the_gap_to_the_leader_is_in_the_leaders_words():
+    """"113 behind" stood under "+117%" with a leader on "3.3×" (find 462): "1.1× behind" there, "42% behind" between two per cents, nothing when level."""
+    import re
+    with open("web/src/kit/leadercharts.tsx", encoding="utf-8") as f:
+        assert '{r.behind ? `${r.behind} behind` : "level with the leader"}' in f.read()
+    with open("server/leaderspage.py", encoding="utf-8") as f:
+        gap = re.search(r"gap = (lambda b: .+?)\s+# noqa", f.read()).group(1)
+    from server.leaderspage import _value, as_read, many_times
+    from types import SimpleNamespace as N
+    said = lambda v0, back, fair, dec=0: eval(gap, dict(_value=_value, as_read=as_read, many_times=many_times, v0=v0, fair=fair, stat=N(decimals=dec)))(back)   # noqa: E731,S307
+    assert (said(225.0, 113.0, True), said(117.0, 42.0, True), said(225.0, 0, True), said(1200, 300, False), said(48.2, 1.5, False, 1)) == ("1.1×", "42%", "", "300", "1.5")
+
+
+def test_several_competitions_are_those_with_a_match_by_that_day():
+    from server import winnerslook as WN
+    one = pd.DataFrame([dict(team="Kent", matches=2, runs=400, wickets=12, runs_rank=1, wickets_rank=1, runs_per_match=200.0, wickets_per_match=6.0),
+                        dict(team="Essex", matches=2, runs=300, wickets=10, runs_rank=2, wickets_rank=2, runs_per_match=150.0, wickets_per_match=5.0)])
+    d = WN.two_tables([one, one.head(0)], one, "both", "1 May 2026", [])
+    assert not d["several"] and d["runs"][0]["per"] == "200.0"
+
+
+def test_runs_added_are_a_share_of_a_usual_innings():
+    """+240% of a usual innings was "3.4× of a usual innings", as if it were so many times one (find 464); and nought of a thing is none of it (465)."""
+    from ccstats import leaderlook as LL
+    from server import leaderlook as LK
+    flat, plain_ = next(t for t in LL.BAT.values() if t.top in LL.FLAT), next(t for t in LL.BAT.values() if t.top not in LL.FLAT)
+    assert LK._figure(flat, 240.3, True) == "+240%" and LK._figure(plain_, 240.3, True) == "3.4×"
+
+
+def test_a_comeback_starts_at_the_last_of_the_lowest_points():
+    """Two points level at 1%: "1% at 7/2" under the chart and "a comeback from 1% at 76/3" beside it, and on Windows another again (find 466)."""
+    import numpy as np
+    from ccstats import winprob as W
+    assert W.last_low([47.5, 1.0, 1.0 + 1e-14, 21.0]) == 2 and W.last_low([47.5, 1.0 - 1e-14, 1.0, 21.0]) == 2
+    assert W.last_low([np.nan, 30.0, 20.0, np.nan]) == 2
+
+
+def test_a_finalist_was_never_out_before_the_final():
+    """A scorecard missing from the table: Somerset "out" on 6 July, and in the final on the 9th (find 467)."""
+    from ccstats import odds
+    b = Book()
+    sides = ["Kent", "Essex", "Surrey", "Somerset"]
+    games = [(h, a) for i, h in enumerate(sides) for a in sides[i + 1:]]
+    for i, (h, a) in enumerate(games):
+        b.match(f"g{i}", f"2026-07-{i + 1:02d}", h, a, section="One-Day Cup", fmt="List A", level="Domestic", winner=h, stage="")
+    b.match("f", "2026-07-20", "Kent", "Somerset", section="One-Day Cup", fmt="List A", level="Domestic", winner="Kent", stage="Final")
+    c = b.career()
+    h = odds.odds_history(c, "One-Day Cup", "2026", 3, 2, sims=200)
+    if h.empty:
+        pytest.skip("this kind of season has no race")
+    mine = h[(h.team == "Somerset") & (h.date < "2026-07-20")]
+    assert len(mine) and not mine.out.any() and (mine.title > 0).all()

@@ -578,12 +578,12 @@ def test_one_ball_is_a_ball():
     b.match("h1", "2030-08-01", "A", "B", section="The Hundred", fmt="The Hundred", level="Franchise", winner="A")
     for no, (t, o) in enumerate((("A", "B"), ("B", "A")), start=1):
         b.inns("h1", no, t, o, [(f"{t}{q}", 12, 9, True) for q in range(1, 12)])
-        b.bowl("h1", no, o, t, [(f"{o}1", 1, 6, 0), (f"{o}2", 20, 20, 0)])
+        b.bowl("h1", no, o, t, [(f"{o}1", 1, 6, 1), (f"{o}2", 20, 20, 1), (f"{o}3", 20, 30, 0)])
     c = b.career()
     c.innings["counted_in_balls"] = True
     c.bowling["counted_in_balls"] = True
     said = list(RC.records(c, ["h1"])["Best bowling in an innings"]["value"])
-    assert "0/6 (1 ball)" in said and "0/20 (20 balls)" in said
+    assert said == ["1/6 (1 ball)"] * 2 + ["1/20 (20 balls)"] * 2         # (and 0/30 is nobody's best bowling: find 461)
 
 
 def test_a_date_is_written_one_way_on_every_page():

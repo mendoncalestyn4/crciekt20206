@@ -133,7 +133,7 @@ function Scale({ rows, named }: { rows: ChanceT["sections"][number]["rows"]; nam
     <div ref={box} className="chn-s" style={{ height: H }}><i className="chn-b" style={{ top: H - 34, left: 0, right: 0, ["--half" as string]: `${X(50)}px` }} /><i className="chn-m" style={{ left: X(50), height: H - 34 }} />
       {ticks.map((v) => <span key={v} className={`chn-t${v === 50 ? " mid_" : ""}`} style={{ left: X(v), top: H - 19 }}>{v}%</span>)}
       {named && <><span className="chn-w bad_" style={{ right: W - X(50) + 10, top: 0 }}>harder than a coin toss</span><span className="chn-w good_" style={{ left: X(50) + 10, top: 0 }}>easier</span></>}
-      {at.map((r) => <span key={r.team} className="chn-c" style={{ left: r.x - CELL / 2, top: H - 34 - (r.k + 1) * UP + 2, width: CELL }} title={`${r.team}, ${ord(r.rank)} on ${r.elo}: ${r.pct.toFixed(0)}% to beat them`}><Disc team={r.team} px={40} /><small>{ab(r.team)}</small><b className={`nm ${rnd(r.pct) < 50 ? "bad_" : rnd(r.pct) > 50 ? "good_" : ""}`}>{rnd(r.pct)}</b></span>)}</div>
+      {at.map((r) => <span key={r.team} className="chn-c" style={{ left: r.x - CELL / 2, top: H - 34 - (r.k + 1) * UP + 2, width: CELL }} title={`${r.team}, ${ord(r.rank)} on ${r.elo}: ${rnd(r.pct)}% to beat them`}><Disc team={r.team} px={40} /><small>{ab(r.team)}</small><b className={`nm ${rnd(r.pct) < 50 ? "bad_" : rnd(r.pct) > 50 ? "good_" : ""}`}>{rnd(r.pct)}</b></span>)}</div>
   );
 }
 export function ChanceLine({ c }: { c: ChanceT }) {

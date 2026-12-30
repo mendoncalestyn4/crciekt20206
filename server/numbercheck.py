@@ -388,7 +388,8 @@ def _records_of(n: SC.Count, sec: str, innings: list, spells: list, several: boo
         out["Best bowling in a match"] = best([(w * 1000 - r, who, mid, f"{w}/{r}") for (mid, who), (w, r) in each.items()])
     out["Most runs in a season"] = sorted(((v[0], who, None, str(v[0])) for (k, who, _), v in season.items() if k == "runs"), key=lambda x: -x[0])
     out["Most wickets in a season"] = [(k, who, None, str(w)) for k, who, w in sorted(((v[0] * 100000 - v[1], who, v[0]) for (k, who, _), v in season.items() if k == "wickets"), key=lambda x: -x[0])]
-    return out
+    # (nothing is nobody's record, as on the page: no "0", no "0/24"; but for the lowest totals, and an innings and 0 runs is a win all the same)
+    return {t: rows if t in ("Lowest completed totals", "Innings wins") else [x for x in rows if x[3][:1] != "0"] for t, rows in out.items()}
 
 
 # --------------------------------------------------------------------------- what goes into Settings → Problems

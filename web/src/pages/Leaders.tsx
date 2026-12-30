@@ -6,6 +6,7 @@ import { dayY, fmtOf, plural, thou } from "../format";
 import { useNavigate, useParams, useSearchParams } from "react-router";
 import { get, type HallPage, type Race, type RankingsPage, type RecordsPage, type StatByStat, remember } from "../api";
 import { Cut, Drop, Explain, Logo, MatchLink, Missing, PName, Pick, three, Tile, useCut } from "../kit/base";
+import { DatePick } from "../kit/datepick";
 import { Podium, RankRaceChart } from "../kit/leadercharts";
 import { EachBars, FourBoxes, recordLine, Throne, TwoLists, WhatItTakes } from "../kit/leaderlook";
 import { RankBars } from "../kit/leaders";
@@ -317,7 +318,7 @@ export function Rankings() {
             {d.tab === d.tabs[2] && d.teams && <Drop label="Teams to draw" all={d.teams} on={d.picked ?? []} set={(v) => set({ teams: join(v) })} none="The top four" />}
             {d.tab === d.tabs[3] && d.seasons && <Drop label="Seasons" all={d.seasons} on={d.picked_seasons ?? []} set={(v) => set({ seasons: join(v) })} none="All seasons" />}
             {d.tab === d.tabs[3] && d.date && <div className="drop"><label className="droplab" htmlFor="rk-date">Up to</label>
-              <input id="rk-date" className="typed" type="date" min={d.first} max={d.last} value={d.date} onChange={(e) => e.target.value && set({ date: e.target.value })} /></div>}
+              <DatePick id="rk-date" must value={d.date} min={d.first ?? d.date} max={d.last ?? d.date} open={d.date} label="Up to" onChange={(v) => v && set({ date: v })} /></div>}
             {d.tab === d.tabs[3] && d.ends && d.ends.length > 0 && <Pick label="Jump to" value={d.ends.find((e) => e.date === d.date)?.date ?? ""}
               options={[...(d.ends.some((e) => e.date === d.date) ? [] : [{ v: "", label: "Pick a season's end" }]), ...d.ends.map((e) => ({ v: e.date, label: e.label }))]}
               set={(v) => v && set({ date: v })} />}

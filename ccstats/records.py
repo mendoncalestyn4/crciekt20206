@@ -64,6 +64,10 @@ def _records(career, ids, top: int = 10, timeline: bool = False, of: str | None 
         if of is not None:
             theirs = (d[team] == of).to_numpy(dtype=bool)
             d, sort, rank_by = d[theirs], sort[theirs], None if rank_by is None else rank_by[theirs]
+        if not ascending and name != "Innings wins":          # (nothing is nobody's record: "0 (2028)" was the first most wickets in a season, held by a bowler whose only game brought none: 30 December)
+            some = ((sort if rank_by is None else rank_by) > 0).to_numpy(dtype=bool)
+            if not some.all():
+                d, sort, rank_by = d[some], sort[some], None if rank_by is None else rank_by[some]
         if d.empty:
             return
         # the rows found first, from the two numbers they're ordered by; only those rows are then made up
@@ -132,7 +136,7 @@ def _records(career, ids, top: int = 10, timeline: bool = False, of: str | None 
                                                       date=("date", "max"), match_id=("match_id", "last"),
                                                       source=("source", "last")).reset_index()
     finish("Most wickets in a season", season_w, "player",
-           lambda x: [f"{w} (avg {r / w:.1f}, {s})" if w else f"0 ({s})" for w, r, s in zip(x.wickets, x.runs, x.season)],
+           lambda x: [f"{w} (avg {r / w:.1f}, {s})" for w, r, s in zip(x.wickets, x.runs, x.season)],
            season_w.wickets * 100000 - season_w.runs, "team", nobody, rank_by=season_w.wickets)
     # ---- partnerships (from the fall of wickets; unbroken stands at the end of an innings count too),
     # with the two batters named where the scorecard lets us tell who they were

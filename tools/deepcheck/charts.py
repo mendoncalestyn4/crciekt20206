@@ -42,6 +42,8 @@ class Look:
     def games(self, got) -> list:
         """The matches an answer says it's about: the competitions ticked and the seasons picked, in the order played."""
         secs, seasons = set(got.get("ticked") or [got.get("section")]), set(got.get("picked_seasons") or [])
+        if self.path == "/api/planner" and got.get("season") not in (None, "", "All seasons") and got.get("tab") != "XI lab":            # (the planner picks one; its lab is about the whole competition)
+            seasons = {got["season"]}
         here = [m for m in self.t.matches if m.section in secs]
         if any("–" in s for s in seasons):              # ("2027–28": April to March, for competitions together)
             of = april(self.t, frozenset(secs))

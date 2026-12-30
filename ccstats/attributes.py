@@ -402,9 +402,9 @@ def best_of(t: pd.DataFrame) -> dict | None:
         return dict(position=int(r.position), innings=int(r.innings), runs=int(r.runs), average=float(r.average)
                     if pd.notna(r.average) else None, all_average=float(r.all_average), edge=float(r.edge),
                     small=bool(r.innings < SMALL))
-    # (level to a tenth of a per cent, 20.0 against 28.57 and 22.5 against 32.14: the place with more innings, then more runs, then the higher one: 30 December)
+    # (level as it's shown, in whole per cents: the place with more innings, then more runs, then the higher one. "Over a longer run, no. 5 (−62%)" had "no. 2: −61%" beside it: 30 December)
     def first(d: pd.DataFrame):
-        return d.assign(e=d.edge.round(1)).sort_values(["e", "innings", "runs", "position"], ascending=[False, False, False, True], kind="stable").iloc[0]
+        return d.assign(e=d.edge.round(0)).sort_values(["e", "innings", "runs", "position"], ascending=[False, False, False, True], kind="stable").iloc[0]
     out = one(first(ok))
     # best on a few innings: say too where they're best over a longer run (5 innings or more), if somewhere else
     long = ok[ok.innings >= SMALL]
