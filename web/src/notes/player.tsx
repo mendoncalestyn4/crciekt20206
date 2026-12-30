@@ -3,7 +3,7 @@
 // the box draws.
 import type { ReactNode } from "react";
 import type { Batting, Bowling, PlayerPage, Split, StoryLookT, WalkInT } from "../api";
-import { POINTS, poss } from "./common";
+import { chartNote, POINTS, poss } from "./common";
 import { LUCK } from "./round9";
 import { f1, f2, ofThem, plural } from "../format";
 
@@ -201,14 +201,6 @@ export function splitNote(s: Split | null | undefined, what: string, extra?: Rea
   </>;
 }
 
-export function howOutNote(s: Split | null | undefined, wickets = false): ReactNode {
-  return <>
-    <P>{wickets ? "How they take their wickets" : "How they've been out"}, by kind of dismissal as the scorecard prints it
-      (bowled, lbw, caught, stumped, run out…), with each one's share.</P>
-    {here(s)}
-  </>;
-}
-
 export function dangerNote(x: { shows?: string; key?: string; dismissals?: number }): ReactNode {
   return <>
     <P>One box for each part of an innings (the bands fit the format). The big number is the share of their dismissals that came there; the
@@ -282,10 +274,17 @@ export function bowlKpiNote(w: Bowling, scope: string): ReactNode {
     Best: wickets/runs in one innings. 4+ hauls: innings with four or more wickets.</P>;
 }
 
-export function formBowlNote(w: Bowling): ReactNode {
-  return <P>Every innings they bowled in, oldest first: each bar is the wickets (green: 4 or more). The solid line is wickets an
-    innings over the last {w.form.window}; the faint line over everything shown. Point at a bar for the match.</P>;
-}
+/** The bowler's picked charts (61E, 61F, 62A, 70A). */
+const USUAL_B = "The usual bowler: what a wicket and an over cost everybody in the same competition, and the wickets an innings of those who are in a side to bowl.";
+const fig = (v: number, d: number) => (d === 2 ? f2(v) : f1(v));
+export const bowlNowNote = (w: Bowling): ReactNode => chartNote(w.now, <>{w.now.rows.map((r) => `${r.name}: ${r.now == null ? "no wicket" : fig(r.now, r.dec)} now${r.own == null ? "" : `, ${fig(r.own, r.dec)} over everything shown`}${r.usual == null ? "" : `, usually ${fig(r.usual, r.dec)}`}`).join(". ")}.
+  Green: better than their own, red: worse. In form or out of it: the wickets of the last five innings beside their earlier ones in the same competition, allowing for how much wickets come and go; the best tenth is form, the worst tenth out of it.
+  {" "}{USUAL_B} With several formats ticked each innings is measured by its own format.</>);
+export const bowlSeriesNote = (w: Bowling): ReactNode => chartNote(w.series, <>Each column is an innings (tap it for the match) and each ball a wicket; 0: none. Under it what a wicket cost in that series: its runs ÷ its wickets, green when that's less than their own usual
+  {w.series.own == null ? "" : ` (${f1(w.series.own)} over everything shown)`}, red when more. A league's or a cup's season counts as one.</>);
+export const bowlWaysNote = (w: Bowling): ReactNode => w.ways && chartNote(w.ways, <>Every wicket the scorecards give to them alone, by how the batter was out, with its share of the {plural(w.ways.n, "wicket")}; the white mark is the share of everybody's wickets in the same competition that come that way.
+  Green or red once it's three points or more away and more than a hair's breadth of luck.</>);
+export const bowlCardsNote = (w: Bowling): ReactNode => chartNote(w.cards, <>Each: the runs they gave away that season ÷ their wickets. The usual: what a wicket cost everybody in the same competition that season (over every season where one had under forty wickets). The percentage is between the two as printed.</>);
 
 export function matchPatternNote(): ReactNode {
   return <P>In multi-day matches, their figures in the first time they bowl in a match against the second (when the pitch is

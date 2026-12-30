@@ -582,16 +582,12 @@ def bowl_figures(look, got):
     look.eq("strike rate", k["strike_rate"], per(balls, wk))
     best = max(mine, key=lambda w: (w[0].wkts, -w[0].runs))[0]
     look.eq("best", k["best"], f"{best.wkts}/{best.runs}")
-    look.eq("every spell", b["form"]["values"], [w.wkts for w, _, _ in mine])
     if len(secs) == 1:
         for r in b["season_table"]["rows"]:
             g = [w for w, m, _ in mine if m.season == r["season"]]
             look.eq(f"{r['season']} wickets", (r["Inns"], r["Wkts"], r["Runs"].replace(",", "")), (str(len(g)), str(sum(w.wkts for w in g)), str(sum(w.runs for w in g))))
             look.text(f"{r['season']} average", r["Avg"], per(sum(w.runs for w in g), sum(w.wkts for w in g)), 2)
             look.text(f"{r['season']} economy", r["Econ"], per(sum(w.runs for w in g), sum(w.balls for w in g), 6), 2)
-    ho = b.get("how_wickets")
-    if ho and ho.get("rows"):
-        look.eq("the wickets by how", sum(r.get("n", r.get("value", 0)) for r in ho["rows"]) <= max(wk, 100), True)
 
 
 @check("every competition's table on a player's page", "players", "")

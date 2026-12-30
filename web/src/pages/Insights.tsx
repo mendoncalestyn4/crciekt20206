@@ -2,6 +2,7 @@
 // each against its own usual; only what plans one match is one at a time. Is this total enough, the score to aim for against every side (new, your answer 7), the chase calculator, home
 // advantage, season by season, breakout players and innings by innings. Every number comes from the server
 // (server/insightspage.py); the page only shows it.
+import { BowlAgainst, SpellBrings, SpellKinds, Tell, WhoAndHow } from "../kit/bowlerlook";
 import { useQuery } from "@tanstack/react-query";
 import { useEffect, useState, type ReactNode } from "react";
 import { useNavigate, useSearchParams } from "react-router";
@@ -322,12 +323,16 @@ function PlayerUpClose({ d, comp, set }: { d: InsightsPage; comp: ReactNode; set
     <Tile span={12} className="pickbar"><div className="drops">
       {comp}
       {u.names.length > 0 && <Drop label="Player" all={u.names} on={u.player ? [u.player] : []} multi={false} keepOne set={(v) => set({ player: v[0] ?? "" })} />}
-    </div><div className="note">{u.why || "Batters and all-rounders, the most runs first. A bowler is judged by bowling: that's on the bowler's own page."}</div></Tile>
+    </div><div className="note">{u.why || "Batters and all-rounders, the most runs first, then the bowlers, the most wickets first. A batter's charts are about batting, a bowler's about bowling, an all-rounder has both."}</div></Tile>
     {u.none ? <Tile span={12}><Missing why={u.none} /></Tile> : <>
       {u.plan && <Tile span={12} title="The bowler's plan" right={<T>{`how to get ${u.player} out, stage by stage`}</T>} note={NI.plan(d)}><BowlersPlan p={u.plan} /><Explain {...three(u.plan)} /></Tile>}
       {u.situations && <Tile span={12} title="Every situation, every format" right={right} note={NI.situations(d)}><Situations s={u.situations} /><Explain {...three(u.situations)} /></Tile>}
       {u.situations_none && <Tile span={12} title="Every situation, every format" right={right}><Missing why={u.situations_none} /></Tile>}
       {u.against && <Tile span={12} title="The wheel of opponents" right="how far they reach against each side" note={NI.wheel(d)}><Wheel a={u.against} />{u.against.tell && <div className="plain">{u.against.tell}</div>}<Explain {...three(u.against)} /></Tile>}
+      {u.bowl && <Tile span={12} title="What kind of spell was it?" right={right} note={NI.spellKinds(d)}><SpellKinds k={u.bowl.kinds} /><Tell x={u.bowl.kinds} /><Explain {...three(u.bowl.kinds)} /></Tile>}
+      {u.bowl && <Tile span={12} title="What a spell brings" right={right} note={NI.spellBrings(d)}><SpellBrings b={u.bowl.brings} /><Tell x={u.bowl.brings} /><Explain {...three(u.bowl.brings)} /></Tile>}
+      {u.bowl?.whose && <Tile span={u.bowl.seasons ? 6 : 12} title="Who they get, and how" right={plural(u.bowl.whose.n, "wicket")} note={NI.whoAndHow(d)}><WhoAndHow w={u.bowl.whose} /><Tell x={u.bowl.whose} /><Explain {...three(u.bowl.whose)} /></Tile>}
+      {u.bowl?.seasons && <Tile span={u.bowl.whose ? 6 : 12} title="Against the season's usual" right="runs a wicket" note={NI.seasonUsual(d)}><BowlAgainst s={u.bowl.seasons} /><Tell x={u.bowl.seasons} /><Explain {...three(u.bowl.seasons)} /></Tile>}
     </>}
   </>;
 }

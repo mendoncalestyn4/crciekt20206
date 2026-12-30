@@ -78,6 +78,13 @@ export const situations = (d: InsightsPage): ReactNode => chartNote(d.up?.situat
 export const wheel = (d: InsightsPage): ReactNode => chartNote(d.up?.against as never, <>The slices go round from the side they average the most against to the one they average the least. The dashed ring is their average overall{(d.ticked?.length ?? 1) > 1 ? "; with several competitions ticked, how far a slice reaches is against their own usual in the same ones" : ""}. Green is better than usual,
   gold about the usual, red worse; grey has fewer than {d.up?.against?.few} innings behind it.</>);
 
+export const spellKinds = (d: InsightsPage): ReactNode => chartNote(d.up?.bowl?.kinds as never, <>Up: wickets. Across: runs an over{(d.ticked?.length ?? 1) > 1 ? ", as a share of the usual in the same competition" : ""}; the further left, the tighter. "Usual" is measured by those who are in a side
+  to bowl for the wickets, and by everybody's bowling for the runs. Dots that would hide one another are moved up or down a little. Tap one for its match.</>);
+export const spellBrings = (d: InsightsPage): ReactNode => chartNote(d.up?.bowl?.brings as never, <>Out of every innings they bowled: how many brought one wicket or more, two or more and so on. The white line is the same share for everybody who's in a side to bowl in the same competition
+  {(d.ticked?.length ?? 1) > 1 ? " (several ticked: each innings by its own, then the average)" : ""}. Green: above it, gold: a haul of four or more, red: below it.</>);
+export const whoAndHow = (d: InsightsPage): ReactNode => chartNote(d.up?.bowl?.whose as never, <>Every wicket the scorecards give to them alone, by where the batter came in and how they were out. The rows and columns add up to the totals.</>);
+export const seasonUsual = (d: InsightsPage): ReactNode => chartNote(d.up?.bowl?.seasons as never, <>Runs given away ÷ wickets each season, beside the same for everybody in the same competition that season (over every season where one had under forty wickets). A season without a wicket has no figure and isn't shown.</>);
+
 // ---------------------------------------------------------------- Insights: is this total enough?
 /** The score asked about: runs, or a share of the usual total when several competitions are counted together. */
 const asked = (d: InsightsPage) => `${d.score}${d.several ? "%" : ""}`;

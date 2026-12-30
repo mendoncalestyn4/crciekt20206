@@ -9,21 +9,20 @@ import { Link, useNavigate, useParams, useSearchParams } from "react-router";
 import { get, type ByInnings, type DrySpell, type Each, type InningsCol, type InningsMarks, type Lines, type LuckMark, type PlayerFiltered, type PlayerPage, type PlayersLanding, type Split, remember } from "../api";
 import { Cut, Drop, Explain, FormatTicks, Hero, howOf, Logo, Luck, MatchLink, Missing, Name, Num, Pick, PName, Sub, Tile, Working } from "../kit/base";
 import { PercentileBars } from "../kit/blocks";
-import { RingList } from "../kit/charts";
 import { MatchWinners } from "../kit/season";
 import { Grid } from "../kit/teams";
 import { Mark } from "../kit/myteam";
 import { AttrGrid, ScoutText } from "../kit/fm";
 import { DangerMeter, Skyline } from "../kit/playercharts";
 import { EveryMark, Finishers, FourQuestions, Ground, HeadToHeads, PlaceMap, SeasonStack, Shelves, WalkIn, WaysOut } from "../kit/playerlook";
-import { FormBars, ImpactBars, RecordTable, SplitBars } from "../kit/player";
+import { ImpactBars, RecordTable, SplitBars } from "../kit/player";
+import { BowlSeasons, FourWays, NowUsual, SeriesBalls, Tell } from "../kit/bowlerlook";
 import { DuelBars, OwnStretch } from "../kit/round9";
 import { cap, dayY, f0, f1, f2, fmtOf, plural, NO_MATCHES, fx, onUsual } from "../format";
 import { useReady } from "../ready";
 import { FiveGreatest, ImpactRank, ThreeActs } from "../kit/storylook";
 import * as NP from "../notes/player";
 import { Head, useShell } from "../shell/Shell";
-import { useTheme } from "../theme";
 import { T } from "../shell/names";
 import { sc } from "../kit/look";
 import { ROW } from "../kit/sizes";
@@ -107,7 +106,6 @@ const KP = ({ items, note }: { items: ([string, ReactNode] | [string, ReactNode,
 export function PlayerView() {
   const { pick = "" } = useParams();
   const { nation } = useShell();
-  const t = useTheme();
   const keep = nation ? `?nation=${encodeURIComponent(nation)}` : "";
   const [params, setParams] = useSearchParams();
   const section = params.get("section") ?? "", season = params.get("season") ?? "", view = params.get("view") ?? "";
@@ -133,7 +131,6 @@ export function PlayerView() {
   const tabWaits = (x: string) => (TAB_PARTS[x] ?? []).some((p) => pend.has(p));
   const tab = d.tabs.includes(cap(view)) ? cap(view) : d.open;
   const scope = `${d.section}${d.season === "All seasons" ? "" : ` ${d.season}`}`;
-  const pal = [t.led, t.warm, t.cream, t.win, t.blue, t.grey];
   // the latest three teams, newest first (every one is in the career journey below)
   const teamsLine = d.teams.slice(-3).reverse().join(" · ") + (d.teams.length > 3 ? ` · and ${d.teams.length - 3} more` : "");
   const toTab = (x: string) => set("view", x === d.open ? "" : x.toLowerCase());
@@ -308,13 +305,11 @@ export function PlayerView() {
         </>}
 
         {tab === "Bowling" && w && <>
-          <Box span={12} title="Form · wickets in every innings bowled" right="oldest first" note={NP.formBowlNote(w)}><FormBars f={w.form} unit="wickets" />
-            <div className="legend"><span><i style={{ background: t.led }} />wickets in each innings (green: 4 or more)</span><span><i className="ln" style={{ background: t.led }} />wickets an innings over the last {w.form.window}</span>
-              <span><i className="ln" style={{ background: t.ink, opacity: 0.6 }} />over everything shown</span></div>
-            <Explain {...lines(w.form)} /><Dry rows={w.dry} /><OwnStretch s={w.stretch} /></Box>
-          <Box title="Season by season · wickets" note={NP.splitNote(w.seasons, "Their wickets in each season here, the latest first.")}><Sp s={w.seasons} dec={0} /></Box>
-          <Box title="How they take wickets" note={NP.howOutNote(w.how_wickets, true)}>{w.how_wickets ? <><RingList items={w.how_wickets.rows.map((r, i) => [r.label, r.value ?? 0, pal[i % pal.length]!])} centre={String(w.kpis.wickets)} sub="wickets" />
-            <Explain {...lines(w.how_wickets)} /></> : <div className="note">No wickets yet.</div>}</Box>
+          <Box span={12} title="Now against their usual" right={w.now.n > 5 ? "the last five innings bowled" : "every innings bowled"} note={NP.bowlNowNote(w)}><NowUsual n={w.now} whole={d.season === "All seasons" ? "career" : d.season} /><Tell x={w.now} />
+            <Explain {...lines(w.now)} /><Dry rows={w.dry} /><OwnStretch s={w.stretch} /></Box>
+          <Box span={12} title="Series by series" right="oldest first" note={NP.bowlSeriesNote(w)}><SeriesBalls s={w.series} /><Tell x={w.series} /><Explain {...lines(w.series)} /></Box>
+          <Box span={w.cards.rows.length > 3 ? 12 : 6} title="Season by season" right="a ball for every wicket" note={NP.bowlCardsNote(w)}><BowlSeasons s={w.cards} /><Tell x={w.cards} /><Explain {...lines(w.cards)} /></Box>
+          <Box title="How they take wickets" right={plural(w.kpis.wickets, "wicket")} note={NP.bowlWaysNote(w)}>{w.ways ? <><FourWays h={w.ways} /><Tell x={w.ways} /><Explain {...lines(w.ways)} /></> : <div className="note">No wickets yet.</div>}</Box>
           {per(w.each?.match_pattern, w.match_pattern, (mp, sfx) => <Box title={`Over a match${sfx}`} right="first bowling innings v the second" note={NP.matchPatternNote()}>{mp.none ? <div className="note">{mp.none}</div> : <>
             <table className="c"><tbody>{([["First innings", mp.first], ["Second innings", mp.second], ["Wickets in both innings", mp.both], ["Best match figures", mp.best]] as [string, string][]).map(([k, v]) =>
               <tr key={k}><td><span className="why">{k}</span></td><td className="r"><span className="tn">{v}</span></td></tr>)}</tbody></table>

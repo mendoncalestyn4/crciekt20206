@@ -222,3 +222,42 @@ def test_the_league_table_day_by_day_and_where_everyone_stood():
     assert "The lead changed hands once" in told and "Ayr were top the longest, after 3 of the 4 match days" in told and "Bute finished 1st of 3 on 6 points" in told
     t["teams"][-1]["mine"], t["teams"][0]["mine"] = True, False
     assert "Coll finished 3rd of 3 with no points" in LG.table_lines(t, "Coll")["tell"]
+
+
+def _spells(rows):
+    """(wickets, runs, balls, competition, season, opposition) an innings, a day after another."""
+    import pandas as pd
+    return pd.DataFrame([dict(match_id=f"m{i}", innings_no=1, player="B Owler", wickets=w, runs=r, balls=b, section=s, season=y, opposition=o, date=pd.Timestamp("2030-01-01") + pd.Timedelta(days=i))
+                         for i, (w, r, b, s, y, o) in enumerate(rows)])
+
+
+def test_a_bowler_is_measured_by_each_formats_own_usual(monkeypatch):
+    """Five wickets for 100 in a Test and one for 40 in a T20I: what the usual bowler would have paid is the Tests' cost for five and the T20Is' for one, never one usual for both."""
+    from ccstats import bowlerlook as BO
+    us = {"Tests": dict(average=40.0, economy=3.0, wickets=1.5, reach=[.8, .5, .2, .1, .05], ways={"caught": .6, "bowled": .4}), "T20Is": dict(average=20.0, economy=8.0, wickets=1.0, reach=[.6, .3, .1, 0, 0], ways={"caught": .8, "bowled": .2})}
+    monkeypatch.setattr(BO, "usuals", lambda *a, **k: us)
+    d = _spells([(5, 100, 180, "Tests", "2030", "X"), (1, 40, 24, "T20Is", "2030", "Y")])
+    got = BO.beside(d, us)
+    assert got["wickets"] == 1.25 and abs(got["average"] - (5 * 40 + 20) / 6) < 1e-9 and abs(got["economy"] - (180 * 3 + 24 * 8) / 204) < 1e-9
+    k = BO.kinds(None, ["Tests", "T20Is"], d)
+    assert k.need.tolist() == [2, 2] and k.up.tolist() == [3, -1] and [round(x, 3) for x in k.cost] == [round(100 / 180 * 6 / 3, 3), 1.25]
+    assert [(r["at"], r["n"], round(r["usual"], 3)) for r in BO.reach(None, ["Tests", "T20Is"], d)] == [(1, 2, .7), (2, 1, .4), (3, 1, .15), (4, 1, .05), (5, 1, .025)]
+    # without a wicket there's no "each", and the usual goes by the balls
+    none = _spells([(0, 30, 60, "Tests", "2030", "X"), (0, 30, 20, "T20Is", "2030", "Y")])
+    assert BO.figures(none)["average"] is None and BO.beside(none, us)["average"] == (60 * 40 + 20 * 20) / 80
+
+
+def test_the_line_from_worse_to_better_holds_every_mark():
+    """61E: whatever the figures, the three marks are on the line, better to the right, and no wicket at all is no mark."""
+    from server.bowlerlook import _bar
+    at = lambda b, v: (v - b["lo"]) / (b["hi"] - b["lo"])   # noqa: E731
+    for better, marks in (("more", (3.0, 1.9, 1.4)), ("more", (0.0, 0.2, 1.4)), ("more", (6.0, 2.0, 1.0)), ("fewer", (16.3, 24.2, 34.2)), ("fewer", (140.0, 24.2, 34.2)), ("fewer", (2.0, 30.0, 34.2)), ("fewer", (None, 24.2, 34.2))):
+        b = _bar(better, *marks)
+        known = [v for v in marks if v is not None]
+        assert all(0 <= at(b, v) <= 1 for v in known), (better, marks, b)
+        assert at(b, max(known)) > at(b, min(known)) if better == "more" else at(b, max(known)) < at(b, min(known))
+
+
+def test_how_far_a_season_is_from_the_usual_is_said_as_its_figures_are_printed():
+    from server.bowlerlook import _far
+    assert [_far(x) for x in (-33, 0, 12, 149, 150, 212)] == ["33% cheaper", "level with the usual", "12% dearer", "149% dearer", "2.5× the cost", "3.1× the cost"]

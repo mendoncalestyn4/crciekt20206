@@ -9,7 +9,9 @@ from beforehand import Before, chance
 from charts import april, check
 from charts_close import rated
 from charts_fixtures import ahead, all_ways
-from charts_marks import BEFORE, NEED, needs_of, ranked_days, rankings, together_days
+from charts_marks import BEFORE, NEED, jobs, needs_of, ranked_days, rankings, together_days
+from charts_player2 import got_out, page as theirs
+from charts_players import spells
 from charts_rest3 import by_day
 
 
@@ -211,3 +213,193 @@ def against(look, got):
             look.eq(f"{x['section']}: the chance against {r['team']}", r["pct"], 100 * chance(now[team] - now[r["team"]], s), by=0.051)
             look.eq(f"{x['section']}: {r['team']}'s rating", r["elo"], now[r["team"]], by=0.501)
         look.eq(f"{x['section']}: harder, and level", (x["harder"], x["level"]), (sum(round(r["pct"]) < 50 for r in x["rows"]), sum(round(r["pct"]) == 50 for r in x["rows"])))
+
+
+# --------------------------------------------------------------------------- a bowler's charts (61E to 61H, 62A, 62D, 70A, 70B)
+WAYS = ("caught", "bowled", "lbw", "stumped")
+
+
+def way_of(how: str) -> str:
+    h = how.lower()
+    return "lbw" if h.startswith(("lbw", "leg")) else "stumped" if h.startswith("st") else "hit wicket" if h.startswith("hit") else "caught" if h.startswith("c") else "bowled" if h.startswith("b") else h
+
+
+def bowling_of(t, sec: str) -> dict:
+    """Everybody's bowling in a competition: runs, balls, wickets, the wickets of each innings by those in a side to bowl, and how the wickets came."""
+    if not hasattr(t, "_usual_bowling"):
+        t._usual_bowling = {}
+    if sec not in t._usual_bowling:
+        job, rows = jobs(t, sec), spells(t)[0].get(sec, [])
+        real = [w.wkts for w, _, _ in rows if job.get(w.player) in ("bowl", "both")] or [w.wkts for w, _, _ in rows]
+        r, b, k = sum(w.runs for w, _, _ in rows), sum(w.balls for w, _, _ in rows), sum(w.wkts for w, _, _ in rows)
+        how = Counter(way_of(x[1]) for g in got_out(t)[1].values() for x in g if x[2].section == sec)
+        years = defaultdict(lambda: [0, 0])
+        for w, m, _ in rows:
+            for key in (("season", m.season), ("april", april(t, (sec,)).get(m.id))):
+                years[key][0] += w.runs
+                years[key][1] += w.wkts
+        t._usual_bowling[sec] = dict(average=r / k if k else None, economy=6 * r / b if b else None, wickets=sum(real) / max(len(real), 1), real=real, how=how, years=years)
+    return t._usual_bowling[sec]
+
+
+def weighed(pairs) -> float | None:
+    """The mean of the values that are known, each by its weight."""
+    pairs = [(v, w) for v, w in pairs if v is not None and w > 0]
+    return sum(v * w for v, w in pairs) / sum(w for _, w in pairs) if pairs else None
+
+
+def three_of(g) -> dict:
+    r, b, k = sum(w.runs for w, _, _ in g), sum(w.balls for w, _, _ in g), sum(w.wkts for w, _, _ in g)
+    return dict(wickets=k / len(g), average=r / k if k else None, economy=6 * r / b)
+
+
+def as_many(g, of: dict) -> dict:
+    """What those figures by competition come to over these innings: as many innings, wickets and balls in each."""
+    any_ = sum(w.wkts for w, _, _ in g) > 0
+    return dict(wickets=weighed([(of[m.section]["wickets"], 1) for _, m, _ in g]), average=weighed([(of[m.section]["average"], w.wkts if any_ else w.balls) for w, m, _ in g]),
+                economy=weighed([(of[m.section]["economy"], w.balls) for w, m, _ in g]))
+
+
+def form_of(t, p: str, g: list) -> float | None:
+    """How far a bowler's last five innings are from their earlier ones in the same competitions, in the size of luck (ccstats/form.py's rule by code of its own)."""
+    def bounce(sec):
+        per = defaultdict(list)
+        for w, _, _ in spells(t)[0].get(sec, []):
+            per[w.player].append(w.wkts)
+        some = [v for v in per.values() if len(v) >= 10 and sum(v)] or [v for v in per.values() if len(v) >= 2 and sum(v)]
+        sq = sum(sum((x - sum(v) / len(v)) ** 2 for x in v) for v in some)
+        return sq / sum(sum(v) / len(v) * (len(v) - 1) for v in some) if some else 1.0
+    while len(g) >= 9:
+        late, first = g[-5:], g[:-5]
+        few = {m.section for _, m, _ in late if sum(n.section == m.section for _, n, _ in first) < 4}
+        if not few:
+            break
+        g = [x for x in g if x[1].section not in few]
+    else:
+        return None
+    due = about = 0.0
+    for sec in {m.section for _, m, _ in late}:
+        was, k, every = [w.wkts for w, m, _ in first if m.section == sec], sum(m.section == sec for _, m, _ in late), [w.wkts for w, m, _ in g if m.section == sec]
+        n, mean = len(was), sum(was) / len(was)
+        v = (sum((x - mean) ** 2 for x in was) + 20 * bounce(sec) * sum(every) / len(every)) / (n - 1 + 20)
+        due, about = due + k * mean, about + k * v + k * k * v / n
+    return (sum(w.wkts for w, _, _ in late) - due) / about ** 0.5 if about > 0 else None
+
+
+def seasons_of(look, g, secs) -> dict:
+    """{season's name on the page: their innings in it}."""
+    out = defaultdict(list)
+    years = april(look.t, tuple(secs)) if len(secs) > 1 else {}
+    for x in g:
+        out[years.get(x[1].id) if len(secs) > 1 else x[1].season].append(x)
+    return out
+
+
+def cost_that_season(look, name: str, g, several: bool) -> float | None:
+    def one(sec):
+        r, k = bowling_of(look.t, sec)["years"][("april" if several else "season", name)]
+        return r / k if k >= 40 else bowling_of(look.t, sec)["average"]
+    any_ = sum(w.wkts for w, _, _ in g) > 0
+    return weighed([(one(m.section), w.wkts if any_ else w.balls) for w, m, _ in g])
+
+
+def close(look, what, a, b, by=0.0006) -> None:
+    look.eq(f"{what} known", a is None, b is None)
+    if a is not None and b is not None:
+        look.eq(what, a, b, by=by)
+
+
+def the_seasons(look, rows, g, secs, latest_first: bool) -> None:
+    by = seasons_of(look, g, secs)
+    want = [s for s in sorted(by, reverse=latest_first) if not latest_first or any(w.wkts for w, _, _ in by[s])]
+    look.eq("the seasons", [r["season"] for r in rows], want)
+    for r in rows:
+        x = by.get(r["season"]) or []
+        if not x:
+            continue
+        k, runs = sum(w.wkts for w, _, _ in x), sum(w.runs for w, _, _ in x)
+        look.eq(f"{r['season']}: matches, innings, wickets, runs", (r["matches"], r["innings"], r["wickets"], r["runs"]), (len({m.id for _, m, _ in x}), len(x), k, runs))
+        close(look, f"{r['season']}: each cost", r["average"], runs / k if k else None)
+        u = cost_that_season(look, r["season"], x, len(secs) > 1)
+        close(look, f"{r['season']}: the usual cost", r["usual"], u)
+        top = max(x, key=lambda q: (q[0].wkts, -q[0].runs))[0]
+        look.eq(f"{r['season']}: the best", r["text"], f"{top.wkts}/{top.runs}")
+        if k and u:
+            look.eq(f"{r['season']}: how far off", abs(r["off"] - 100 * (runs / k / u - 1)) <= 0.51 + 100 * 0.0506 / u * (1 + runs / k / u), True)
+
+
+@check("a bowler now against their usual, series by series, four ways, a card a season", "players pages", "/api/player?")
+def a_bowler(look, got):
+    o = theirs(look, got)
+    b = got.get("bowling") if o else None
+    if not b or not b.get("now"):
+        return
+    p, secs, _, g = o
+    n, five = b["now"], g[-5:]
+    look.eq("the last five", [(q["w"], q["runs"], q["opp"], q["id"]) for q in n["last"]], [(w.wkts, w.runs, w.opp, m.id) for w, m, _ in five[::-1]])
+    us = {s: bowling_of(look.t, s) for s in secs}
+    whole = three_of(g)
+    own = {s: {k: whole[k] if v is None else v for k, v in three_of(x).items()} for s in secs if (x := [q for q in g if q[1].section == s])}
+    for r in n["rows"]:
+        close(look, f"now: {r['name']}", r["now"], three_of(five)[r["key"]])
+        close(look, f"their own {r['name']}", r["own"], as_many(five, own)[r["key"]] if len(g) > 5 else None)
+        close(look, f"the usual {r['name']}", r["usual"], as_many(five, us)[r["key"]])
+    z = form_of(look.t, p, g) if len(g) > 5 else None
+    if z is None or min(abs(abs(z) - e) for e in (1.2816, 0.6)) > 1e-6:
+        look.eq("in form or not", n["state"], "early" if z is None else "hot" if z >= 1.2816 else "cold" if z <= -1.2816 else "well" if z >= 0.6 else "quiet" if z <= -0.6 else "same")
+    sid = {i: s for i, s in zip(look.t.career.matches.match_id.astype(str), look.t.career.matches.series_id)}
+    groups = {}
+    for x in g:
+        groups.setdefault(sid.get(x[1].id) or (x[1].event, x[1].season), []).append(x)
+    rows = b["series"]["rows"]
+    look.eq("the series", len(rows), len(groups))
+    for r, x in zip(rows, groups.values()):
+        at, k, runs = f"{r['name']} {r['year']}", sum(w.wkts for w, _, _ in x), sum(w.runs for w, _, _ in x)
+        look.eq(f"{at}: innings", [(q["w"], q["runs"], q["opp"], q["id"]) for q in r["innings"]], [(w.wkts, w.runs, w.opp, m.id) for w, m, _ in x])
+        look.eq(f"{at}: whose", r["name"], x[0][0].opp if sid.get(x[0][1].id) else x[0][1].event)
+        close(look, f"{at}: each cost", r["average"], runs / k if k else None)
+        mine = as_many(x, own)["average"] if any(q[0].wkts for q in g) else None
+        if mine is not None and abs((runs / k if k else runs) - mine) > 0.11:
+            look.eq(f"{at}: cheaper than their own", r["good"], runs / k < mine if k else None if runs <= mine else False)
+    _, every, unsure = got_out(look.t)
+    took = [x for x in every.get(p, []) if x[2].section in secs]
+    if b.get("ways") and not sum(unsure[s] for s in secs):
+        c = Counter(way_of(x[1]) for x in took)
+        look.eq("wickets by how", {r["way"]: r["n"] for r in b["ways"]["rows"] if r["n"]}, dict(c))
+        for r in b["ways"]["rows"]:
+            look.eq(f"{r['way']}: share", r["share"], 100 * r["n"] / len(took), by=0.006)
+            look.eq(f"{r['way']}: the usual share", r["usual"], 100 * sum(us[x[2].section]["how"][r["way"]] / sum(us[x[2].section]["how"].values()) for x in took) / len(took), by=0.006)
+    the_seasons(look, b["cards"]["rows"], g, secs, False)
+
+
+@check("A player up close: a bowler's spells, what one brings, who they get, the season's usual", "pages", "/api/insights?tab=A%20player%20up%20close")
+def bowler_up_close(look, got):
+    u = got.get("up") or {}
+    b = u.get("bowl")
+    if not b:
+        return
+    p, secs = u["player"], got["ticked"]
+    g = [w for w in spells(look.t)[1].get(p, []) if w[1].section in secs]
+    us = {s: bowling_of(look.t, s) for s in secs}
+    kinds, seen = b["kinds"], Counter()
+    look.eq("every innings", [(r["w"], r["runs"], r["id"]) for r in kinds["rows"]], [(w.wkts, w.runs, m.id) for w, m, _ in g])
+    for r, (w, m, _) in zip(kinds["rows"], g):
+        e, need = 6 * w.runs / w.balls, int(us[m.section]["wickets"] + 1e-9) + 1
+        k = ("winner" if w.wkts >= need else "quiet") if e <= us[m.section]["economy"] else "dear" if w.wkts >= need else "bad"
+        seen[k] += 1
+        look.eq(f"{w.wkts}/{w.runs}: which kind", (r["kind"], r["up"]), (k, w.wkts - need))
+        look.eq(f"{w.wkts}/{w.runs}: against the usual", r["cost"], e / us[m.section]["economy"], by=0.0006)
+    look.eq("how many of each", {k["key"]: k["n"] for k in kinds["kinds"] if k["n"]}, dict(seen))
+    for r in b["brings"]["rows"]:
+        look.eq(f"{r['at']} or more", (r["n"], r["last"]), (sum(w.wkts >= r["at"] for w, _, _ in g), sum(w.wkts >= r["at"] for w, _, _ in g[-10:])))
+        look.eq(f"{r['at']} or more: share", r["share"], 100 * r["n"] / len(g), by=0.006)
+        look.eq(f"{r['at']} or more: the usual share", r["usual"], 100 * sum(sum(x >= r["at"] for x in us[m.section]["real"]) / max(len(us[m.section]["real"]), 1) for _, m, _ in g) / len(g), by=0.006)
+    _, every, unsure = got_out(look.t)
+    took = [x for x in every.get(p, []) if x[2].section in secs]
+    w = b.get("whose")
+    if w and not sum(unsure[s] for s in secs):
+        c = Counter(("top" if x[0] <= 3 else "middle" if x[0] <= 7 else "tail", way_of(x[1])) for x in took)
+        look.eq("who and how", {(r["key"], h): v for r in w["rows"] for h, v in zip(w["ways"], r["cells"]) if v}, dict(c))
+        look.eq("the totals", (w["n"], sum(w["all"]), sum(r["n"] for r in w["rows"])), (len(took),) * 3)
+    if b.get("seasons"):
+        the_seasons(look, b["seasons"]["rows"], g, secs, True)

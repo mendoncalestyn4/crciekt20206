@@ -376,7 +376,7 @@ export type Each<X> = { section: string; data: X | null; missing?: string };
 export type Bowling = {
   kpis: { wickets: number; average: number | null; economy: number | null; strike_rate: number | null; best: string; hauls: number;
     runs: number; balls: number; innings: number };
-  form: FormT; seasons: Split; how_wickets: Split | null; dry?: DrySpell[] | null; stretch?: BestStretch[];
+  now: BowlNowT; series: BowlSeriesT; ways: BowlWaysT | null; cards: BowlSeasonsT; dry?: DrySpell[] | null; stretch?: BestStretch[];
   match_pattern: { none?: string; first: string; second: string; both: string; best: string; shows?: string; for_?: string } | null;
   with_without: { rows: { label: string; spells: number; wickets: number; economy: string; maidens: string; parts?: Parts }[]; shows?: string; for_?: string };
   breakers?: { text: string; for_: string };
@@ -796,7 +796,22 @@ export type RoadSeries = { opponent: string; name: string; games: string; n: num
 export type RoadT = { months: { key: string; name: string; year: number; games: number; series: RoadSeries[] }[]; now: string; other: number; heading: string; low: number; high: number; tell: string; drawn: boolean };
 export type LeftT = { boxes: { level: "easy" | "even" | "hard"; name: string; what: string; n: number; rows: RoadSeries[]; expect: number }[]; n: number; season: string; tell: string } & Three;
 export type SideT = { teams: string[]; team: string; seasons: string[]; season: string; where: string; balls?: BallsT; left?: LeftT; chance?: ChanceT; chains?: ChainsT; next?: NextT; heroes?: HeroesT; places?: PlacesT; pairs?: TwoSeasonsT; steps?: StepsT };
-export type OnePlayerT = { names: string[]; none?: string; player?: string; team?: string; where?: string; why?: string; plan?: PlanT | null; situations?: SituationsT; situations_none?: string; against?: AgainstT };
+export type OnePlayerT = { names: string[]; none?: string; player?: string; team?: string; where?: string; why?: string; plan?: PlanT | null; situations?: SituationsT; situations_none?: string; against?: AgainstT;
+  /** a bowler's own four (61G, 61H, 62D, 70B) */
+  bowl?: { kinds: BowlKindsT; brings: BowlReachT; whose: BowlWhoseT | null; seasons: BowlSeasonsT | null } };
+/** A bowler's picked charts (server/bowlerlook.py): now against their usual (61E: `lo` the worse end of the line, `hi` the better), series by series (61F), four ways (62A), season by season (70A,
+ *  70B), what kind of spell (61G: `up` wickets beyond the usual innings, `cost` runs an over ÷ the usual), what a spell brings (61H), who they get, and how (62D). */
+export type BowlNowT = { state: "hot" | "well" | "same" | "quiet" | "cold" | "early"; word: string; n: number; last: { w: number; runs: number; opp: string; date: string; id: string; section: string }[];
+  rows: { key: string; name: string; better: "more" | "fewer"; dec: number; now: number | null; own: number | null; usual: number | null; good: boolean | null; lo: number; hi: number }[]; tell: string } & Three;
+export type BowlSeriesT = { rows: { name: string; team: string; comp: string; year: string; section: string; innings: { w: number; runs: number; opp: string; id: string }[]; wickets: number; runs: number;
+  average: number | null; own: number | null; good: boolean | null }[]; own: number | null; tell: string } & Three;
+export type BowlWaysT = { rows: { way: string; n: number; share: number; usual: number; state: "more" | "less" | "bit_more" | "bit_less" | "same" }[]; n: number; tell: string } & Three;
+export type BowlSeasonsT = { rows: { season: string; matches: number; innings: number; wickets: number; runs: number; average: number | null; economy: number | null; usual: number | null; off: number | null;
+  text: string; said?: string; best: { w: number; runs: number; opp: string; id: string } }[]; tell: string } & Three;
+export type BowlKindsT = { rows: { w: number; runs: number; economy: number; cost: number | null; up: number; kind: string; opp: string; date: string; id: string }[]; n: number;
+  kinds: { key: "winner" | "dear" | "quiet" | "bad"; name: string; what: string; n: number }[]; need: number | null; economy: number | null; usual: number | null; tell: string } & Three;
+export type BowlReachT = { rows: { at: number; n: number; share: number; usual: number; last: number; state: string }[]; n: number; last: number; tell: string } & Three;
+export type BowlWhoseT = { ways: string[]; rows: { key: string; name: string; where: string; cells: number[]; n: number }[]; all: number[]; n: number; tell: string } & Three;
 /** Stat by stat's picked charts (server/leaderlook.py): how many and how good (46D), four boxes (46E), the figure from every innings (46F). */
 export type LookRow = { player: string; team: string; innings: number; many: string; good: string; value: number | null; mine: boolean; find: boolean; line?: string; said?: string };
 export type TwoListsT = { innings: boolean; left: { name: string; rows: LookRow[] }; right: { name: string; rows: LookRow[] }; both: string[]; tell: string } & Three;

@@ -12,7 +12,7 @@ from server import playerpage as PP
 from serverkit import FIXTURES
 
 BAT = ["form", "compare", "runs_from", "seasons", "how_out", "danger", "funnel", "positions", "came_in", "nemesis", "against", "convert", "splits"]
-BOWL = ["form", "seasons", "how_wickets", "quality", "bunnies"]
+BOWL = ["now", "series", "ways", "cards", "quality", "bunnies"]
 
 
 @pytest.fixture(scope="module")
@@ -102,8 +102,8 @@ def test_whos_best_on_the_player_page_counted_again_from_the_scorecards(career):
         spells = career.bowling[(career.bowling.player == p) & (career.bowling.balls > 0)
                                 & career.bowling.match_id.map(m.section).eq(sec)]
         per = spells.groupby(spells.match_id.map(m.season)).wickets.sum().sort_values(ascending=False)
-        assert d["bowling"]["seasons"]["best"].startswith(f"{per.index[0]}: {int(per.iloc[0])} wickets") or per.iloc[0] == per.iloc[1]
-        best = spells.assign(k=spells.wickets * 1000 - spells.runs).sort_values("k").iloc[-1]
-        assert d["bowling"]["form"]["best"].startswith(f"{int(best.wickets)}/{int(best.runs)} v ")
+        assert d["bowling"]["cards"]["best"].startswith(f"{per.index[0]}: {int(per.iloc[0])} wickets") or per.iloc[0] == per.iloc[1]
+        best = spells.assign(d=spells.match_id.map(m.date)).sort_values(["d", "match_id", "innings_no"]).tail(5).assign(k=spells.wickets * 1000 - spells.runs).sort_values("k").iloc[-1]
+        assert d["bowling"]["now"]["best"].startswith(f"{int(best.wickets)}/{int(best.runs)} v ")
         checked += 1
     assert checked >= 15

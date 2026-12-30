@@ -103,13 +103,6 @@ def labels(look, got):
     if f:
         look.eq("each innings' words", f["labels"], [f"{i.runs}{'' if i.out else '*'} off {i.balls} v {i.opp} · {day(i.m)}" for i in mine])
         look.eq("each innings' season", f["seasons"], [i.season for i in mine]) if len(o[1]) == 1 else None
-    f = (got.get("bowling") or {}).get("form")
-    if f:
-        look.eq("each spell's words", f["labels"], [f"{w.wkts}/{w.runs} v {w.opp} · {day(m)}" for w, m, _ in balls])
-        look.eq("each spell's match", f["ids"], [m.id for _, m, _ in balls])
-        n, v = f["window"], [w.wkts for w, _, _ in balls]
-        look.eq("the line over the last spells", all(a is None if k < n else a is not None and abs(a - sum(v[k - n:k]) / n) <= 0.0501 for k, a in enumerate(f["rolling"], start=1)) and len(f["rolling"]) == len(v), True)
-        look.eq("wickets an innings", f["overall"], per(sum(v), len(v)), by=0.0051)
 
 
 def row_of(seq: list) -> tuple[int, int]:
@@ -238,14 +231,6 @@ def nemesis(look, got):
         mine_ = [x for x in own[p] if x[2].section in secs]
         want = [sum(lo <= x[0] <= hi for x in mine_) for lo, hi in ((1, 3), (4, 7), (8, 11))]
         look.eq("where the batters they got out bat", [r["value"] for r in q], want) if len(mine_) == wk else None
-    h = (b.get("how_wickets") or {}).get("rows")
-    if h and not loose:
-        way = lambda how: "Leg before" if how.lower().startswith("lbw") else "Stumped" if how.lower().startswith("st") else "Hit wicket" if how.lower().startswith("hit") else "Caught" if how.lower().startswith("c") else "Bowled"      # noqa: E731
-        c = Counter(way(x[1]) for x in own[p] if x[2].section in secs)
-        for r in h:
-            k = {"Lbw": "Leg before", "LBW": "Leg before", "Caught and bowled": "Caught"}.get(r["label"], r["label"])
-            if k in c and sum(c.values()) == wk and r["label"] != "Caught and bowled" and not any(z["label"] == "Caught and bowled" for z in h):
-                look.eq(f"wickets {r['label']}", r["value"], c[k])
 
 
 @check("a split's words", "players pages", "")

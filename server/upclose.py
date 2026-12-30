@@ -9,18 +9,23 @@ from collections import Counter
 from math import sqrt
 
 import numpy as np
+import pandas as pd
 
+from ccstats import analysis as A
+from ccstats import seasonal as SN
 from ccstats import upclose as UC
 from ccstats import whatfor as WF
 from ccstats.bygroup import at_matches
 from ccstats.stats import counted, ordinal, poss, win_pct
 
+from . import bowlerlook as BWL
 from . import playerlook as PLK
 from . import ranklook as RL
 from . import seasonboards as SB
 from . import styleguide as SG
 from . import whoteams as WT
 from .cache import kept
+from .playerpage import year_label
 from .teamlook import kind_in
 from .teampage import called, ids_of, seasons_of
 
@@ -217,27 +222,40 @@ def _steps(career, ticked, ids, team, where) -> dict | None:
 
 # --------------------------------------------------------------------------- a player
 def player(career, ticked: list[str], who: str, mine: list[str]) -> dict:
-    """The three batting charts for a batter or an all-rounder (a bowler is judged by bowling: the owner's rule of 23 December)."""
+    """The three batting charts for a batter, the four bowling ones for a bowler, all of them for an all-rounder (each is judged by their own job: the owner's rule of 23 December)."""
     m = career.matches
     ids = ids_of(career, ticked)
     can = WF.who(career, ticked, "bat")
     b = career.batting[career.batting.match_id.isin(set(ids)) & career.batting.did_bat & career.batting.player.isin(can)]
     made = b.groupby("player").agg(runs=("runs", "sum"), n=("runs", "size"), last=("match_id", "last"))
     made = made[made.n >= 5].sort_values(["runs"], ascending=False, kind="stable")
-    if made.empty:
-        return dict(names=[], none="Nobody has batted five times here yet.")
-    names = list(made.index)
+    w = career.bowling[career.bowling.match_id.isin(set(ids)) & (career.bowling.balls > 0) & career.bowling.player.isin(WF.who(career, ticked, "bowl"))]
+    got = w.groupby("player").agg(wickets=("wickets", "sum"), runs=("runs", "sum"), n=("runs", "size"))
+    got = got[got.n >= 5].sort_values(["wickets", "runs"], ascending=[False, True], kind="stable")
+    if made.empty and got.empty:
+        return dict(names=[], none="Nobody has batted or bowled five times here yet.")
+    bats, bowls = set(made.index), set(got.index)
+    names = [*made.index, *[p for p in got.index if p not in bats]]
     asked, why = who, ""
-    if who not in set(names):
-        why = f"{asked} isn't here: only batters and all-rounders with five innings or more in {called(career, ticked)}." if asked else ""
+    if who not in bats | bowls:
+        why = f"{asked} isn't here: only players with five innings or more batted (for a bowler: bowled) in {called(career, ticked)}." if asked else ""
         team = WT.lookup(career)
         fresh = m.date[m.section.isin(set(ticked))].max() - np.timedelta64(400, "D")
-        latest = m.date.iloc[at_matches(career, b.match_id)].groupby(b.player.to_numpy()).max()
+        both = pd.concat([b[["match_id", "player"]], w[["match_id", "player"]]])
+        latest = m.date.iloc[at_matches(career, both.match_id)].groupby(both.player.to_numpy()).max()
         here = set(latest.index[latest >= fresh])
         still = [p for p in names if p in here]
         who = next((p for t in mine for p in still if WT.team_of(team, p, ticked) == t), None) or (still or names)[0]
     where = called(career, ticked)
     out = dict(names=names, player=who, where=where, why=why, team=WT.team_of(WT.lookup(career), who, ticked))
+    if who in bowls:
+        spells, label = A.bowling_spells(career, ids, who), None
+        if len(ticked) > 1:
+            label = SN.april_of(career, ticked).map(year_label)
+            spells = spells.assign(season=spells.match_id.map(label))
+        out["bowl"] = BWL.up_close(career, ticked, who, spells, ids, label)
+    if who not in bats:
+        return SG.clean(out)
     out["plan"] = PLK.plan(career, ticked, who, None)
     rows = [r for r in PLK.situations(career, ticked, who) if any(c["n"] for c in r["cells"])]
     if not rows:                                         # (an opener's innings starts with the innings: there's no score to walk in at)

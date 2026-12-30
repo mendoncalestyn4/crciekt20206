@@ -40,6 +40,7 @@ from ccstats.stats import average, beside_usual, counted, high_text, many_times,
 from ccstats.competitions import ordered as in_order
 from ccstats.walkin import QUARTERS
 
+from . import bowlerlook as BWL
 from . import myteam
 from . import playerlook as LOOK
 from . import styleguide as SG
@@ -1524,40 +1525,15 @@ def _bowling(career, player, section, season, ids, spells, bowl_t, kind, season_
     secs = secs or [section]
     rules = _bowl_rules(career, player, section, season, ids, spells, kind) if one_length else dict.fromkeys(EACH_LENGTH_BOWL)
     w = rows_of(career, bowl_t, "player", player).iloc[0]
-    labels = [f"{w_}/{runs} v {opp} · {date:%d %b %Y}" for w_, runs, opp, date in zip(*(spells[c].tolist() for c in ("wickets", "runs", "opposition", "date")))]
-    form = _form(spells.wickets, None, labels, spells.match_id)
-    n = min(form["window"], len(spells))
-    rw, aw = spells.tail(n).wickets.mean(), spells.wickets.mean()
-    form["shows"] = (f"{len(spells)} innings bowled, {aw:.2f} wickets an innings." if len(spells) <= n else f"{len(spells)} innings bowled. Their last {n} average {rw:.2f} wickets an innings against {aw:.2f} overall"
-                     + (f" ({beside_usual(rw, aw)})." if aw else "."))
-    form["for_"] = "Shows whether they are taking wickets right now, not just over the whole career."
-    form["is_"] = f"Their wickets in every innings they bowled here, oldest first; the line is their wickets an innings over the last {form['window']}."
-    top_s = spells.assign(_k=spells.wickets * 1000 - spells.runs).sort_values("_k", kind="stable").iloc[-1]
-    form["best_label"] = "Best spell"
-    form["best"] = f"{int(top_s.wickets)}/{int(top_s.runs)} v {top_s.opposition}, {top_s.date:%d %b %Y}"
-    form["best_id"] = str(top_s.match_id)
+    if "section" not in spells:
+        spells = spells.assign(section=secs[0])
     econ = float(w.economy) if pd.notna(w.economy) else None
     out: dict = dict(kpis=dict(wickets=int(w.wickets), average=SG.clean(w.average), economy=SG.clean(w.economy),
                                strike_rate=SG.clean(w.strike_rate), best=w.best, hauls=int(w.hauls),
-                               runs=int(w.runs), balls=int(w.balls), innings=int(w.innings)), form=form)
-    ss = A.split_bowling(spells, "season").sort_values("season", ascending=False, kind="stable")
-    top = ss.sort_values("wickets", ascending=False, kind="stable").iloc[0]
-    out["seasons"] = dict(rows=bars(ss, "season", "wickets", [f"{averaging(a, bat=False)} · economy {fmt(e, 2)}" for a, e in zip(ss.average, ss.economy)]),
-                          shows=(f"Their only wicket here in {top.season}, economy {fmt(top.economy, 2)}." if ss.wickets.sum() == 1 else
-                                 f"Most wickets in {top.season}: {int(top.wickets)} ({top.wickets / max(ss.wickets.sum(), 1) * 100:.0f}% of "
-                                 f"their {int(ss.wickets.sum())} here), economy {fmt(top.economy, 2)}." if ss.wickets.sum() else
-                                 f"No wickets here yet (economy {fmt(econ, 2)})."),
-                          is_="Their wickets in each season here, the latest first.", best_label="Best season",
-                          best=f"{top.season}: {counted(top.wickets, 'wicket')}, economy {fmt(top.economy, 2)}" if top.wickets else "no wickets yet",
-                          for_="Shows whether they are getting better or fading, season by season.")
-    wt = A.wicket_types(career, ids, player)
-    out["how_wickets"] = None if wt.empty else dict(
-        rows=[dict(label=say(h), value=int(v)) for h, v in wt.items()],
-        shows=(f"One wicket here: {say(wt.index[0]).lower()}." if wt.sum() == 1 else
-               f"{wt.iloc[0] / wt.sum() * 100:.0f}% of their {counted(wt.sum(), 'wicket')} are {say(wt.index[0]).lower()}."),
-        is_="How they get their wickets, by kind of dismissal.", best_label="Most often",
-        best=f"{say(wt.index[0]).lower()}: {int(wt.iloc[0])} of {int(wt.sum())} ({wt.iloc[0] / wt.sum() * 100:.0f}%)",
-        for_="How they get batters out: bowled and lbw mean they hit the stumps; caught means they need the fielders, so set the field for them.")
+                               runs=int(w.runs), balls=int(w.balls), innings=int(w.innings)))
+    # the picked charts of 30 December: now against their usual (61E), series by series (61F), four ways against the usual (62A), a card for each season (70A)
+    out["now"], out["series"] = BWL.against_usual(career, secs, player, spells, ids), BWL.series(career, secs, player, spells)
+    out["ways"], out["cards"] = BWL.ways(career, secs, player, ids), BWL.season_cards(career, secs, spells, season_of)
     out["match_pattern"], out["with_without"] = rules["match_pattern"], rules["with_without"]
     from ccstats import breakers as BR          # partnership breaker (stage 5): big stands they ended here
     pb = BR.of_player(career, ids, player)
