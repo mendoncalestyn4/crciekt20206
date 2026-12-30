@@ -240,7 +240,7 @@ export type SeriesItem = { key: string; opp: string; event: string; section: str
 export type SectionBlock = {
   section: string; season: string; missing: Record<string, string>;
   so_far: { last5: Outcome[]; line: string; card: { subject: string; grade: string; why: string }[] } | null;
-  among?: AmongT | null; squad: (SquadRow & { recent: boolean })[] | null;
+  among?: AmongT | null; stood?: LeagueDays | null; squad: (SquadRow & { recent: boolean })[] | null;
   stars: { bat: { player: string; runs: number; average: number | null; form: string }[]; bowl: { player: string; wickets: number; economy: number | null }[] } | null;
   alerts: string[] | null; headlines: string[] | null; milestones: { player: string; chasing: string; needs: string; when: string }[] | null;
   reach?: { player: string; needs: string; record: string; holder: string; now: string }[] | null;
@@ -485,7 +485,9 @@ export type Parts = { runs?: number; outs?: number; bf?: number; inns?: number; 
 export type Noted = { title?: string; right?: string; note?: string; none?: string };
 export type NGrid = GridT & Noted;
 export type SignedBar = { label: string; value: number; text: string; note?: string };
-export type RaceLine = { team: string; points: { round: number; position: number; points: number | null; played: number }[] };
+/** A league's table after every match day (60B, 60D: server/leaguelook.py). `of`: the games each plays; `day`: 1 for the first match day */
+export type LeagueDays = { picked: string; group: string; days: string[]; places: number; counts: "point" | "win"; done: boolean; tell: string;
+  teams: { team: string; mine: boolean; places: (number | null)[]; points: (number | null)[]; games: { day: number; o: string; id: string; opp: string }[]; of: number }[] } & Three;
 export type Explained = { shows: string; for_: string; is_?: string; best?: string; best_label?: string; best_id?: string; luck?: LuckMark | null };
 export type TeamChoice = { section: string; matches: number; seasons: string[]; teams: string[]; todo: string[]; neutral: boolean };
 export type TeamHead = { none: string; elsewhere?: string[]; kpis?: { k: string; v: string; how?: string }[]; last5?: string[]; runs?: string;
@@ -529,7 +531,7 @@ export type TeamBody = {
   bat_first?: (TossT & { table: NGrid | null }) | null; close?: (NGrid & { games: GridT | null }) | null; start?: NGrid | null; targets?: NGrid | null;
   dominance?: NGrid | null; comebacks?: NGrid | null; chases?: NGrid | null; recipe?: NGrid | null;
   stages?: GridT | null; bounce?: GridT | null; opponents?: GridT | null; fortress?: NGrid | null; revenge?: GridT | null;
-  race?: ({ options: string[]; picked?: string; none: string; lines: RaceLine[] } & Explained) | null; halves?: GridT | null;
+  race?: ({ options: string[]; picked: string; none: string } & Partial<Omit<LeagueDays, "picked">>) | null; halves?: GridT | null;
   has_series?: boolean; multi?: boolean; first_blood?: GridT | null; deciders?: GridT | null; second_innings?: GridT | null;
   follow_on?: GridT | null;
   best_xi?: NGrid | null; by_innings_bat?: NGrid | null; by_innings_bowl?: NGrid | null;

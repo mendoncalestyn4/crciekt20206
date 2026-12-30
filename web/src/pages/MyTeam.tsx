@@ -7,6 +7,7 @@ import { Link, useNavigate, useSearchParams } from "react-router";
 import { get, type MyTeam as Data, type Result, type ScoutingPage, type SelectionPage } from "../api";
 import { Cut, Drop, Explain, Lamps, Logo, Luck, Missing, Name, Num, Pick, PName, Tile, three, Working } from "../kit/base";
 import { SquadTable, Story, Ticker } from "../kit/blocks";
+import { WhereStood } from "../kit/leaguelook";
 import { OursAmong } from "../kit/ranklook";
 import { SeasonBoards } from "../kit/seasonboards";
 import { DepthRow, Msg } from "../kit/fm";
@@ -238,6 +239,8 @@ export function MyTeam() {
               <SquadTable rows={sq} dim={new Set(sq.filter((x) => !x.recent).map((x) => x.player))} />
               <div className="note">Greyed out: not in the last 3 games{(b.sections?.length ?? 0) > 1 ? " of any of them" : ""}.</div></Tile>
           </>}
+          {b.stood && <Tile span={12} title="Where everyone stood" right={`${b.stood.picked}${b.stood.group ? ` · ${b.stood.group}` : ""}`} note={N.stood(b.stood)}>
+            <WhereStood t={b.stood} /><div className="plain">{b.stood.tell}</div><Explain {...three(b.stood)} /></Tile>}
           {b.among && <Tile span={12} title="Your players among the best" right={`${(b.sections?.length ?? 1) > 1 ? bn : b.section} · now`} note={N.among(b.among)}>
             <OursAmong a={b.among} /><div className="plain"><T>{b.among.tell}</T></div><Explain {...three(b.among)} /></Tile>}
           {wk("depth") && <Tile span={12} title={`Squad depth · ${b.section}`}><Working /></Tile>}

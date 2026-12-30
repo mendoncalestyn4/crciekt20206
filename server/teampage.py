@@ -24,6 +24,7 @@ from ccstats import winprob as WP
 from ccstats.stats import FEW_WAYS, as_word, counted, Scope, bars_for, kind_of, ordinal, poss, signed_num, plain
 from ccstats.competitions import ordered as in_order
 
+from . import leaguelook as LG
 from . import styleguide as SG
 from . import teamlook as TLK
 from .cache import kept
@@ -862,42 +863,19 @@ def opponents(career, section, season, team, venue) -> dict:
 
 
 def season_tab(career, section, season, team, venue, race: str = "") -> dict:
-    ids, here, tids, _, _ = where(career, section, season, team, venue)
-    m = career.matches
+    _, here, tids, _, _ = where(career, section, season, team, venue)
     P = _Parts()
 
     def league_race():
-        evs = here[~here.knockout & (here.home.eq(team) | here.away.eq(team))]
-        options = sorted({(e, str(s_)) for e, s_ in zip(evs.event, evs.season)}, key=lambda x: (x[1], x[0]), reverse=True)
-        options = [o for o in options if o[0] not in BILATERAL]
+        options = LG.leagues_of(career, here, team)
         if not options:
-            return dict(options=[], picked="", none="No league games here (bilateral series have no league table).",
-                        lines=[], shows="", for_="")
-        labels = [f"{e} {s}" for e, s in options]
+            return dict(options=[], picked="", none="No league games here (bilateral series have no league table).")
+        labels = [LG.label(*o) for o in options]
         pick = options[labels.index(race)] if race in labels else options[0]
-        race_ids = m[(m.event == pick[0]) & (m.season.astype(str) == pick[1])].match_id
-        rc = kept(career, ("position_race", pick), lambda: TP.position_race(career, race_ids))
-        out = dict(options=labels, picked=f"{pick[0]} {pick[1]}", none="", lines=[], shows="", for_="")
-        grp = rc[rc.team == team].group.iloc[-1] if (rc.team == team).any() else None
-        if grp is None:
-            out["none"] = "No table for this one."
-            return out
-        rc = rc[rc.group == grp]
-        out["lines"] = [dict(team=t, points=[dict(round=int(r["round"]), position=int(r.position),
-                                                  points=r.points if "points" in rc.columns else None,
-                                                  played=int(r.played)) for _, r in g.sort_values("round", kind="stable").iterrows()])
-                        for t, g in rc.groupby("team", sort=False)]
-        mine = rc[rc.team == team].sort_values("round", kind="stable")
-        out["shows"] = (f"{team} are {ordinal(int(mine.position.iloc[-1]))} of {rc.team.nunique()} after {counted(mine.played.iloc[-1], 'game')}; "
-                        f"their best was {ordinal(int(mine.position.min()))} and their lowest {ordinal(int(mine.position.max()))}.")
-        final = rc.sort_values("round", kind="stable").groupby("team").tail(1)
-        leaders = list(final[final.position == final.position.min()].team)
-        pos = int(mine.position.iloc[-1])
-        out.update(is_=f"Every team's place in the {pick[0]} {pick[1]} table after each match day.", best_label="On top",
-                   best=(" and ".join(leaders[:3]) if leaders else "") + (f" · {team} {ordinal(pos)}" if team not in leaders else ""))
-        out["for_"] = (f"Shows how the season unfolded: when {team} climbed or slipped. Positions follow the league table "
-                       "(points, then net run rate). Hover a line for points.")
-        return out
+        t = LG.day_by_day(career, pick, team)                                                     # 60B
+        if t is None:
+            return dict(options=labels, picked=LG.label(*pick), none="No table for this one.")
+        return dict(t, options=labels, none="", **LG.table_lines(t, team))
     P("race", league_race)
 
     def halves():

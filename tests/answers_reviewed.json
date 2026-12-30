@@ -371,9 +371,6 @@
   ]
  },
  "server/teampage.py": {
-  "position_race": [
-   "race_ids"
-  ],
   "squad_innings": [
    "here"
   ],

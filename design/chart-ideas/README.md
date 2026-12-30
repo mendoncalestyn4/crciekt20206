@@ -199,3 +199,10 @@ All 27 shown by 30 December, about 13:40 IST; every pick in by the afternoon of 
 
 Built so far: 57C, 57A, 58A, 58D (`server/seasonboards.py`, `web/src/kit/seasonboards.tsx`, `tests/test_picks30.py`, `tools/deepcheck/charts_picks30.py`).
 59B, 59D, 67A, 67B, 67C, 68A, 68C, 73B, 73D (`server/ranklook.py`, `web/src/kit/ranklook.tsx`; the numbers: `charts_marks.py`, `charts_rest.py`, `charts_picks30.py`).
+60B (Teams → Season), 60D (My team) (`server/leaguelook.py`, `web/src/kit/leaguelook.tsx`; the numbers: `the_table` in `charts_rest.py`).
+
+**Next: the bowlers' charts, 61E, 61F, 62A, 70A on the player page; 61G, 61H, 62D, 70B in Insights → A player up close (which needs its bowlers: `upclose.player()`), nothing of them written yet.** How they're to be made:
+sums in a new `ccstats/bowlerlook.py`, words in `server/bowlerlook.py`. "The usual bowler": average, economy and kinds of wicket from everybody's bowling (as everywhere on the site), wickets an innings and "2 or more" from the
+innings of those in a side to bowl (`whatfor.who(…, "bowl")`); a season picked is measured by its own matches when there are 400 spells or more, else by every season; several formats ticked: each spell beside its own format's usual, then added up.
+61E's word (in form or not) is `ccstats/form.py`'s own, so it never argues with the arrows. 61F groups by series, or by the competition's season (`marks.series_key`). 62A's shares by `batterlook.beyond_chance`, as 23A. They stand in for `FormBars`, `RingList` and the season bars in `Players.tsx` ("Bowling").
+Then: 69E to G, 71A and B (team page) · 63A, 63C, 64A, 64B, 81A · 65A, 65B, 66K, 66L, 66H, 66I · 74A, 74C, 78E, 82E, 83B, 83D · 72A, 75E, 76E, 76H, 77A, 77D, 79B, 79C, 80A, 80D · 56F and 56G · the icons, Set 3.

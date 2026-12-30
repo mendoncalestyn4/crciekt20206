@@ -3,7 +3,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { useState, type ReactNode } from "react";
 import { useNavigate, useParams, useSearchParams } from "react-router";
-import { get, type Era, type GridT, type NGrid, type Outcome, type TeamBody, type TeamPage, type ThenNow, remember } from "../api";
+import { get, type Era, type GridT, type LeagueDays, type NGrid, type Outcome, type TeamBody, type TeamPage, type ThenNow, remember } from "../api";
 import { Cut, Explain, FormatTicks, Lamps, Logo, Missing, Num, Pick, three, Tile, type Short } from "../kit/base";
 import { LeaderBars, ShareRing } from "../kit/charts";
 import { BatOrBall, XRayTile } from "../kit/round9";
@@ -11,7 +11,8 @@ import { Streaks } from "../kit/season";
 import { AllShares, AverageFight, EveryFormat, IdentityCard, MoreOrLess, numberWord, SevenLadders, Shelves, StandByStand, StrongWeak, WaysByFormat, WinsExpected, WorstDefeat } from "../kit/sidelook";
 import { HomeAway, HonoursBoard, honoursKey, Hosts } from "../kit/teamlook";
 import { honoursNote } from "../notes/myteam";
-import { Grid, PositionRace } from "../kit/teams";
+import { TableByDay } from "../kit/leaguelook";
+import { Grid } from "../kit/teams";
 import { TossRows } from "../kit/versuslook";
 import { WhereMap } from "../kit/wheremap";
 import { f0, NO_MATCHES, plural, rnd, fx } from "../format";
@@ -217,11 +218,12 @@ function Body({ tab, b, team, keep, race, scope }: { tab: string; b: TeamBody; t
     <GridTile g={b.revenge} title="Revenge games" sub="against a side that beat them the last time they met" keep={keep} missing={m.revenge} />
   </>;
   if (tab === "Season") return <>
-    <Tile span={12} title="The league race" right="position after each match day" note={chartNote(b.race, <>The league table after each match day of the season picked: each line a team, its height the position (1 at the top). Pick another competition and season above the chart.</>)}>
+    <Tile span={12} title="The league race" right={b.race?.group || undefined} note={chartNote(b.race?.teams ? b.race as LeagueDays : null, <>The league table after the match day picked: each row a side, the arrow the places it moved since the match day before, a lamp for each game (tap one to open the
+      match; dashed: still to play then) and its {b.race?.counts ?? "point"}s. {b.race?.places ? `The green line: the top ${b.race.places} go through. ` : ""}Pick another competition and season above it; a World Cup's second group stage has a table of its own.</>)}>
       {b.race ? (b.race.options.length ? <>
-        <div className="drops"><Pick label="Competition and season" value={b.race.picked ?? ""} options={b.race.options} set={race} /></div>
-        {b.race.none ? <div className="plain">{b.race.none}</div> : <><PositionRace lines={b.race.lines} team={team} />
-          <Explain {...three(b.race)} /></>}</> : <div className="plain">{b.race.none}</div>) : <Missing why={m.race} />}
+        <div className="drops"><Pick label="Competition and season" value={b.race.picked} options={b.race.options} set={race} /></div>
+        {b.race.none || !b.race.teams ? <div className="plain">{b.race.none}</div> : <><TableByDay t={b.race as LeagueDays} /><div className="plain">{b.race.tell}</div>
+          <Explain {...three(b.race as LeagueDays)} /></>}</> : <div className="plain">{b.race.none}</div>) : <Missing why={m.race} />}
     </Tile>
     <GridTile g={b.halves} title="Early or late starters" sub="league games in the first and second half of each season" span={12}
       none="No league games yet." keep={keep} missing={m.halves} />

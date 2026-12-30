@@ -34,6 +34,7 @@ from ccstats.stats import counted, ordinal, poss, signed_num
 from ccstats.competitions import ordered as in_order, section_rank
 
 from . import round9 as R9
+from . import leaguelook as LG
 from . import ranklook as RL
 from . import seasonboards as SB
 from . import styleguide as SG
@@ -372,6 +373,12 @@ def section_block(career, team: str, section: str, notes: dict, sched: list) -> 
         bat=SG.rows(sq.sort_values("runs", ascending=False, kind="stable").head(3), ["player", "runs", "average", "form"]),
         bowl=SG.rows(sq[sq.wickets > 0].sort_values("wickets", ascending=False, kind="stable").head(3), ["player", "wickets", "economy"])))
     piece("among", lambda: kept(career, ("ours_among", tuple(secs), team, where_), lambda: RL.ours_among(career, secs, team, where_)))      # 59D
+    now_here = m[m.section.isin(secs) & (m.season.astype(str) == str(season))] if not several else m[m.match_id.isin(now_ids)]
+
+    def stood():        # 60D
+        pick = next(iter(LG.leagues_of(career, now_here, team)), None)
+        return kept(career, ("stood", pick, team), lambda: LG.stood(career, pick, team))
+    piece("stood", stood)
     piece("alerts", lambda: MT.alerts(career, team, section, season, sq, several))
     piece("honours", lambda: TLK.honours(career, now_ids if several else ids_of(career, secs, season), team, f"in {where_} {season}"))      # 21E
     piece("headlines", lambda: E.headlines(career, n_matches=8, limit=6, team=team))

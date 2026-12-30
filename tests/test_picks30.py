@@ -209,3 +209,16 @@ def test_the_strength_board_and_the_chance_by_hand(two_years):
     mine = float(elo.elo[elo.team == "India"].iloc[0])
     assert {r["team"]: r["pct"] for r in c["sections"][0]["rows"]} == {t: round(100 / (1 + 10 ** (-s * (mine - e) / 400)), 1) for t, e in zip(elo.team, elo.elo) if t != "India"}
     assert RL.chances(two_years, ["ODIs"], "Peru") is None
+
+
+def test_the_league_table_day_by_day_and_where_everyone_stood():
+    """60B and 60D: the words are what the days say: who was top the longest, how high the side stood once everybody had played, and what it finished with."""
+    from server import leaguelook as LG
+    team = lambda name, mine, places, points: dict(team=name, mine=mine, places=places, points=points, games=[], of=3)   # noqa: E731
+    t = dict(picked="Cup 2030", group="", days=["2030-01-01", "2030-01-02", "2030-01-03", "2030-01-04"], places=1, counts="point", done=True, teams=[
+        team("Ayr", False, [1, 1, 1, 2], [2, 2, 4, 4]), team("Bute", True, [None, 2, 2, 1], [None, 2, 2, 6]), team("Coll", False, [2, 3, 3, 3], [0, 0, 0, 0])])
+    t["teams"].sort(key=lambda x: x["places"][-1])
+    told = LG.table_lines(t, "Bute")["tell"]
+    assert "The lead changed hands once" in told and "Ayr were top the longest, after 3 of the 4 match days" in told and "Bute finished 1st of 3 on 6 points" in told
+    t["teams"][-1]["mine"], t["teams"][0]["mine"] = True, False
+    assert "Coll finished 3rd of 3 with no points" in LG.table_lines(t, "Coll")["tell"]

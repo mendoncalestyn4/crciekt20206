@@ -24,6 +24,65 @@ def league_note(t, ms) -> str:
     return points_rule(*t._comp[ms[0].id])[0] or ""
 
 
+def the_table(look, r, team: str) -> None:
+    """60B and 60D: a table after every match day of it (the group stage's, whose sides met nobody of another group; a second stage's from the results its sides brought along)."""
+    t = look.t
+    sides, stage = {x["team"] for x in r["teams"]}, r["picked"].count(" · ") and r["picked"].rsplit(" · ", 1)[1].startswith("Super")
+    league = r["picked"].rsplit(" · ", 1)[0] if stage else r["picked"]
+    ms = [m for m in t.matches if f"{m.event} {m.season}" == league and not m.knockout and set(m.teams) & sides]
+    if stage:
+        # (the second stage's own games are the ones of its sides after the last game of anybody who didn't get there: a side with more games than the fewest did)
+        every = [m for m in t.matches if f"{m.event} {m.season}" == league and not m.knockout]
+        games = Counter(x for m in every for x in m.teams)
+        rest = [m.date for m in every if any(games[x] == min(games.values()) for x in m.teams)]
+        own = [m for m in ms if set(m.teams) <= sides and {g["id"] for x in r["teams"] for g in x["games"]} >= {m.id}]
+        brought = {m.id for m in own if rest and m.date <= max(rest)}
+        days = sorted({m.date for m in own if m.id not in brought})
+        day = {m.id: 1 if m.id in brought else days.index(m.date) + 1 for m in own}
+        ms = sorted(own, key=lambda m: (day[m.id], m.date, m.id))
+    else:
+        ms, brought = sorted(ms, key=lambda m: (m.date, m.id)), set()
+        if not all(set(m.teams) <= sides for m in ms):
+            return
+        days = sorted({m.date for m in ms})
+        day = {m.id: days.index(m.date) + 1 for m in ms}
+    pts, white = points_by(league_note(t, ms)), ms[0].kind != "multi"
+    look.eq("the match days", r["days"], [f"{d:%Y-%m-%d}" for d in days])
+    look.eq("whose table it is", [x["team"] for x in r["teams"] if x["mine"]], [team])
+    for x in r["teams"]:
+        mine = [m for m in ms if x["team"] in m.teams]
+        look.eq(f"{x['team']}'s games", sorted((g["day"], g["id"], g["o"], g["opp"]) for g in x["games"]), sorted((day[m.id], m.id, {"N": "NR"}.get(q := got_(m, x["team"]), q), m.other(x["team"])) for m in mine))
+        look.eq(f"{x['team']}'s games in all", x["of"] >= len(mine) if not r["done"] else x["of"], True if not r["done"] else len(mine))
+    for i, _ in enumerate(days, start=1):
+        so = [m for m in ms if day[m.id] <= i]
+        had = {x for m in so for x in m.teams}
+        look.eq(f"day {i}: who has played", {x["team"] for x in r["teams"] if x["places"][i - 1] is not None}, had & sides)
+        if stage:                   # (its run rates are the second stage's own: the points only)
+            for x in r["teams"]:
+                if x["team"] in had:
+                    look.eq(f"day {i} {x['team']} points", x["points"][i - 1], sum(pts(m, x["team"]) for m in so if x["team"] in m.teams) if pts else sum(got_(m, x["team"]) == "W" for m in so if x["team"] in m.teams), by=0.001)
+            continue
+        order = standing(so, sorted(had), pts, white, False)
+        at = {x["team"]: x for x in r["teams"]}
+        for pos, x in enumerate(order, start=1):
+            if x in at and at[x]["places"][i - 1] is not None:
+                look.eq(f"day {i} {x}", at[x]["places"][i - 1], pos)
+                look.eq(f"day {i} {x} points", at[x]["points"][i - 1], sum(pts(m, x) for m in so if x in m.teams) if pts else sum(got_(m, x) == "W" for m in so if x in m.teams), by=0.001)
+    if q := re.search(r"([^.;]+?) were top the longest, after (\d+) of the (\d+) match days", r["tell"]):
+        lead = Counter(next(x["team"] for x in r["teams"] if x["places"][k] == 1) for k in range(len(days)))
+        look.eq("who was top the longest", (lead[q[1].strip()], int(q[3])), (int(q[2]), len(days)))
+        look.eq("nobody longer", max(lead.values()), int(q[2]))
+    if q := re.search(r"among the top (\d+) the longest, after (\d+) of", r["tell"]):
+        look.eq("among those who go through the longest", int(q[2]), max(sum(p is not None and p <= int(q[1]) for p in x["places"]) for x in r["teams"]))
+
+
+@check("My team: where everyone stood", "pages", "/api/myteam")
+def stood(look, got):
+    t = (got.get("block") or {}).get("stood")
+    if look.path == "/api/myteam" and t:
+        the_table(look, t, got["team"])
+
+
 @check("Season: the table match day by match day, and the halves", "pages teams", "/api/team")
 def season(look, got):
     pg = got.get("page") or {}
@@ -31,30 +90,8 @@ def season(look, got):
         return
     body, team = pg["body"], pg["team"]
     r = body.get("race")
-    if r and r.get("lines") and len(pg.get("ticked") or []) == 1:
-        t = look.t
-        ms = [m for m in t.matches if f"{m.event} {m.season}" == r["picked"] and not m.knockout]
-        sides = {x["team"] for x in r["lines"]}
-        look.eq("only sides of this league", all(any(s in m.teams for m in ms) for s in sides), True)
-        ms = sorted((m for m in ms if set(m.teams) & sides), key=lambda m: (m.date, m.id))
-        if all(set(m.teams) <= sides for m in ms):                          # (a table whose sides met nobody of another group)
-            days = sorted({m.date for m in ms})
-            pts = points_by(league_note(t, ms))
-            white = ms[0].kind != "multi"
-            at = {x["team"]: {p["round"]: p for p in x["points"]} for x in r["lines"]}
-            look.eq("as many match days", max(k for v in at.values() for k in v), len(days))
-            for i, d in enumerate(days, start=1):
-                so = [m for m in ms if m.date <= d]
-                had = {x for m in so for x in m.teams}
-                look.eq(f"day {i}: who has played", {x for x in at if i in at[x]}, had)
-                order = standing(so, sorted(had), pts, white, False)
-                for pos, x in enumerate(order, start=1):
-                    p = at.get(x, {}).get(i)
-                    if p is None:
-                        continue
-                    mine = [m for m in so if x in m.teams]
-                    look.eq(f"day {i} {x}", (p["position"], p["played"]), (pos, len(mine)))
-                    look.eq(f"day {i} {x} points", p["points"], sum(pts(m, x) for m in mine) if pts else sum(got_(m, x) == "W" for m in mine), by=0.001)
+    if r and r.get("teams") and len(pg.get("ticked") or []) == 1:
+        the_table(look, r, team)
     h = body.get("halves")
     if h and len(pg.get("ticked") or []) == 1:
         mine = mine_in(picked(look.t, pg), pg["ticked"], team)

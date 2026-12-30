@@ -1,14 +1,14 @@
 // The Teams page's own pieces: a plain table from the server (names in it open the player menu, a row can open its
-// match), bars either side of the average team, and the league race (position after each match day).
+// match), and bars either side of the average team.
 import { useLayoutEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
 import { Link } from "react-router";
-import type { Dot, GridT, RaceLine, SignedBar, TapeRow, TeamBarRow } from "../api";
-import { ab, plural, sgn } from "../format";
+import type { Dot, GridT, SignedBar, TapeRow, TeamBarRow } from "../api";
+import { ab, sgn } from "../format";
 import { T } from "../shell/names";
 import { Logo, Luck, useCut, type Short } from "./base";
 import { useShell } from "../shell/Shell";
 import { useTheme } from "../theme";
-import { alpha, useWidth } from "./charts";
+import { alpha } from "./charts";
 import { EChart, type Option } from "./EChart";
 import { Even, widest } from "./even";
 import { look, ts } from "./look";
@@ -176,42 +176,6 @@ export function SignedBars({ rows, colour, height }: { rows: SignedBar[]; colour
   }, [t, rows, colour]);
   if (!rows.length) return <div className="empty">Not enough games yet.</div>;
   return <EChart option={option} height={height ?? signedHeight(rows.length)} label="Against the average team" />;
-}
-
-/** Each team's league position after every match day: the picked team in gold, the rest grey; hover for points. */
-export function PositionRace({ lines, team, height }: { lines: RaceLine[]; team: string; height?: number }) {
-  // each position at least 22px apart, so the teams' names at the line ends never touch (16 December: a T20I season of
-  // 20 sides on the owner's save had them 14px apart, written over each other)
-  const tall = height ?? Math.max(380, lines.length * 22 + 56);
-  const t = useTheme();
-  const [box, w] = useWidth();
-  const option = useMemo<Option>(() => {
-    const L = look(t), rounds = Math.max(1, ...lines.flatMap((l) => l.points.map((p) => p.round)));
-    // every how-many-th match day is numbered: as many as fit the chart's width, about 30px a number (found on the
-    // owner's save: an IPL season's 57 match days ran together)
-    const step = Math.max(1, Math.ceil(rounds / Math.max(2, Math.floor((Math.max(w, 300) - 184) / 30))));
-    const teams = lines.length, mine = lines.find((l) => l.team === team);
-    const order = [...lines.filter((l) => l.team !== team), ...(mine ? [mine] : [])];
-    return {
-      grid: { left: 64, right: 120, top: 16, bottom: 40 },
-      tooltip: { ...L.TT, trigger: "item", formatter: (p: { seriesName: string; data: [number, number, number | null, number] }) =>
-        `${p.seriesName}: ${p.data[1]} of ${teams} after match day ${p.data[0]}${p.data[2] != null ? ` · ${plural(Number(p.data[2]), "point")}` : ""} · ${p.data[3]} played` },
-      xAxis: { type: "value", min: 1, max: rounds, interval: step, name: "Match day", nameLocation: "middle", nameGap: 26, ...L.AX,
-        nameTextStyle: { color: t.dim, fontFamily: "Inter", fontSize: ts(11) }, splitLine: { show: false } },
-      yAxis: { type: "value", inverse: true, min: 1, max: teams, interval: 1, name: "Position", nameLocation: "middle", nameRotate: 90, nameGap: 34, ...L.AX,
-        nameTextStyle: { color: t.dim, fontFamily: "Inter", fontSize: ts(11) } },
-      series: order.map((l) => {
-        const me = l.team === team, last = l.points[l.points.length - 1];
-        return { name: l.team, type: "line", z: me ? 5 : 2, symbolSize: me ? 9 : 5, smooth: false,
-          lineStyle: { width: me ? 4 : 2, color: me ? L.MINE : alpha(t.dim, 0.55), ...(me ? L.glow(alpha(t.led, 0.6)) : {}) },
-          itemStyle: { color: me ? L.MINE : alpha(t.dim, 0.7) },
-          data: l.points.map((p) => [p.round, p.position, p.points, p.played]),
-          endLabel: { show: Boolean(last), formatter: ab(l.team), color: me ? t.led : t.dim, fontFamily: "Bebas Neue", fontSize: ts(me ? 15 : 12) } };
-      }),
-    };
-  }, [t, lines, team, w]);
-  if (!lines.length) return <div className="empty">No table for this one.</div>;
-  return <div ref={box}><EChart option={option} height={tall} label="League race" /></div>;
 }
 
 /** The tale of the tape (chart 14B of 22 December): one bar for each measure, pointing at the better side and as long as
