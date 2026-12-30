@@ -1308,6 +1308,27 @@ def _rotation(career, section, season, ids, inns, b) -> dict | None:
     return out
 
 
+def _level(best: dict) -> bool:
+    """Both averages are written alike: level, not one under the other ("at 6.0, against 6.0: counted as −1%", 30 December)."""
+    return best["average"] is not None and best["all_average"] is not None and abs(best["edge"]) < 1.5 and fmt(best["average"]) == fmt(best["all_average"])
+
+
+def _over(best: dict) -> bool:
+    return round(best["edge"]) >= 0 or _level(best)
+
+
+def best_words(best: dict, others: list[dict]) -> str:
+    """Their best place in the order, said: how they did there against the usual batter in it, and what the other places come to."""
+    return (("Best at" if _over(best) else "Under the average batter wherever they've batted so far; closest at")
+            + f" no. {best['position']}: {counted(best['runs'], 'run')} in {best['innings']} innings"
+            + (f" at {fmt(best['average'])}" if best["average"] is not None else ", never out")
+            + f", against {fmt(best['all_average'])} for the average no. {best['position']} here: " + ("level with it" if _level(best) else f"counted as {on_usual(best['edge'])}")
+            + (" (only a few innings there, so it may change)" if best["small"] else "")
+            + (f"; over a longer run, no. {best['proven']['position']} ({on_usual(best['proven']['edge'])} in "
+               f"{best['proven']['innings']} innings)" if best.get("proven") else "") + ". "
+            + " · ".join(f"no. {x['position']}: {on_usual(x['edge'])}" for x in others) + ("." if others else ""))
+
+
 def _positions(career, ids, inns, secs=(), label_of=None) -> dict | None:
     """Every place in the order they have batted at (27B): season by season, each place's innings and average against the
     usual batter there; and, in the table, each place on its own: innings, runs, not outs, best score, average, strike rate,
@@ -1335,17 +1356,9 @@ def _positions(career, ids, inns, secs=(), label_of=None) -> dict | None:
                          small=bool(len(g) < AT.SMALL), best=best is not None and best["position"] == int(pos),
                          parts=dict(runs=int(g.runs.sum()), outs=int(g.out.sum()), bf=int(g.balls.sum()), inns=len(g))))
     if best:
-        over = round(best["edge"]) >= 0
+        over = _over(best)
         made = f"{counted(best['runs'], 'run')}" + (f" at {fmt(best['average'])}" if best["average"] is not None else ", never out")
-        others = [x for x in rows if x["position"] != best["position"] and x["innings"] >= AT.BEST_FROM and x["edge"] is not None]
-        shows = (("Best at" if over else "Under the average batter wherever they've batted so far; closest at")
-                 + f" no. {best['position']}: {counted(best['runs'], 'run')} in {best['innings']} innings"
-                 + (f" at {fmt(best['average'])}" if best["average"] is not None else ", never out")
-                 + f", against {fmt(best['all_average'])} for the average no. {best['position']} here: counted as {on_usual(best['edge'])}"
-                 + (" (only a few innings there, so it may change)" if best["small"] else "")
-                 + (f"; over a longer run, no. {best['proven']['position']} ({on_usual(best['proven']['edge'])} in "
-                    f"{best['proven']['innings']} innings)" if best.get("proven") else "") + ". "
-                 + " · ".join(f"no. {x['position']}: {on_usual(x['edge'])}" for x in others) + ("." if others else ""))
+        shows = best_words(best, [x for x in rows if x["position"] != best["position"] and x["innings"] >= AT.BEST_FROM and x["edge"] is not None])
     elif len([x for x in rows if x["innings"] >= AT.BEST_FROM]) == 1:
         x = next(x for x in rows if x["innings"] >= AT.BEST_FROM)
         shows = f"Has batted twice or more only at no. {x['position']}, so there's no other position to compare it with."

@@ -147,7 +147,8 @@ def takes(career, section: str, ups: dict | None, rows: int = 8) -> list[dict]:
             out.append(dict(what=what, rows=[], none=f"Nobody has played enough yet to say, or there's no {what} record to break."))
             continue
         dec = 0 if what == "runs" else 1
-        rec, holder = int(x.record.iloc[0]), str(x.record_holder.iloc[0]).replace(" (", ", ").rstrip(")")        # "C Green, 2027"
+        rec = int(x.record.iloc[0])
+        holder = ", ".join(str(x.record_holder.iloc[0])[:-1].rsplit(" (", 1))          # "C Green, 2027" (a name of two sides keeps its own: "K Starc (Yorkshire), 2027", 30 December)
         said = []
         for r in x.itertuples():
             word, tone = _word(r.chance)

@@ -159,3 +159,20 @@ Drawn by `js/p*.js`, with the original sent first each time.
 The owner: "Can we improve the graphics of the catch lbw all those icons and other icons in the site ?", "The trophy etc all need a redo", "Check online how they look and make 3 sets", "Worknon them a bit more a bit more realistic
 please / And well lit", "Make the hands diff not joined together", "No need to shine with reflection a 2d is enough". Three sets were made from the same models (`icons/model.py`, run with Blender's python package on the
 building machine only; `icons/sheet.py` lays out the sheet): natural, soft, and a 2D drawing with a clean line. **Picked 30 December: "Set 3"**, the 2D drawing, for every symbol of the site.
+
+## The 27 charts never changed (57 to 83, 30 December)
+
+The owner: "Like that are there any more charts that can be new,?", "do all the charts from the most important to the least", "label them with numbers shown original and then the new ideas", "After all 27 are done build it and run checks on it
+deeply". Shown in groups of five, the original first; drawn by `js/r57.js` (and the files after it) from a made-up career. When all 27 are picked they are built, then checked deeply.
+
+| | Chart today | Where | Ideas | Picked |
+|---|---|---|---|---|
+| 57 | The season's circle | My team | **A** every match a ball · **B** round the boundary · **C** a scoreboard for each format · **D** against last season | **C**, and A in analysis |
+| 58 | The season ahead | Fixtures | **A** the road ahead · **B** a ticket for every series · **C** the climb · **D** easy, even, hard | **A**, and D in analysis |
+| 59 | Top 10 rankings | Leaders, Rankings | **A** the podium · **B** the board · **C** how far apart · **D** your own players among the best | **B**, and D on My team |
+| 60 | The league race | Team page, Season | **A** the race with badges · **B** the table day by day, with a play button · **C** your own games · **D** where everyone stood | **B**, and D on My team |
+| 61 | A bowler's form | Player page, Bowling | **A** the skyline for bowlers · **B** wickets up, runs down · **C** hot and cold · **D** the last ten spells | new ideas asked for |
+
+Still to show: 62 how they take wickets, 63 knockouts, 64 most valuable players, 65 how their batters get out, 66 where their runs come from; 67 rating over time, 68 team ratings over time, 69 batting depth, 70 a bowler season by season,
+71 discipline; 72 boom or bust, 73 highest ratings ever, 74 most Player of the Match awards, 75 career arc, 76 wins against expected wins; 77 win % by first score, 78 most runs, 79 strong and weak sides, 80 bat first or chase, 81 series score,
+82 most impact per match, 83 breakout players.

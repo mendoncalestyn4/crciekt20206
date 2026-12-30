@@ -483,3 +483,22 @@ def test_an_edge_reads_right_beside_the_averages():
     edge = float(d["shelves"][3]["says"].split()[-1])
     assert abs(d["own"] - 10.4) < 0.01 and r["average"] == 9.0
     assert (r["shelf"] == 3) == (9.0 < edge), (r, d["shelves"])
+
+
+def test_a_record_holders_name_keeps_its_brackets(monkeypatch):
+    """A name that plays for two sides is written with its side: the record said "K Starc, Yorkshire), 2027" (30 December)."""
+    from server import leaderlook as LK
+    row = dict(record=177, usual=25.0, need=137.0, chance=0.4, so_far=41, left=1, matches=3, projected=66, by=1, player="A Conway", team="Kent")
+    for said, want in (("K Starc (Yorkshire) (2027)", "K Starc (Yorkshire), 2027"), ("C Green (2027)", "C Green, 2027"), ("C Green (2027–28)", "C Green, 2027–28")):
+        monkeypatch.setattr(LK.LL, "it_would_take", lambda *a, said=said: {"runs": pd.DataFrame([dict(row, record_holder=said)])})
+        assert LK.takes(None, "ODIs", None)[0]["holder"] == want
+
+
+def test_two_averages_written_alike_are_level():
+    """"Under the average batter wherever they've batted so far; closest at no. 9: at 6.0, against 6.0 ... counted as −1%" (30 December): level with it."""
+    from server import playerpage as PG
+    for mine, usual, edge, want in ((6.0, 6.03, -0.56, "Best at no. 9"), (6.0, 6.4, -6.3, "Under the average batter"), (6.0, 5.9, 1.7, "Best at no. 9")):
+        said = PG.best_words(dict(position=9, runs=6, innings=2, average=mine, all_average=usual, edge=edge, small=True), [])
+        assert said.startswith(want), said
+        assert ("level with it" in said) == (mine == 6.0 and usual == 6.03), said
+

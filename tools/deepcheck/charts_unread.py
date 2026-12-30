@@ -54,7 +54,9 @@ def beside(look, got):
                 p = round(c["pct"])
                 look.eq(f"{f['section']} {k} said", c["says"].replace("level", "0% better").split("%")[0].split("×")[0].split(" ")[0].isdigit() or "×" in c["says"] or "times" in c["says"] or "level" in c["says"], True)
                 if re.match(r"\d+% (better|worse)$", c["says"]):
-                    look.eq(f"{f['section']} {k} said how much", c["says"], f"{abs(p)}% {'better' if p > 0 else 'worse'}")
+                    # (the answer's own figure is rounded already: 12.5 may be 12.46, said as 12)
+                    n, side = c["says"].split("% ")
+                    look.eq(f"{f['section']} {k} said how much", (abs(int(n) - abs(c["pct"])) <= 0.5 + 0.051, side), (True, "better" if c["pct"] > 0 else "worse"))
     h = b.get("how_they_play")
     if h and h.get("ways") and len(secs) == 1:
         t = everywhere(look.t, got["page"]) if h["every"] else look.t

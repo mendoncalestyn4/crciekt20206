@@ -567,7 +567,7 @@ def rest(look, got):
             s = re.match(r"In (.+?), sides", one["lines"][0])[1]
             n = defaultdict(Counter)
             for m in t.pick(section=s):
-                if m.how == "no result" or m.how == "tie" and not BEFORE or len(m.inns) < 2 or m.inns[0].team == m.inns[1].team or m.inns[0].runs == m.inns[1].runs:
+                if m.how == "no result" or len(m.inns) < 2 or m.inns[0].team == m.inns[1].team or m.inns[0].runs == m.inns[1].runs:
                     continue
                 a, b = m.inns[:2]
                 top = a if a.runs > b.runs else b
@@ -582,6 +582,7 @@ def rest(look, got):
                 look.eq(f"lead {lo} games", int(NUM(r["Mat"])), sum(c.values()))
                 look.text(f"lead {lo} won", r["Won"], per(c["W"], sum(c.values()), 100), 0, "%")
                 look.text(f"lead {lo} lost", r["Lost"], per(c["L"], sum(c.values()), 100), 0, "%")
+                look.text(f"lead {lo} tied", r["Tied"], per(c["T"], sum(c.values()), 100), 0, "%") if "Tied" in r else look.eq(f"lead {lo}: no tie", c["T"], 0)
     if look.path == ins and look.q.get("tab") == "Month by month" and got.get("months"):
         team = got["team"]
         ms = [m for m in this_year(t, team, got["season"]) if m.section in (got["ticked"] or got["formats"])]

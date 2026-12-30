@@ -564,7 +564,6 @@ def _breakers(career, ids, hi) -> dict:
                              m.home[r.match_id] if m.away[r.match_id] == r.team else m.away[r.match_id],
                              f"{m.date[r.match_id]:%d %b %Y}"] for r in big.itertuples()],
                            num=[0], hi=hi(big.team))
-    top = x.iloc[0]
     out.update(SG.lines("Bowlers ranked by the stands of 50 and more they ended.",
                         SG.best_line([(SG.with_team(r.bowler, r.team), r.broken) for r in t.itertuples()], fmt=lambda v: counted(v, "stand") + " broken"),
                         "Shows who to bring on when a pair gets set: the bowlers who end big partnerships, not just "

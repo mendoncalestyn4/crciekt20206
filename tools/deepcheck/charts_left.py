@@ -184,7 +184,7 @@ def shelves(look, got):
     low = CP.mean(CP.usual(look.t, secs[0], "24", CP.SEASON, lambda q: q.runs, lambda q: q.out, 10)(i) for i in CP.innings(look.t)[1].get(player, []) if i.section == secs[0])
     cut = [own * 1.25, own, own * 0.87 if low is None else min(own * 0.87, low)]          # (a nightmare is under the usual batter there too)
     met = [per(sum(b.runs for b in x), sum(b.out for b in x)) for x in ([b for b, m, t in v if m.other(t) == r["team"]] for r in d["rows"])]
-    look.eq("the shelves' edges", [s["says"] for s in d["shelves"]], CP.edges(own, low, [a for a in met if a is not None]))
+    look.eq("the shelves' edges", [s["says"] for s in d["shelves"]], CP.edges(own, low, [a for a in met if a is not None], [s["says"] for s in d["shelves"]]))
     for r in d["rows"]:
         x = [b for b, m, t in v if m.other(t) == r["team"]]
         avg = per(sum(b.runs for b in x), sum(b.out for b in x))

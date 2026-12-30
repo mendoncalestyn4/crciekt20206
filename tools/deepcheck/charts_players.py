@@ -459,8 +459,11 @@ def c28(look, got):
     look.eq("every innings is somewhere", sum(b["n"] for b in d["boards"] if b) + (d["opening"] or {}).get("n", 0) + d["unknown"], len(mine))
 
 
-def edges(own: float, low, averages: list) -> list:
+def edges(own: float, low, averages: list, said: list | None = None) -> list:
     """What the four shelves say: a quarter better, their usual, and the lower of 13% worse and the usual batter there; an edge that an average just under it rounds to is said a tenth higher."""
+    if said is not None:          # (11.85 worked out in another order may be a hair under or over: both are right)
+        ways = [edges(own + a, None if low is None else low + b, averages) for a in (0, 1e-12, -1e-12) for b in (0, 1e-12, -1e-12)]
+        return said if said in ways else ways[0]
     out = []
     for e in (own * 1.25, own, own * 0.87 if low is None else min(own * 0.87, low)):
         v = round(e, 1)
@@ -496,7 +499,7 @@ def c29(look, got):
         look.eq(r["team"] + " the usual batter", r["level"], lev)
         fair = q is not None and q < 0.87 - 1e-9 and lev is not None and a >= lev - 1e-9          # (still as good as the usual batter: no nightmare)
         if len(secs) == 1 and r is d["rows"][-1] and ave(mine) is not None:
-            look.eq("the shelves' edges", [s["says"] for s in d["shelves"]], edges(ave(mine), others.get(secs[0]), [ave([i for i in mine if i.opp == q["team"]]) for q in d["rows"] if q["average"] is not None]))
+            look.eq("the shelves' edges", [s["says"] for s in d["shelves"]], edges(ave(mine), others.get(secs[0]), [ave([i for i in mine if i.opp == q["team"]]) for q in d["rows"] if q["average"] is not None], [s["says"] for s in d["shelves"]]))
         look.eq(r["team"] + " shelf", r["shelf"], None if q is None else 2 if fair else 0 if q >= 1.25 - 1e-9 else 1 if q > 1 + (-1e-9 if BEFORE else 1e-9) else 2 if q >= 0.87 - 1e-9 else 3)
 
 

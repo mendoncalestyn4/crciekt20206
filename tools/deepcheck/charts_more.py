@@ -537,7 +537,8 @@ def through(look, got):
     ko = [m for m in t._events[ev] if m.season == season and m.knockout and m.stage != "Plate Final"]
     done = any(m.knockout for m in t._events[ev] if m.season == season) or any(m.season > season for m in t._events[ev])
     into = {x for m in ko for x in m.teams}
-    into = into if places == q["default_places"] and into and len(into & set(teams)) >= min(places, len(teams)) and not plate else set()
+    whole = len(into & set(teams)) >= min(places, len(teams)) or all(set(m.teams) <= set(teams) for m in league) and len(into) >= places          # (one of them may have no league game among the cards)
+    into = into if places == q["default_places"] and into and whole and not plate else set()
     over = done or all(len(mine[x]) >= g for x in teams)
     cut = have[teams[places - 1]] / max(len(mine[teams[places - 1]]), 1) * g if len(teams) > places else None
     for k, x in enumerate(r):

@@ -99,11 +99,16 @@ def test_the_usual_score_at_each_wicket_counted_by_hand(career):
             mids = set(career.matches[career.matches.match_id.isin(ids) & ((career.matches.home == team) | (career.matches.away == team))].match_id)
             n = len(career.innings[career.innings.match_id.isin(mids) & (career.innings.team == team)])
             f = career.fow[career.fow.match_id.isin(mids)]
+            ended = False          # (from the first wicket whose usual is no score they've had there on, the list is over: 30 December)
             for w in range(1, 11):
                 mine = sorted(f[(f.team == team) & (f.wicket == w)].score)
                 theirs = sorted(f[(f.team != team) & (f.wicket == w)].score)
                 row = u[u.wicket == w]
                 if len(mine) < 0.3 * n or not mine:
+                    assert row.empty
+                    continue
+                ended = ended or not mine[0] <= steps(f[f.team == team], w) <= mine[-1]
+                if ended:
                     assert row.empty
                     continue
                 r = row.iloc[0]

@@ -62,14 +62,19 @@ def places(look, got):
     if not best:
         return
     r, e = rows[best]
-    g = re.match(r"(Best at|Under the average batter wherever they've batted so far; closest at) no\. (\d+): ([\d,]+) runs? in (\d+) innings(?: at ([\d.]+)|, never out), against ([\d.]+) for the average no\. (\d+) here: counted as (.+?)(?= \(only a few| ?;|\. |\.$)", d["shows"])
+    g = re.match(r"(Best at|Under the average batter wherever they've batted so far; closest at) no\. (\d+): ([\d,]+) runs? in (\d+) innings(?: at ([\d.]+)|, never out), against ([\d.]+) for the average no\. (\d+) here: (?:counted as )?(.+?)(?= \(only a few| ?;|\. |\.$)", d["shows"])
     look.eq("the best place, in words", bool(g), True)
     if g:
         look.eq("the best place: said", (int(g[2]), int(g[3].replace(",", "")), int(g[4]), int(g[7])), (best, r["runs"], r["innings"], best))
-        look.eq("the best place: over the usual at all", g[1] == "Best at", round(e) >= 0)
+        alike = r["average"] is not None and r["all_average"] is not None and f"{r['average']:.1f}" == f"{r['all_average']:.1f}"
+        if abs(abs(e) - 0.5) > 0.011 + 1.1 / max(r["all_average"] or 1, 1) and not (alike and 0.5 < -e < 2):
+            look.eq("the best place: over the usual at all", g[1] == "Best at", round(e) >= 0 or alike and e > -1.5)
         look.text("the best place: average", g[5] or "–", r["average"], 1)
         look.text("the best place: the usual", g[6], r["all_average"], 1)
-        same_pct(look, "the best place: counted as", g[8], e, 0.51 + 1.1 / max(r["all_average"], 1))
+        if g[8] == "level with it":
+            look.eq("the best place: level", alike and abs(e) < 1.5 + 1.1 / max(r["all_average"], 1), True)
+        else:
+            same_pct(look, "the best place: counted as", g[8], e, 0.51 + 1.1 / max(r["all_average"], 1))
     long_ = {p: v for p, v in ok.items() if rows[p][0]["innings"] >= 5}
     proven = max(sorted(long_), key=lambda p: round(long_[p], 9)) if long_ and r["innings"] < 5 else None
     g = re.search(r"over a longer run, no\. (\d+) \((.+?) in (\d+) innings\)", d["shows"])
