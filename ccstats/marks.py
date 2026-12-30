@@ -45,7 +45,7 @@ POSITION_WORTH = ((3, 1.3), (6, 1.15), (7, 1.0))   # no. 1-3, 4-6, 7; the tail (
 TAIL_WORTH = 0.6
 SET_WORTH = 200        # a set batter is worth more: + his score / 200 (a hundred-maker half as much again), up to 100
 QUALITY_MEAN = {"multi": 1.17, "one": 1.22, "t20": 1.18}   # the usual wicket's worth (measured on the owner's saves)
-USUAL_WICKETS = {"multi": 16.0, "one": 7.7, "t20": 5.8}    # the wickets a side usually takes in a match (measured on made-up careers)
+LEAST_WICKETS = {"multi": 10.0, "one": 7.7, "t20": 5.8}      # a side's wickets in a match are never taken as fewer: an innings' ten in the long game, what a side usually takes in the short ones
 STAND_BONUS = ((100, 0.5), (50, 0.25))   # ending a stand of 100+ adds half a wicket, 50+ a quarter
 RESCUE = 0.2           # top score in a total below the match's usual: a fifth more for the runs
 WON, WON_CLOSE = 1.08, 1.15   # a performance in a win counts 8% more, in a close win 15%
@@ -87,8 +87,9 @@ def match_values(career, ids=None) -> pd.DataFrame:
                               (side.balls_m / (2 * quota)).clip(upper=1.0), 1.0)
     # a side's own total is never taken as less than half the average side's, so one tiny total can't blow a share up
     side["bat_div"] = 0.5 * (1 / np.maximum(side.runs_own, 0.5 * side.runs_avg).clip(lower=1) + 1 / side.runs_avg.clip(lower=1))
-    # nor the wickets as fewer than half the usual side's: where 4 fell in the whole game, one wicket in one over was worth half a side's match, more than a hundred not out (30 December)
-    few = 0.5 * side.format.map(KIND).map(USUAL_WICKETS).astype(float).fillna(0) * side.weight
+    # nor the wickets as fewer than usual (LEAST_WICKETS): where 4 fell in the whole game, one wicket in one over was worth half a side's match, more than a hundred not out, and 2/64
+    # of the side's 4 was a better day than 2/36 of its 10 (30 December)
+    few = side.format.map(KIND).map(LEAST_WICKETS).astype(float).fillna(0) * side.weight
     side["bowl_div"] = 0.5 * (1 / np.maximum(np.maximum(side.took, 0.5 * side.took_avg), few).clip(lower=1)
                               + 1 / np.maximum(side.took_avg, few).clip(lower=1))
     key = ["match_id", "team", "player"]
@@ -505,7 +506,7 @@ def _moment(r, half: str = "") -> str:
     took = int(r.took)
     if not took:          # ("0/25, 0 of the 0 wickets London Lions took", 30 December)
         return f"0/{int(r.conceded)}, {r.team} took no wicket {where}"
-    share = f"{int(r.wickets)} of the {took} wickets" if took != 1 else "the only wicket" if r.wickets else "not in on the only wicket"
+    share = f"{int(r.wickets) or 'none'} of the {took} wickets" if took != 1 else "the only wicket" if r.wickets else "not in on the only wicket"
     return f"{int(r.wickets)}/{int(r.conceded)}, {share} {r.team} took {where}"
 
 

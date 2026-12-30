@@ -579,7 +579,7 @@ def _average(career, goal: dict, tracked=None) -> dict:
     team = _side_of(career, p, fmt)
     up = _to_play(career, tracked, team, fmt=fmt, year=year) if team and not over else pd.DataFrame()
     if n == 0:
-        return _r(0, f"Not played yet{f'; {_left(len(up), fmt)}' if len(up) else ''}.", "missed" if over else "to come")
+        return _r(0, "Didn't play that season." if over else f"Not played yet{f'; {_left(len(up), fmt)}' if len(up) else ''}.", "missed" if over else "to come")
     if not enough:
         done = min(done, 0.95)
     short = MIN_INNINGS - n

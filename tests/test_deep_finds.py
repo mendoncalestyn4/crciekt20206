@@ -740,7 +740,7 @@ def test_a_mark_is_said_in_what_it_was_made_on(two):
     s = MK.series_marks(two)
     sec = s.best_match.map(two.matches.set_index("match_id").section)
     job = what_for(two).job.reindex(pd.MultiIndex.from_arrays([sec, s.player])).fillna("both").to_numpy()
-    ball = s.best.str.match(r"\d+/\d+, (?:\d+ of the|the only wicket|not in on the only wicket|.+ took no wicket) ")
+    ball = s.best.str.match(r"\d+/\d+, (?:\d+ of the|none of the|the only wicket|not in on the only wicket|.+ took no wicket) ")
     runs, wkts = s.line.str.contains(r"\d runs?\b"), s.line.str.contains(r"\d wkts? |\d/\d")
     assert (runs | wkts).all(), s[~(runs | wkts)].line.unique()[:5]
     a, b = s[(job == "bowl") & ~ball & ~runs], s[(job == "bat") & ball & ~wkts]

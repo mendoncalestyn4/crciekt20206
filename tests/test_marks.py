@@ -83,9 +83,9 @@ def test_white_ball_speed_counts():
     assert v.bat["t", "I1"] == pytest.approx((30 + 0.5 * (30 - 12 * rpb)) * div)
     assert v.bat["t", "I2"] == pytest.approx((30 + 0.5 * (30 - 40 * rpb)) * div)
     # economy: I4 gave 60 off 60 balls when the match went at 1.29 a ball, in runs per wicket of the match; India took
-    # no wickets, and a share is never of fewer than half the usual side's 5.8
+    # no wickets, and a share is never of fewer than the usual side's 5.8
     rpw = 310 / 2
-    took_div = 0.5 * (1 / 2.9 + 1 / 2.9)
+    took_div = 0.5 * (1 / 5.8 + 1 / 5.8)
     assert v.bowl["t", "I4"] == pytest.approx((60 * rpb - 60) / rpw * took_div)
 
 

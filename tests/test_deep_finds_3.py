@@ -216,6 +216,10 @@ def test_no_chart_takes_another_charts_style_by_its_name():
     both = {c for c, rs in rules.items()
             if any(not inner and re.search(r"(^|;)\s*(display|padding|justify-items|place-items|align-items|width|height|position|background)\b", b) for inner, b in rs)
             and any(inner and re.search(r"(^|;)\s*display:", b) for inner, b in rs)}
+    # (nor a name for a measure that the charts' shared colours have: "--one", a width here and a colour there, made the greatest match the narrowest card)
+    shared = set(re.findall(r'\["(--[\w-]+)" as string\]', (Path(__file__).parents[1] / "web" / "src" / "kit" / "boards.tsx").read_text(encoding="utf-8")))
+    ours = set().union(*(re.findall(r"(?:^|[;{\s])(--[\w-]+)\s*:", (Path(__file__).parents[1] / "web" / "src" / n).read_text(encoding="utf-8")) for n in ("styles.css", "picks.css")))
+    assert len(shared) > 10 and not shared & ours, shared & ours
     assert both <= {"mark", "bar", "sq", "cell", "savepic", "bd-in"}, both
 
 
@@ -292,3 +296,17 @@ def test_a_batter_got_out_isnt_never_out(monkeypatch):
 def test_a_fall_that_ends_nothing_isnt_a_rescue():
     from ccstats import trouble as TR
     assert (TR.rescues(_league(24).career(), [f"m{i:02d}" for i in range(24)]).runs >= TR.RESCUE_LEAST).all()
+
+
+def test_a_bowlers_best_match_isnt_the_one_where_the_side_took_fewest():
+    """2/64 of a side's 4 wickets was a better day than 2/36 of its 10."""
+    from ccstats import marks as MK
+    b = Book()
+    for k, (wk, conceded) in enumerate(((10, 36), (4, 64))):
+        b.match(f"m{k}", f"2026-01-{1 + k:02d}", "A", "B", section="ODIs", fmt="ODI", winner="A", series="s", no=k + 1, length=2)
+        b.inns(f"m{k}", 1, "B", "A", [(f"B{q}", 24, 30, q <= wk) for q in range(1, 12)], balls=300)
+        b.bowl(f"m{k}", 1, "A", "B", [("A7", 60, conceded, 2), ("A8", 240, 264 - conceded, wk - 2)])
+        b.inns(f"m{k}", 2, "A", "B", [(f"A{q}", 24, 24, q <= 7) for q in range(1, 12)], balls=264)
+        b.bowl(f"m{k}", 2, "B", "A", [(f"B{q}", 66, 66, 1) for q in range(8, 12)])
+    s = MK.series_marks(b.career())
+    assert s[s.player == "A7"].best.iloc[0].startswith("2/36, 2 of the 10 wickets")

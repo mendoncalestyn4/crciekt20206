@@ -103,7 +103,7 @@ def by_match(t, m) -> dict:
         if not (z["balls"] or z["runs"] or z["outs"] or z["bowled"]):
             continue
         per_run = 0.5 * (1 / max(own[team], runs / 4, 1) + 1 / max(runs / 2, 1))
-        few = {"multi": 8.0, "one": 3.85, "t20": 2.9}[m.kind] * whole          # (half the wickets a side usually takes)
+        few = {"multi": 10.0, "one": 7.7, "t20": 5.8}[m.kind] * whole          # (what a side usually takes; ten in the long game)
         per_wkt = 0.5 * (1 / max(took[team], wkts / 4, few, 1) + 1 / max(wkts / 2, few, 1))
         fast = 0.5 * (z["runs"] - z["balls"] * pace) if white else 0.0
         kept = (z["bowled"] * pace - z["conceded"]) / dear if white and dear else 0.0
@@ -244,14 +244,14 @@ def marks(look, got):
         if this:
             _, m, z = this
             g = re.match(r"(\d+) of (.+?)'s? ([\d,]+) ", d["best"])
-            w = re.match(r"(\d+)/(\d+), (\d+) of the (\d+) wickets? ", d["best"])
+            w = re.match(r"(\d+)/(\d+), (\d+|none) of the (\d+) wickets? ", d["best"])
             two = re.match(r"(\d+) of .+? ([\d,]+) and (\d+)/(\d+) ", d["best"])
             if q["said"] == "all":
                 look.eq(f"{at} both said when both counted", bool(two), z.get("runs", 0) > 0 and z.get("wickets", 0) > 0 and min(z["pb"], z["pw"]) >= 0.4 * max(z["pb"], z["pw"]))
             if two:
                 look.eq(f"{at} what they did there", tuple(int(x.replace(",", "")) for x in two.groups()), (z.get("runs", 0), z["own"], z.get("wickets", 0), z.get("conceded", 0)))
             elif w:
-                look.eq(f"{at} what they did there", tuple(map(int, w.groups())), (z.get("wickets", 0), z.get("conceded", 0), z.get("wickets", 0), z["took"]))
+                look.eq(f"{at} what they did there", tuple(int(x.replace("none", "0")) for x in w.groups()), (z.get("wickets", 0), z.get("conceded", 0), z.get("wickets", 0), z["took"]))
             elif g:
                 look.eq(f"{at} what they did there", (int(g[1]), int(g[3].replace(",", ""))), (z.get("runs", 0), z["own"]))
             look.eq(f"{at} against whom", m.other(team) in d["best"], True)

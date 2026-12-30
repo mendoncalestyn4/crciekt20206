@@ -306,7 +306,8 @@ function Fact({ label, b }: { label: string; b: Brief | undefined }) {
  *  `who` names the side when it isn't yours (Opponent preview: their own record). */
 export function BatFirstSides({ bf, who }: { bf: BatFirst; who?: string }) {
   const a = bf.first, c = bf.chase, rate = (x: typeof a) => wonPct(x.won, x.lost, x.drawn);
-  const one = rate(a), two = rate(c), better = one == null || two == null || rnd(one) === rnd(two) ? "" : one > two ? "batting first" : bf.multi ? "batting second" : "chasing";
+  const one = rate(a), two = rate(c), few = Math.min(a.won + a.drawn + a.lost, c.won + c.drawn + c.lost) < 5, better = few || one == null || two == null || rnd(one) === rnd(two) ? "" : one > two ? "batting first" : bf.multi ? "batting second" : "chasing";
+  // (from five games each way, as the "Better at" line under it: "India win more often batting first", from one chase, 30 December)
   const they = who ? "they" : "you";
   return (
     <>

@@ -52,7 +52,7 @@ export function Season() {
           {d.ranks && d.ranks.rows.length > 0 && <Tile span={12} title={`Where ${d.team} rank`} right={`this season · ${d.ranks.season}`} note={<><p>{d.ranks.note}</p><p>Here: {d.ranks.rows.map((r) => `${r.section}: ${ord(r.runs_rank)} of ${r.teams} by runs (${f0(r.runs)}), ${ord(r.wickets_rank)} by wickets (${r.wickets}), ${plural(r.matches, "match")}`).join("; ")}.</p></>}>
             <div className="ranks">{d.ranks.rows.map((r) => (
               <div key={r.section} className="bf-side"><div className="k">{r.section}</div>
-                <div className="rk"><span><Num v={ord(r.runs_rank)} px={40} /><small>of {r.teams} teams by runs ({f0(r.runs)})</small>
+                <div className="rk"><span><Num v={ord(r.runs_rank)} px={40} /><small>of {r.teams} by runs ({f0(r.runs)})</small>
                     {r.runs_rank > 1 && <small>most: {r.runs_top}</small>}</span>
                   <span><Num v={ord(r.wickets_rank)} px={40} /><small>of {r.teams} by wickets ({r.wickets})</small>
                     {r.wickets_rank > 1 && <small>most: {r.wickets_top}</small>}</span></div>
