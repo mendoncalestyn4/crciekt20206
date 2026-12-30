@@ -621,7 +621,7 @@ a.batt-c:hover { outline: 3px solid var(--led); outline-offset: 2px; }
 .tv-c.us .res a { color: var(--led); } .tv-c.them .res a { color: color-mix(in srgb, var(--blue) 78%, var(--ink)); }
 .tv-star { margin-top: 5px; font: 700 15px/1.3 Inter; color: var(--dim); } .tv-star .pn { font-family: Inter; font-weight: 700; letter-spacing: 0; word-spacing: 0; }
 .tv-c.none { border-style: dashed; border-top-width: 1px; min-height: 120px; } .tv-c.none .next { margin: auto; font: 600 15px Inter; color: var(--dim); }
-.tv-p { display: flex; align-items: center; gap: 16px; min-width: 0; padding: 15px 20px; border-radius: 16px; background: var(--tv2); color: #fff; }
+.tv-p { display: flex; align-items: center; gap: 16px; min-width: 0; padding: 15px 20px; border-radius: 16px; background: var(--tv2); color: #fff; } .tv-p > span:not(.disc) { min-width: 0; }
 .tv-p .disc { width: 70px; height: 70px; } .tv-p small { display: block; font: 600 15px/1.35 Inter; color: #c3d0ee; } .tv-p small .pn { font-family: Inter; font-weight: 700; letter-spacing: 0; word-spacing: 0; color: #fff; }
 .tv-p .k { font: 400 20px/1.1 'Bebas Neue'; letter-spacing: .05em; color: #ffd36b; }
 .notebox textarea { width: 100%; font: 400 17px/1.5 Inter; background: var(--page); color: var(--ink); border: 1px solid var(--edge);
@@ -668,6 +668,8 @@ a.lk { color: var(--soft); text-decoration: none; } a.lk:hover { color: var(--in
 /* (a row in grey: its words in the quiet colour, which can still be read, and only its marks paler; at 45% everything in it was 1.9 to 1, 30 December) */
 table.tv tr.dim td, table.tv tr.dim td :is(span, a, b, small, button), table.c tr.dimrow td, table.c tr.dimrow td :is(span, a, b, small, button) { color: var(--dim); font-weight: 500; }
 table.tv tr.dim td :is(img, .lgx, .l5), table.c tr.dimrow td :is(img, .lgx, .l5) { opacity: .5; }
+/* (names in a column keep the type of the rows above them: a heavier one is wider, and they started 2 to 6px further left than the others: 30 December) */
+table.tv tr.dim td .evn, table.tv tr.dim td .evn :is(span, a, b, small), table.c tr.dimrow td .evn, table.c tr.dimrow td .evn :is(span, a, b, small) { font-weight: 400; }
 
 /* ------------------------------------------------------------------ demo: attributes, scout report, depth, inbox */
 .attrs { display: grid; grid-template-columns: 1fr 1fr; gap: 22px; }

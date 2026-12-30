@@ -607,7 +607,7 @@ function SeriesTab({ d, b, keep, set, run, busy }: { d: Page; b: SeriesBody; kee
 
 function Predictions({ p, set }: { p: HowSureT; set: (c: Record<string, string>) => void }) {
   return <>
-    <Tile span={12} title="When it says 70%, is it 70%?" right={`${poss(p.team)} ${plural(p.games, "game")} with a winner`} note={<><p>Before every match the site gives each side a chance, from only the matches played before it. Here every game {p.team} have played is put with the others it was as sure about: how far across says how sure it was of the side it favoured, how high how often that side really won, and a bigger dot is more games.</p>
+    <Tile span={12} title="When it says 70%, is it 70%?" right={`${poss(p.team)} ${p.games === 1 ? "only game" : plural(p.games, "game")} with a winner`} note={<><p>Before every match the site gives each side a chance, from only the matches played before it. Here every game {p.team} have played is put with the others it was as sure about: how far across says how sure it was of the side it favoured, how high how often that side really won, and a bigger dot is more games.</p>
       <p>On the dashed line what it says is exactly what happens. Green is within what luck alone usually does to so many games, amber a little out, red too sure (or not sure enough). {p.groups.map((g) => `${g.name}: ${g.right} of ${g.games}`).join(" · ")}.</p></>}>
       {p.options.length > 1 && <div className="drops"><FormatTicks all={p.options} on={p.ticked} set={(v) => set({ section: v.join("|") })} /></div>}
       {p.groups.length ? <HowSure h={p} /> : null}<div className="plain">{p.tell}</div>{p.groups.length > 0 && <Explain {...three(p.lines)} />}

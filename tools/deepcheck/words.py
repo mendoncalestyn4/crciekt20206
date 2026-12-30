@@ -50,6 +50,7 @@ FINE = [("no comma", re.compile(r"\bElo\b|\brated 1\d{3}\b|[Rr]ating|on 1[1-9]\d
         ("no comma", re.compile(r"1000 being an average|: 1\d{3} ·.*#: \d|^\d+(?:st|nd|rd|th) · 1\d{3}$|Division 1 \d{3,4}$")),
         ("a hole", re.compile(r"\S+ : \S.*(?: ;|\.$)")),                                              # (a key: "P : Played ; W : Won", each a piece of its own on the page)
         ("no comma", re.compile(r"by an innings and \d{4} runs")),                                  # (the result as the game prints it)
+        ("no comma", re.compile(r"^Only one day to draw so far: ")),                                       # (team ratings: never a comma)
         ("no comma", re.compile(r"^[\d.]+$")),                                                   # (a table's own cell: the page writes the comma, tests/test_web.py)
         ("many with one", re.compile(r"in the top \d+ over|over the \d+:|T20 hundred|T20 fifty|End of 20\d\d season|out of 10 over|\d+ match days|20\d\d season|no\. \d+ player|\d+ run stand|(?:19|20)\d\d (?:season|match|game|win|side|team|year)|best of \d+ player|T20 (?:match|game|side|team|season|player|batter|bowler)|over the last \d+\), \d+ of|one of|of \d+ here|strike rate of \d+ over \d")),
         ("1 with many", re.compile(r"(?:Division|Group|no\.|No\.|innings|number|top|rank|Round) 1 (?:matches|games|teams|sides|runs|wickets|seasons)")),

@@ -82,7 +82,7 @@ export function Season() {
               <SeriesScenes s={tg} team={tg.team ?? ""} keep={keep} /><div className="plain"><T>{tg.title}</T></div>
               {tg.lines && <Explain {...tg.lines} />}</Tile>)}
             <Tile span={12} title="Finished series · newest first">
-              {sr.done ? <Grid t={sr.done} /> : <div className="plain">None finished yet.</div>}
+              {sr.done ? <Grid t={sr.done} /> : <div className="plain">No series has finished yet.</div>}
               {sr.note && <div className="note">{sr.note}</div>}</Tile>
           </>)}
           {pr && (pr.none ? <Tile span={12}><Missing why={pr.none} /></Tile> : <Tile span={12} title="How far each competition has got" note={<><p>Every competition this season: how many of its matches have been played, how far along it is, the stage it's at (league, knockouts, finished) and who's top of the table. Click a name to open it on Competitions.</p>{pr.rows[0] ? <p>First: {pr.rows[0].name}, {pr.rows[0].played}.</p> : null}</>}>

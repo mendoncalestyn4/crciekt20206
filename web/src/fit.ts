@@ -120,6 +120,13 @@ export function keepInside(root: ParentNode = document): void {
     const box = el.closest(".t, .hero");
     if (!box || el.closest("table")) return;
     shrink(el, room(box)[1] - cssRect(el).left);
+    // (a name in the middle of a line of words has no width of its own to run out of: it's held to the box its line stands in. "U LIYANAARACHCHI" ran over the card beside it, 30 December)
+    if (getComputedStyle(el).display !== "inline") return;
+    let own = el.parentElement;
+    while (own && own !== box && getComputedStyle(own).display === "inline") own = own.parentElement;
+    if (!own || own === box || own.clientWidth < 40) return;
+    const has = room(own)[1] - cssRect(el).left, w = cssRect(el).width;
+    if (w > has + 0.5 && has > w * 0.45) shrink(el, has);
   });
   root.querySelectorAll<HTMLElement>(".t .pn, .hero .pn").forEach((el) => { if (!el.closest("svg")) unsplit(el); });
   root.querySelectorAll<HTMLElement>(".sub > .t .tlw").forEach((el) => { const tl = el.querySelector<HTMLElement>(".tl"); if (tl) squeeze(tl, el.clientWidth, el); });

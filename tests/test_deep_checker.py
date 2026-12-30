@@ -10,7 +10,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "tools" / "deept
 from checker import scan  # noqa: E402
 
 CLEAN = {"title": "Batting", "missing": {}, "error": "", "played": 9, "won": 5, "win_pct": 55.6, "average": 41.25,
-         "note": "None of their players has 5 innings yet.", "none": "None finished yet.",
+         "note": "None of their players has 5 innings yet.", "none": "No series has finished yet.",
          "table": {"cols": ["Team", "P", "W", "Win %", "Diff"], "rows": [["India", "9", "5", "55.6%", "+120%"], ["USA", "0", "0", "–", "–"]]},
          "list": list(range(6000))}
 
