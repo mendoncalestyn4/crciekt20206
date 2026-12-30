@@ -134,7 +134,7 @@ export function Grid({ t, keep = "", short }: { t: GridT; keep?: string; short?:
       row={(i) => (
         <tr key={i} className={t.hi[i] ? "me" : t.dim?.[i] ? "dimrow" : ""} data-parts={t.parts?.[i] ? JSON.stringify(t.parts[i]) : undefined}>{t.rows[i]!.map((v, j) => {
           if (!holds[j]) return null;
-          const text = v == null ? "–" : String(v);
+          const text = v == null ? "–" : String(v).replace(" 🆕", "\u00a0🆕");      // (the mark never on a line of its own)
           const link = j === 0 ? t.links[i] : null;
           if (whoSlot && j === t.who_col && v != null) {
             const who = t.who_teams?.[i];

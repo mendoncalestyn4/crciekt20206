@@ -130,7 +130,7 @@ def door(look, got):
     last_two = list(dict.fromkeys(m.season for m in reversed(games)))[:2]
     lately = [m for m in games if m.season in last_two]
     in_ = lambda n: sum(any(z.player == n for x in m.inns if x.team == team for z in x.bat) for m in lately if not m.no_ball())      # noqa: E731
-    words = lambda n: f"{in_(n)} of the last {len(lately)} match{'es' if len(lately) != 1 else ''}" if in_(n) < len(lately) else f"all of the last {len(lately)} match{'es' if len(lately) != 1 else ''}"      # noqa: E731
+    words = lambda n: ("the last match" if in_(n) else "not in the last match") if len(lately) == 1 else f"{in_(n)} of the last {len(lately)} match{'es' if len(lately) != 1 else ''}" if in_(n) < len(lately) else f"all of the last {len(lately)} match{'es' if len(lately) != 1 else ''}"      # noqa: E731
     share = MAIN[w.kind[sec]]
     ball = w.us[sec]["balls"]
     was, before = None, None

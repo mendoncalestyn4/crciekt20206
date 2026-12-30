@@ -468,6 +468,7 @@ def c29(look, got):
     d = got["batting"]["against"]
     own = {s: ave([i for i in mine if i.section == s]) for s in secs}
     whole = sum(i.runs for i in mine) / max(sum(i.out for i in mine), 1)
+    others = {s: mean(usual(look.t, s, "24", SEASON, lambda q: q.runs, lambda q: q.out, 10)(i) for i in mine if i.section == s) for s in {i.section for i in mine}}
     look.eq("their own", d["own"], said_ave(mine))
     look.eq("the sides", sorted(r["team"] for r in d["rows"]), sorted({i.opp for i in mine}))
     for r in d["rows"]:
@@ -481,7 +482,10 @@ def c29(look, got):
         look.eq(r["team"] + " their usual", r["own"], u)
         q = None if a is None else a / u if u else 1
         look.eq(r["team"] + " ratio", r["ratio"], q)
-        look.eq(r["team"] + " shelf", r["shelf"], None if q is None else 0 if q >= 1.25 - 1e-9 else 1 if q > 1 + (-1e-9 if BEFORE else 1e-9) else 2 if q >= 0.87 - 1e-9 else 3)
+        lev = mean(others[i.section] for i in g)
+        look.eq(r["team"] + " the usual batter", r["level"], lev)
+        fair = q is not None and q < 0.87 - 1e-9 and lev is not None and a >= lev - 1e-9          # (still as good as the usual batter: no nightmare)
+        look.eq(r["team"] + " shelf", r["shelf"], None if q is None else 2 if fair else 0 if q >= 1.25 - 1e-9 else 1 if q > 1 + (-1e-9 if BEFORE else 1e-9) else 2 if q >= 0.87 - 1e-9 else 3)
 
 
 @check("a batter's older charts", "players pages", "")

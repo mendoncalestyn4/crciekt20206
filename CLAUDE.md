@@ -134,6 +134,9 @@ Read these at the start of every session. They come from the owner and hold unti
   lighter way"): 15 to 20 things mended, then one build and one round of tests for them all; long checks on GitHub's machines, looked at **once, when they're over** (this replaces "every 10 minutes"
   just above); every page's picture looked at with my own eyes once, and after a mend only the pages it changed; printouts short (what's wrong, never whole lists). All 77 checks, the same model, and every
   bug at its root with its own test, as before.
+- **Bugs before limits** (30 December, about 10:00 IST, the owner: "But will it still ensure perfect bug finding and checkin and fixing?", "That's more important to me", "Ukw don't save limits , find and fix bugs
+  I'm sorry"): finding and fixing bugs comes first and nothing is held back to save the limit (this goes before "Spare the owner's limit" and "The lighter way" wherever they'd get in the way of a check): pictures looked
+  at as often as they help, runs read as soon as they have something, every find at its root with its own test.
 - **No target date** (25 December, about 11:25 IST, the owner: "Don't keep a target take time"): no finishing time is aimed for or promised for the 77 checks; they're done when everything found is put right.
 - **One short note in the evening, nothing in between** (25 December, about 11:35 IST, the owner: "No need to update me with ss or texts or anything only in the evening once"; an hour
   before: "Don't give me summary each thing give it once it's all done"): no pictures and no texts during the day; one short note each evening, one summary at the very end with the

@@ -60,7 +60,7 @@ export function ChapterChart({ win, mine }: { win: WinChance; mine: string[] }) 
     const words = fitting(at, edges, 52 * (px / 14)), marks = fitting(at, edges, 42 * (px / 14));
     // (a start near even is written beside its point, clear of the scale: nothing else in its room)
     const beside = Math.abs((v[0] ?? 0) - 50) < 13;
-    at.forEach((x, i) => { if (i > 0 && i < n - 1 && x < numWide("58%", px) * 1.5 + (beside ? 14 : 8)) marks.delete(i); });
+    at.forEach((x, i) => { if (i > 0 && i < n - 1 && x < numWide("58%", px) * 1.5 + (beside ? 21 : 8)) marks.delete(i); });
     // the area between the line and the middle: gold above it, blue below, split exactly where the line crosses
     const half = (keep: (x: number) => number) => {
       const out: [number, number][] = [];
@@ -359,7 +359,7 @@ export function ExcitementMeter({ ex, what }: { ex: Excitement; what: string }) 
         {parts.map((p, i) => (
           <div className={`er${p.v > 0 ? "" : " none"}`} key={p.name}><i style={{ background: p.v > 0 ? p.col : t.track }} />
             <span className="what">{p.name}{p.v > 0 && p.why ? <small><T>{p.why}</T></small> : null}</span>
-            <span className="v" style={{ color: p.v > 0 ? p.col : t.dim }}>{p.v > 0 ? `${i ? "+" : ""}${f1(tenth[i]!)}` : "–"}{p.most ? <small> of {p.most}</small> : null}</span></div>))}
+            <span className="v" style={{ color: p.v > 0 ? p.col : t.dim }}>{p.v > 0 ? tenth[i]! < 0.05 ? "under 0.1" : `${i ? "+" : ""}${f1(tenth[i]!)}` : "–"}{p.most ? <small> of {p.most}</small> : null}</span></div>))}
         {usual != null && <div className="note">The notch on the dial: a usual {what}, {f1(usual)}.</div>}
       </div>
     </div>

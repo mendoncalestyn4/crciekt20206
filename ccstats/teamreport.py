@@ -16,12 +16,8 @@ from .bygroup import of_match
 
 
 def _line(r) -> str:
-    """'87 (64) · 2/31' for one player in one match."""
-    bits = []
-    if r.balls_faced > 0 or r.runs > 0:
-        bits.append(f"{int(r.runs)}{'' if r.out else '*'} ({int(r.balls_faced)})")
-    if r.balls_bowled > 0:
-        bits.append(f"{int(r.wickets)}/{int(r.conceded)} ({r.balls_bowled // 6}.{r.balls_bowled % 6} ov)")
+    """'87 (64) · 2/31 (8 ov)' for one player in one match; in a match of two innings each one's own, '122 (183) & 1 (5) · 1/40 (12 ov) & 3/67 (24 ov)' (added up until 30 December: "123 (188)")."""
+    bits = [x for x in (r.bat_said, r.bowl_said) if isinstance(x, str) and x]
     return " · ".join(bits) or "did not bat or bowl"
 
 
@@ -38,8 +34,14 @@ def _figures(career, ids, team: str) -> pd.DataFrame:
     bat = b.groupby(["match_id", "player"]).agg(balls_faced=("balls", "sum"), out=("out", "max")).reset_index()
     w = career.bowling[career.bowling.match_id.isin(ids) & (career.bowling.team == team)]
     bowl = w.groupby(["match_id", "player"]).agg(balls_bowled=("balls", "sum")).reset_index()
+    said = b[(b.balls > 0) | (b.runs > 0)].sort_values("innings_no", kind="stable")
+    said = said.assign(x=[f"{x.runs}{'' if x.out else '*'} ({x.balls})" for x in said.itertuples()]).groupby(["match_id", "player"], sort=False).x.agg(" & ".join).rename("bat_said").reset_index()
+    spells = w[w.balls > 0].sort_values("innings_no", kind="stable")
+    over = lambda n: f"{n // 6}" + (f".{n % 6}" if n % 6 else "")      # noqa: E731
+    spells = spells.assign(x=[f"{x.wickets}/{x.runs} ({over(int(x.balls))} ov)" for x in spells.itertuples()]).groupby(["match_id", "player"], sort=False).x.agg(" & ".join).rename("bowl_said").reset_index()
+    d = d.merge(said, on=["match_id", "player"], how="left").merge(spells, on=["match_id", "player"], how="left")
     d = d.merge(bat, on=["match_id", "player"], how="left").merge(bowl, on=["match_id", "player"], how="left")
-    d = d.fillna({"balls_faced": 0, "balls_bowled": 0})
+    d = d.fillna({"balls_faced": 0, "balls_bowled": 0, "bat_said": "", "bowl_said": ""})
     d["balls_faced"] = d.balls_faced.astype(int)
     d["balls_bowled"] = d.balls_bowled.astype(int)
     d["out"] = d.out.eq(True)   # didn't bat: not out (eq, not fillna: pandas warns about filling a mixed column)

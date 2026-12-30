@@ -189,8 +189,8 @@ def _lead(career, ids) -> dict:
     x = r.get("100–199") or t["rows"][-1]
     return _rule("lead", title, "On first innings, sides " + ", ".join(parts[:-1]) + (" and those " if len(parts) > 1 else "") + parts[-1] + ".", t["games"],
                  how_sure(x["games"] * x["won"] / 100, x["games"]),
-                 rows=[[y["band"], y["games"], f"{y['won']:.0f}%", f"{y['drawn']:.0f}%", f"{y['lost']:.0f}%"] for y in t["rows"]],
-                 cols=["Lead", "Mat", "Won", "Drawn", "Lost"], tab="First-innings lead", why=why)
+                 rows=[[y["band"], y["games"], f"{y['won']:.0f}%", f"{y['drawn']:.0f}%", f"{y['lost']:.0f}%", *([f"{y['tied']:.0f}%"] if t["ties"] else [])] for y in t["rows"]],
+                 cols=["Lead", "Mat", "Won", "Drawn", "Lost", *(["Tied"] if t["ties"] else [])], tab="First-innings lead", why=why)
 
 
 # --------------------------------------------------------------------------- every kind of cricket

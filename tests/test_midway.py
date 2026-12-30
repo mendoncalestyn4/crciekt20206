@@ -621,7 +621,7 @@ def test_the_page_you_have_open_is_new_before_the_rest_is_laid_out(tmp_path, mon
         monkeypatch.setattr(A.readyplan, "stages", stages)
         monkeypatch.setattr(A.myteam, "page", slowly)
         shutil.copy2(FIXTURES[8], folder / FIXTURES[8].name)
-        _until(lambda: ready(9))
+        _until(lambda: said and ready(9))          # (the career is the new one a moment before its round begins; pages ask only once they hear of it, after that)
         assert said[:2] == ["laid out", "page begun"]
         said.clear()
         stream = _listen(live, seen)

@@ -53,7 +53,7 @@ def team_shares(career, ids, team: str) -> pd.DataFrame:
 def usual_by_wicket(career, ids, team: str) -> pd.DataFrame:
     """For each wicket: the team's usual score when it falls (`extras.usual_falls`; and in how many innings), the highest and lowest, and
     the opponents' in the same games (as whole runs, a half rounded up). Only wickets that fell in at least 30% of the team's innings (later ones
-    fall too rarely for a fair usual). Columns: wicket, usual, innings, best, worst, opp_usual, opp_innings."""
+    fall too rarely for a fair usual), and only as far as the usual is a score they've had there. Columns: wicket, usual, innings, best, worst, opp_usual, opp_innings."""
     cols = ["wicket", "usual", "innings", "best", "worst", "opp_usual", "opp_innings"]
     mids = set(career.matches[career.matches.match_id.isin(ids)
                               & ((career.matches.home == team) | (career.matches.away == team))].match_id)
@@ -69,6 +69,9 @@ def usual_by_wicket(career, ids, team: str) -> pd.DataFrame:
     o["opp_usual"] = pd.Series(usual_falls(theirs), dtype=float).reindex(o.index)
     out = g.join(o, how="left").reset_index()
     out = out[out.innings >= 0.3 * n_inns]
+    # (and the list ends where the few innings that lost so many were all poorer, or all better, than the usual one so far: "usually 178/8" over a highest of 156, 30 December)
+    odd = ((out.usual > out.best) | (out.usual < out.worst)).to_numpy()
+    out = out[:int(odd.argmax())] if odd.any() else out
     # whole runs, halves always rounded up (both sides alike, so the difference between them stays exact)
     out["usual"] = np.floor(out.usual + 0.5).astype(int)
     out["opp_usual"] = np.floor(out.opp_usual + 0.5).astype("Int64")

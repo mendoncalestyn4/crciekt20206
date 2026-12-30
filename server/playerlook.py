@@ -215,13 +215,13 @@ def walked_into(career, secs, player: str, ids) -> dict:
     if op:
         op = dict(op, least=op["usual"] / op["outs"] ** .5 if op["usual"] is not None and op["outs"] else None)
     if op and not tell:
-        tell = f"They open, so they walk in with nothing on the board: {f1(op['average'])}, where others who open average {f1(op['usual'])}." if op["average"] is not None else ""
+        tell = f"They open, so they walk in with nothing on the board: {f1(op['average'])}" + (f", where others who open average {f1(op['usual'])}." if op["usual"] is not None else " on average.") if op["average"] is not None else ""
     return dict(boards=boards, opening=op, unknown=got["unknown"], stars=stars, tell=tell,
                 is_="What they average when they walk in with the side in trouble, behind, ahead or on top. What's good and what's bad is worked out for each competition: every score at the "
                     "fall of that wicket, cut into four equal quarters.",
                 best_label="Best when the side is" if top or only or not op or op["average"] is None else "Opening the innings",
                 best=(f"{top['name'].lower()}: {f1(top['average'])} in {top['n']} innings, others {f1(top['usual'])}" if top else
-                      f"{f1(op['average'])} in {op['n']} innings, others who open {f1(op['usual'])}" if op and op["average"] is not None and not only else
+                      f"{f1(op['average'])} in {op['n']} innings, others who open {f1(op['usual'])}".removesuffix(", others who open –") if op and op["average"] is not None and not only else
                       f"too early to say: 5 innings only when it's {only['name'].lower()} so far ({f1(only['average'])}, others {f1(only['usual'])})" if only else
                       "too early to say (under 5 innings coming in at each)"),
                 best_name=None if top is None else top["name"],
@@ -256,11 +256,15 @@ def against(career, secs, player: str, ids) -> dict:
     rows = BL.opponents(d)
     own = average(d.runs.sum(), d.out.sum())
     own, single = None if own != own else own, len(secs) == 1
-    rows = [dict(r, shelf=BL.shelf(r["ratio"])) for r in rows]
+    there = BL.level(career, secs, d)
+    met = d.section.map(there).groupby(d.opposition.astype(str)).mean() if len(d) else {}
+    rows = [dict(r, level=(lambda x: None if x is None or x != x else float(x))(met.get(r["team"]))) for r in rows]
+    rows = [dict(r, shelf=BL.shelf(r["ratio"], r["average"], r["level"])) for r in rows]
     names = [n for _, n in BL.SHELVES]
-    edge = [f1(own * lo) if own is not None else "" for lo, _ in BL.SHELVES]
+    low = there.get(secs[0]) if single else None          # (a nightmare is under the usual batter's average too)
+    edge = [f1(min(own * lo, low) if lo == 0.87 and low is not None else own * lo) if own is not None else "" for lo, _ in BL.SHELVES]
     says = ([f"{edge[0]} and more", f"{edge[1]} to {edge[0]}", f"{edge[2]} to {edge[1]}", f"under {edge[2]}"] if single and own is not None else
-            ["a quarter better or more", "better than usual", "about their usual", "13% worse or more"])
+            ["a quarter better or more", "better than usual", "about their usual", "worse, and under the usual batter"])
     known = [r for r in rows if r["average"] is not None]
     enough = next((x for x in ([r for r in known if r["innings"] >= n] for n in (BL.FEW, 3, 2)) if x), [])
     hi = max(enough, key=lambda r: (r["ratio"], r["team"])) if len(enough) > 1 or len(known) == 1 and enough else None          # (the only side met often enough isn't the best one: 62.4, with 87.2 over them all, 30 December)
@@ -268,7 +272,7 @@ def against(career, secs, player: str, ids) -> dict:
     line = lambda r: f"{r['team']}, {f1(r['average'])} in {r['innings']} innings"   # noqa: E731
     return dict(rows=rows, shelves=[dict(name=n, says=s) for n, s in zip(names, says)], own=own, few=BL.FEW, single=single,
                 is_="Every side on a shelf by their average against it, " + ("once they've been out" if own is None else f"beside their usual {f1(own)}") + (" (each competition against its own usual)" if not single else "")
-                    + f". A pale one is fewer than {BL.FEW} innings.",
+                    + f". A nightmare is a side they average 13% less against or worse, and less than {USUAL} does. A pale one is fewer than {BL.FEW} innings.",
                 best_label="Best against", best=("nobody has got them out yet" if not known else "too early to say: only one side met more than twice" if enough else "nobody yet: only once against each") if hi is None else line(hi), best_team=None if hi is None else hi["team"],
                 tell="" if lo is None or hi is None or lo is hi else f"The hardest{'' if lo['innings'] >= BL.FEW else ' so far'}: {line(lo)}{'' if lo['innings'] >= BL.FEW else ', too few to be sure'}.",
                 for_="Shows which opponents they like and which ones keep them quiet.")

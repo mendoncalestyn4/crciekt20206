@@ -109,11 +109,13 @@ def under(look, got):
     t = got.get("timeline")
     if t and t.get("throne"):
         r = t["throne"]["reigns"]
-        look.eq("the reigns' table", [x[:3] for x in t["table"]["rows"]], [[q["n"], q["holder"], q["value"]] for q in r])
+        look.eq("the reigns' table", [x[:3] for x in t["table"]["rows"]], [[q["n"], q["holder"], f"{q['value']} {q['more']}".strip()] for q in r])
         look.eq("the reigns' table: when", [(x[-2], x[-1]) for x in t["table"]["rows"]], [(dm(q["start"]), dm(z["start"]) if z else "still stands") for q, z in zip(r, [*r[1:], None])])
         for x, q in zip(t["table"]["rows"], r):
             m = look.t.by_id[q["id"]]
-            look.eq(f"the reigns' table: {x[1]} against", x[3], m.other(q["team"]))
+            if "Team" in t["table"]["cols"]:            # (a player's record: their side, and whom it was made against; a season's total is against nobody)
+                look.eq(f"the reigns' table: {x[1]}'s side", x[3], q["team"])
+            look.eq(f"the reigns' table: {x[1]} against", x[t["table"]["cols"].index("Against")], "" if "season" in t["pick"] else m.other(q["team"]))
             look.eq(f"the reigns: {x[1]}'s match", str(m.date)[:10], q["start"])
 
 
@@ -237,7 +239,7 @@ def pace(look, got):
                     look.eq(f"{sec}, {what}: {p}'s chance", row["chance"], chance, by=0.06 + chance * 0.002)
                     look.eq(f"{sec}, {what}: {p} is on course for", row["projected"], so + pk * in_ * left, by=0.5 + 0.02 * left)
                     c = row["chance"]
-                    look.eq(f"{sec}, {what}: {p}'s chance in words", row["says"], "under 1%" if c < 0.95 else "over 99%" if c > 99 else f"{c:.0f}%")
+                    look.eq(f"{sec}, {what}: {p}'s chance in words", row["says"] in {"under 1%" if v < 0.95 else "over 99%" if v > 99 else f"{v:.0f}%" for v in (c - 0.0051, c, c + 0.0051)}, True)          # (said from the figure before it was rounded)
             if all(r["by"] != "schedule" for r in part["rows"]):
                 shown = [c for c, s in every if s]
                 look.eq(f"{sec}, {what}: the likeliest are the ones shown", all(c <= min(shown) + 0.02 for c, s in every if not s), True)

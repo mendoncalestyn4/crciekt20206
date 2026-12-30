@@ -165,11 +165,13 @@ export function AllShares({ c }: { c: NonNullable<TeamBody["contribution"]> }) {
 }
 
 // ------------------------------------------------------------------ 37E · the identity card
+/** On one line while it's 26px or more there, else on two or three, as big as its longest word lets it ("TRINIDAD & TOBAGO STARS" ran over both sides of its card, 30 December). */
+const nameSize = (team: string) => { const px = (x: string, room: number) => room / ((wide(x.toUpperCase(), 100, 400, "Bebas Neue") / 100) * 1.08), one = px(team, 176); return one >= 26 ? Math.min(38, one) : Math.min(29, ...team.split(" ").map((x) => px(x, 150))); };
 export function IdentityCard({ d, team, scope }: { d: IdentityT; team: string; scope: string }) {
   const top = d.card.slice(0, 2), rest = d.card.slice(2);
   return (
     <div data-chart className="id"><div className="id-h"><span className="pn">Identity card</span><b>{scope}</b></div>
-      <div className="id-b"><div className="id-f"><div className="id-c"><Logo team={team} size={124} on="light" fallback /><span className="pn" style={{ fontSize: Math.min(38, 200 / (wide(team.toUpperCase(), 100, 400, "Bebas Neue") / 100)) }}>{team}</span></div><div className="id-m"><small>{d.matches === 1 ? "match" : "matches"}</small><b className="nm">{d.matches}</b></div></div>
+      <div className="id-b"><div className="id-f"><div className="id-c"><Logo team={team} size={124} on="light" fallback /><span className="pn" style={{ fontSize: nameSize(team) }}>{team}</span></div><div className="id-m"><small>{d.matches === 1 ? "match" : "matches"}</small><b className="nm">{d.matches}</b></div></div>
         <div className="id-r">{top.map((w, i) => (<div key={w.id} className="id-w"><span><small>{i ? "and" : "first of all"}</small><span className="pn">{w.called}</span></span><span className="id-s"><b className="nm">{w.mine}</b><small>{w.word}, the average side {w.usual} · {w.place}</small></span></div>))}
           <div className="id-o">{rest.map((w) => <div key={w.id}><small>{w.label}</small><b className="nm">{w.mine}</b><small>average {w.usual}</small><b className={w.plain ? "" : "odd"}>{w.called}</b></div>)}</div></div></div></div>
   );

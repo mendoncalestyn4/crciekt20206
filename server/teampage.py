@@ -21,7 +21,7 @@ from ccstats import teamplay as TP
 from ccstats import whatfor as WF
 from ccstats import whobatted as WB
 from ccstats import winprob as WP
-from ccstats.stats import as_word, counted, Scope, bars_for, kind_of, ordinal, poss, signed_num, plain
+from ccstats.stats import FEW_WAYS, as_word, counted, Scope, bars_for, kind_of, ordinal, poss, signed_num, plain
 from ccstats.competitions import ordered as in_order
 
 from . import styleguide as SG
@@ -346,13 +346,17 @@ def overview(career, section, season, team, venue) -> dict:
         dep = A.batting_depth(career, tm.match_id, team)
         if not dep.runs.sum():
             return None
-        all_dep = kept(career, ("all_depth", tuple(ids), tuple(teams)),
-                       lambda: pd.concat([A.batting_depth(career, ids, t).assign(team=t) for t in teams]))
+        # (a side away is measured against sides away, as everywhere on the page: the average team's tail made 7% of the runs, away 4%, 30 December)
+        def everyones(i, sides):
+            m = career.matches[career.matches.match_id.isin(set(i))]
+            at = lambda t: i if venue == "all" else m[((m.home if venue == "home" else m.away) == t) & ~m.neutral.astype(bool)].match_id      # noqa: E731
+            return pd.concat([A.batting_depth(career, at(t), t).assign(team=t) for t in sides])
+        all_dep = kept(career, ("all_depth", tuple(ids), tuple(teams), venue), lambda: everyones(ids, teams))
         ref = all_dep.groupby("group", sort=False).share.mean()
         if each_sec:   # each competition's own average team, weighted by the runs the team made in it (its own shares are of its runs, all together)
             def usual_in(s_, i):
                 there = _teams(career, s_, career.matches[career.matches.match_id.isin(set(i))])[0]
-                return kept(career, ("all_depth", tuple(i), tuple(there)), lambda: pd.concat([A.batting_depth(career, i, t).assign(team=t) for t in there])).groupby("group", sort=False).share.mean()
+                return kept(career, ("all_depth", tuple(i), tuple(there), venue), lambda: everyones(i, there)).groupby("group", sort=False).share.mean()
             made = career.batting[career.batting.match_id.isin(team_ids) & (career.batting.team == team) & career.batting.did_bat].groupby("match_id").runs.sum()
             ref = _weighted([(usual_in(s_, i), float(made.reindex([x for x in i if x in team_ids]).sum())) for s_, i in each_sec]).reindex(ref.index)
         out = dict(rows=[dict(label=g, value=s, note=f"{counted(r, 'run')} · average team {ref.get(g, 0):.0f}%", runs=int(r),
@@ -524,7 +528,7 @@ def overview(career, section, season, team, venue) -> dict:
         g.update(shows=" ".join(bits), for_=("Shows where the innings usually stands as each wicket falls, against the "
                                              "teams they played in the same games: the typical (middle) score, so one "
                                              "huge stand doesn't pull it about, each step from one wicket to the next counted from the innings that lost both. Only wickets that fell in at least 30% of "
-                                             "their innings are listed."))
+                                             "their innings are listed, as far as those innings can tell."))
         return g
     P("usual", usual)
 
@@ -626,10 +630,12 @@ def how_they_win(career, section, season, team, venue) -> dict:
         one, two = TP.records([{k: int(r[f"{w}_{k}"]) for k in ("won", "lost", "drawn", "tied", "no_result")} for w in ("bf", "ch")])
         rows = [["Batting first", f"{int(r.bf_played)}", one, pct(r.bf_win_pct), pct(a1["win_pct"])],
                 [second, f"{int(r.ch_played)}", two, pct(r.ch_win_pct), pct(a2["win_pct"])]]
-        better = "batting first" if (r.bf_win_pct or 0) >= (r.ch_win_pct or 0) else second.lower()
+        # (named only from five games each way, and when it isn't level: "win more often batting first", from 1 of 3 each way, 30 December)
+        ways = [int(r[f"{w}_won"] + r[f"{w}_lost"] + r[f"{w}_drawn"]) for w in ("bf", "ch")]
+        better = "" if min(ways) < FEW_WAYS or pct(r.bf_win_pct) == pct(r.ch_win_pct) else "batting first" if r.bf_win_pct > r.ch_win_pct else second.lower()
         out = table(["", "Played", "Record", f"{team} win %", "Every team"], rows, num={1, 3, 4})
         out.update(title=f"Batting first or {second.lower()}", right=f"{team} against every team in {section}",
-                   note=f"{team} win more often {better}. 'Every team' is how often the side batting first (or second) "
+                   note=(f"{team} win more often {better}. " if better else "") + f"'Every team' is how often the side batting first (or second) "
                         f"wins in {section}." + (" Win % here counts draws as games not won." if multi else
                                                  " Ties and no-results are left out of win %."))
         return out

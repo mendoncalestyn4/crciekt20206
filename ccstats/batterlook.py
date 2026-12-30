@@ -397,10 +397,22 @@ def opponents(mine: pd.DataFrame) -> list[dict]:
 SHELVES = ((1.25, "Favourites"), (1.0, "Enjoys them"), (0.87, "As usual"), (0.0, "Nightmares"))
 
 
-def shelf(ratio: float | None) -> int | None:
+def level(career, secs, mine: pd.DataFrame) -> dict:
+    """{competition: what the usual batter in the same places averaged there in the same seasons}, as in `seasons`."""
+    if mine.empty:
+        return {}
+    al = everybodys(career, secs, None, "outs", SEASON_PLACE, _outs)
+    u = al.usual(al.keys_of(mine), "runs", "o", 10)
+    return {s: _mean(u[at]) for s, at in _apart(mine.section)}
+
+
+def shelf(ratio: float | None, average: float | None = None, usual_: float | None = None) -> int | None:
     """Which shelf a side sits on by their average against it over their usual one: 0 favourites (a quarter better or more), 1 enjoys
-    them, 2 as usual, 3 nightmares (13% worse or more). None: never out against them. (Exactly their usual is as usual: somebody who has only ever played one side.)"""
+    them, 2 as usual, 3 nightmares (13% worse or more). None: never out against them. (Exactly their usual is as usual: somebody who has only ever played one side.)
+    A side they still average as many against as the usual batter in their place does (`usual_`) is no nightmare, however good they are elsewhere: it's as usual (56 against India was
+    one for an opener who averaged 71.6, where others average 38: 30 December)."""
     if ratio is None:
         return None
     r = round(ratio, 9)
-    return 2 if r == 1 else next(i for i, (lo, _) in enumerate(SHELVES) if r >= lo)
+    at = 2 if r == 1 else next(i for i, (lo, _) in enumerate(SHELVES) if r >= lo)
+    return 2 if at == 3 and average is not None and usual_ is not None and average >= usual_ - 1e-9 else at

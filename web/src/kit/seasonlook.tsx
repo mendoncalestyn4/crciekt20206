@@ -53,7 +53,7 @@ export function SeriesScenes({ s, team, keep }: { s: Pick<Series, "opp" | "match
       {s.matches.map((m, i) => { const w = m.counts ?? (m.outcome === "W" || m.outcome === "L" ? m.outcome : ""), p = s.progress[i]!, drawn = s.matches.slice(0, i + 1).filter((x) => !(x.counts ?? (x.outcome === "W" || x.outcome === "L"))).length, star = s.stars?.[i]; return (
         <Link key={m.id} to={`/matches/${m.id}${keep}`} className={`scn-c ${w === "W" ? "mine_" : w === "L" ? "theirs_" : "none_"}`} title="Open the match"><span className="scn-h"><span className="pn">Match {m.no ?? i + 1}</span><small>{day(m.date)}</small></span>
           <span className="scn-b">{([[team, m.ours, w === "W"], [s.opp, m.theirs, w === "L"]] as const).map(([t, list, won]) => <span key={t} className={`scn-s${won ? " won_" : ""}`}><Disc team={t} px={38} /><b className={`nm${list.length > 1 ? " two2" : ""}`}>{inns(list)}</b>{won && <em>won</em>}</span>)}
-            <b className="scn-r">{m.result}</b>{star && <small>Player of the match: {star.player}{star.text ? `, ${star.text}` : ""}</small>}</span>
+            <b className="scn-r">{m.result}</b>{star && <small>Player of the match: {star.player.replace(" ", "\u00a0")}{star.text ? `, ${star.text}` : ""}</small>}</span>
           <span className="scn-f"><b className="nm">{p.won}–{p.lost}</b><small>{after(i)}{drawn ? ` (${drawn} drawn)` : ""}</small></span></Link>); })}
       {Array.from({ length: of - n }, (_, i) => <span key={`n${i}`} className="scn-c next_"><span className="scn-h"><span className="pn">Match {n + i + 1}</span></span><span className="scn-b"><span className="scn-0">to come</span></span></span>)}</div>
   );

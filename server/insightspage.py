@@ -774,7 +774,7 @@ def _lead(career, ticked, mine, fits=None) -> dict:
     t = BP.lead_table(career, ids)
     if not t["rows"]:
         return dict(tiles=[_tile("What a first-innings lead is worth", none="No game here has had both first innings yet.")])
-    rows = [[r["band"], r["games"], _pc(r["won"]), _pc(r["drawn"]), _pc(r["lost"])] for r in t["rows"]]
+    rows = [[r["band"], r["games"], _pc(r["won"]), _pc(r["drawn"]), _pc(r["lost"]), *([_pc(r["tied"])] if t["ties"] else [])] for r in t["rows"]]
     best = max(t["rows"], key=lambda r: r["won"])
     small = t["rows"][0]
     where = "every multi-day game in the career" if t["pooled"] else sec
@@ -783,7 +783,7 @@ def _lead(career, ticked, mine, fits=None) -> dict:
              (f"Too few games in {sec} with both first innings yet ({BP.LEAD_MIN} needed), so every multi-day game in "
               "the career is counted together." if t["pooled"] else "")]
     return dict(tiles=[_tile("What a first-innings lead is worth", lines, table(
-        ["First-innings lead", "Mat", "Won", "Drawn", "Lost"], rows, num={1, 2, 3, 4}), right=counted(t['games'], 'game'),
+        ["First-innings lead", "Mat", "Won", "Drawn", "Lost", *(["Tied"] if t["ties"] else [])], rows, num={1, 2, 3, 4, *([5] if t["ties"] else [])}), right=counted(t['games'], 'game'),
         note="Every game here where both sides batted once: the side ahead after the first two innings, and how the "
              "match ended for them. A follow-on counts from the lead it was enforced on. The match page of a multi-day "
              "game says the same for its own lead.")])

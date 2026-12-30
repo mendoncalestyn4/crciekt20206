@@ -310,3 +310,88 @@ def test_a_bowlers_best_match_isnt_the_one_where_the_side_took_fewest():
         b.bowl(f"m{k}", 2, "B", "A", [(f"B{q}", 66, 66, 1) for q in range(8, 12)])
     s = MK.series_marks(b.career())
     assert s[s.player == "A7"].best.iloc[0].startswith("2/36, 2 of the 10 wickets")
+
+
+def test_two_innings_of_a_match_are_never_said_as_one():
+    """The best of a Test read "218 (346)" for 142 and 76, and "0/97 (21.0 ov)"."""
+    from ccstats import teamreport as TRP
+    b = Book()
+    b.match("m", "2026-01-01", "A", "B", winner="A")
+    for no, (t, o, k) in enumerate((("A", "B", 142), ("B", "A", 20), ("A", "B", 76), ("B", "A", 20)), start=1):
+        b.inns("m", no, t, o, [(f"{t}{q}", k if q == 1 else 10, 30, q < 11) for q in range(1, 12)])
+        b.bowl("m", no, o, t, [(f"{o}{q}", 30 + 2 * q, 40, 2) for q in range(7, 12)])
+    best = dict((p, f) for p, f, _ in TRP.match_card(b.career(), "m", "A")["best"])
+    assert best["A1"] == "142 (30) & 76 (30)"
+    worst = {f for _, f, _ in TRP.match_card(b.career(), "m", "A", top=11)["best"]}
+    assert "10 (30) & 10 (30) · 2/40 (7.2 ov) & 2/40 (7.2 ov)" in worst, worst
+
+
+def test_a_side_level_both_ways_isnt_better_one_way():
+    """"Mumbai win more often batting first", from 1 of 3 each way."""
+    from server import teampage as TPG
+    b = _league(24)
+    c = b.career()
+    note = TPG.page(c, "Some League", "", "A", "", "How they win")["body"]["bat_first"]["table"]["note"]
+    rec = c.matches[(c.matches.home == "A") | (c.matches.away == "A")]
+    first = c.innings[(c.innings.innings_no == 1) & c.innings.match_id.isin(rec.match_id)].set_index("match_id").team
+    won = rec.set_index("match_id").winner == "A"
+    one, two = won[first == "A"], won[first != "A"]
+    assert ("more often" in note) == (min(len(one), len(two)) >= 5 and round(one.mean() * 100) != round(two.mean() * 100)), note
+
+
+def test_the_average_team_away_is_of_sides_away():
+    """With Away picked, "average team 7%" for the tail came from everybody's games everywhere; away sides' tails made 4%."""
+    from server import teampage as TPG
+    from ccstats import analysis as AN
+    c = _league(24).career()
+    m = c.matches
+    got = TPG.page(c, "Some League", "", "A", "away", "Overview")["body"]["depth"]
+    each = [AN.batting_depth(c, m[(m.away == t) & ~m.neutral].match_id, t).set_index("group").share for t in sorted(set(m.home) | set(m.away))]
+    for r in got["rows"]:
+        assert abs(r["ref"] - sum(x[r["label"]] for x in each) / len(each)) < 0.01
+
+
+def test_a_tie_is_a_game_with_a_lead_too():
+    """What a first-innings lead is worth left tied games out: "won 73% of 15 games" of 16, one of them a tie."""
+    from ccstats import bigpicture as BP
+    from fakecareer import Book
+    from server import insightspage as IP
+    from test_round8 import _career
+    b = Book()
+    for k, (winner, res) in enumerate((("A", "win"), ("", "tie"), ("", "draw"), ("A", "win"))):
+        b.match(f"m{k}", f"2030-01-0{k + 1}", "A", "B", section="Shield", fmt="First-class", level="Domestic", winner=winner, result=res)
+        b.inns(f"m{k}", 1, "A", "B", [("a", 300, 400, True)])
+        b.inns(f"m{k}", 2, "B", "A", [("b", 150, 400, True)])
+    c = _career(b)
+    t = BP.lead_table(c, c.matches.match_id)
+    r = t["rows"][0]
+    assert t["ties"] and (r["games"], r["won"], r["drawn"], r["lost"], r["tied"]) == (4, 50.0, 25.0, 0.0, 25.0)
+    shown = IP._lead(c, ["Shield"], [])["tiles"][0]["table"]
+    assert shown["cols"][-1] == "Tied" and shown["rows"][0][-1] == "25%"
+
+
+def test_an_average_nobody_has_is_never_said():
+    """"averages – overall" after a hundred, "where others who open average –", for somebody never out or a career with one opener."""
+    import re
+    from pathlib import Path
+    for f, a, need in (("playerpage.py", "averages {fmt(ah.average.iloc[0])} overall", "== ah.average.iloc[0]"), ("playerlook.py", "where others who open average", 'op["usual"] is not None')):
+        line = next(x for x in Path(__file__).parent.parent.joinpath("server", f).read_text(encoding="utf-8").splitlines() if a in x)
+        assert need in line, re.sub(r"\s+", " ", line)[:200]
+
+
+def test_the_usual_score_at_a_wicket_is_one_they_have_had():
+    """"Usually 178/8", highest 156: of six innings only the two poorest lost eight. The list ends before such a wicket."""
+    from ccstats import aim as AIM
+    from fakecareer import Book
+    from test_round8 import _career
+    b = Book()
+    good, poor = [40, 90, 150, 170, 180], [10, 30, 60, 80, 100, 110, 120]
+    for k, falls in enumerate((good, good, good, good, poor, poor)):
+        b.match(f"m{k}", f"2030-01-0{k + 1}", "A", "B", section="ODIs", fmt="ODI", winner="A")
+        b.inns(f"m{k}", 1, "A", "B", [("a", falls[-1], 100, True)])
+        b.inns(f"m{k}", 2, "B", "A", [("b", 100, 100, True)])
+    c = _career(b)
+    c.fow = pd.DataFrame([dict(match_id=f"m{k}", innings_no=1, team="A", opposition="B", wicket=w, score=s) for k, falls in enumerate((good, good, good, good, poor, poor)) for w, s in enumerate(falls, 1)])
+    u = AIM.usual_by_wicket(c, set(c.matches.match_id), "A")
+    assert len(u) and (u.usual <= u.best).all() and (u.usual >= u.worst).all(), u
+    assert int(u.wicket.max()) < 7

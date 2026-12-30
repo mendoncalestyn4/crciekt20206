@@ -30,10 +30,10 @@ export function LastFive({ s, wickets = false }: { s: string; /** a bowler's las
   const v = s.split(" ").filter(Boolean), runs = v.map((x) => parseInt(x, 10));
   // (always room for five bars, so the scores start in the same place on every row: your request of 1 December)
   const pad = Math.max(0, 5 - runs.length);
-  // (bars over the scores, both centred, so every row lines up under its centred heading: your request of 2 December)
-  return <span className="l5w"><span className="l5">{Array.from({ length: pad }, (_, i) => <i key={`pad${i}`} className="none" />)}{runs.map((x, i) => (
+  // (each bar over its own score: the five scores were one line of words, centred, and none stood under its bar, 30 December)
+  return <span className="l5w"><span className="l5 l5g">{Array.from({ length: pad }, (_, i) => <i key={`pad${i}`} className="none" />)}{runs.map((x, i) => (
     <i key={i} className={x >= good ? "g" : ""} style={{ height: Math.max(2, Math.min(30, (x / full) * 30)) }} />))}</span>
-    <span className="l5t">{v.join(" ")}</span></span>;
+    <span className="l5t l5g">{Array.from({ length: pad }, (_, i) => <span key={`pad${i}`} />)}{v.map((x, i) => <span key={i}>{x}{i < v.length - 1 ? " " : ""}</span>)}</span></span>;
 }
 
 /** Broadcast's TV table: a player with their team's badge, then numbers (the first one gold). */

@@ -176,7 +176,7 @@ export function MyTeam() {
           <div className="note">Every match in order; the longest runs marked; the run you're on at the end.</div>
           {cal.runs_lines && <Explain {...cal.runs_lines} />}</Tile>}
         {rs.length > 0 && <Tile span={12} title="Our score v theirs" right={rs.length > 1 ? `the last ${Math.min(6, rs.length)} matches, on the big screen` : "on the big screen"} note={N.scoresNote(rs)}>
-          {wk("scores") ? <Working /> : <>{d.scores && <ScoreSum scores={d.scores} />}<ScoreBoards results={rs.slice(-6).reverse()} team={d.team} />
+          {wk("scores") ? <Working /> : <>{d.scores && <ScoreSum scores={d.scores} of={rs.length > 6 ? rs.length : undefined} />}<ScoreBoards results={rs.slice(-6).reverse()} team={d.team} />
           <div className="note">Newest first; a board opens its match. <Link className="lk" to={`/matches?team=${encodeURIComponent(d.team)}${nation ? `&nation=${encodeURIComponent(nation)}` : ""}`}>Every
             match's scores, one line each →</Link></div>
           {d.scores?.lines && <Explain {...d.scores.lines} />}</>}</Tile>}

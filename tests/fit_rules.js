@@ -96,6 +96,17 @@
     if (p.r.left < b.left - T || p.r.right > b.right + T || p.r.top < b.top - T || p.r.bottom > b.bottom + T)
       out.push({type: "edge", where: titleOf(t), what: (p.kind === "chart" ? "chart label '" : "'") + label(p.el) + "'"});
   }
+  // card: words past the sides of the box they're written in (a line round it, or a ground of its own), inside the tile ("413 & 246 won" of a five-Test series ran into the next match's card, 30 December)
+  const boxed = new Map(), isBox = (e) => { if (!boxed.has(e)) { const s = getComputedStyle(e); boxed.set(e, s.display !== "inline" && parseFloat(s.borderRightWidth) > 0 && parseFloat(s.borderLeftWidth) > 0 && s.borderRightStyle !== "none" && s.borderRightColor !== "rgba(0, 0, 0, 0)" || s.display !== "inline" && parseFloat(s.borderTopLeftRadius) >= 12 && !/^rgba\(0, 0, 0, 0\)$/.test(s.backgroundColor) && e.clientHeight >= 60); } return boxed.get(e); };
+  for (const p of pieces) {
+    if (p.kind === "chart" || p.el.closest("svg, select, input, .ticker")) continue;
+    const t = tileOf(p.el); let c = p.el;
+    while (c && c !== t && !isBox(c)) c = c.parentElement;
+    if (!t || !c || c === t) continue;
+    const b = c.getBoundingClientRect(), o = getComputedStyle(p.el);
+    if (o.position === "absolute" || o.textOverflow === "ellipsis" || getComputedStyle(c).overflowX === "auto" || !b.width) continue;
+    if (p.r.right > b.right + T || p.r.left < b.left - T) out.push({type: "card", where: titleOf(t), what: "'" + label(p.el) + "'"});
+  }
   // overlap: two text pieces in the same tile drawn on top of each other (more than a sliver)
   const byTile = new Map();
   for (const p of pieces) { const t = tileOf(p.el); if (!byTile.has(t)) byTile.set(t, []); byTile.get(t).push(p); }

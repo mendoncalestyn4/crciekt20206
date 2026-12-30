@@ -33,7 +33,7 @@
           const el = ch;
           if (!visible(el)) continue;
           if (el.matches("canvas, [_echarts_instance_], .echarts")) return "chart";
-          if (el.matches("img, svg, .slot, .cslot, .lgslot, .lgx, .l5, .logo, .lamp, .dot, .chip, .bp-k")) { if (!textOnly) take(el.getBoundingClientRect()); continue; }
+          if (el.matches("img, svg, .slot, .cslot, .lgslot, .lgx, .l5, .l5w, .logo, .lamp, .dot, .chip, .bp-k")) { if (!textOnly) take(el.getBoundingClientRect()); continue; }
           // a name taking the room of the widest one of its column (kit/even.tsx) is as wide as that room
           // (and a won or lost lamp is its circle, not the letters in it: "NR" is wider than "W")
           if (el.matches(".evn, .wl")) { take(el.getBoundingClientRect()); continue; }

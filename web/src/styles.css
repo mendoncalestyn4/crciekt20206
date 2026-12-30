@@ -195,6 +195,7 @@ img.lg, .lgslot, .lgx { margin-right: 6px; }
 .l5 i.g { background: var(--win); } .l5 i.none { background: transparent; }
 .glow .l5 i { box-shadow: 0 0 6px rgba(255, 198, 90, .5); } .glow .l5 i.g { box-shadow: 0 0 6px rgba(69, 192, 138, .6); }
 .l5t { font: 500 15.4px Inter; color: var(--dim); letter-spacing: .02em; }
+.l5g { display: grid; grid-template-columns: repeat(5, 2.55em); justify-items: center; gap: 0; font-size: 15.4px; }      /* (each bar over its own score) */
 
 /* match by match rows */
 .mrow { display: grid; grid-template-columns: 116px 34px 270px minmax(0, 1fr) 210px; gap: 14px; align-items: center;
@@ -385,8 +386,9 @@ ul.dots { margin: 10px 0 0 22px; font: 400 18px/1.7 Inter; color: var(--soft); }
 .bf-side .k { font: 400 24px 'Bebas Neue'; letter-spacing: .12em; color: var(--dim); }
 .bf-side .big { display: flex; align-items: baseline; gap: 14px; margin: 6px 0 10px; flex-wrap: wrap; }
 .bf-side .big small { font: 500 15px Inter; color: var(--dim); }
-.fact { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 10px; padding: 7px 0; border-top: 1px solid var(--edge); font: 500 15px Inter; color: var(--soft); }
-.fact b { font: 700 19px 'Space Grotesk'; color: var(--led); text-align: right; white-space: nowrap; }
+.fact { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 10px; padding: 7px 0; border-top: 1px solid var(--edge); font: 500 15px Inter; color: var(--soft); }
+.fact span { flex: 1 1 116px; min-width: 0; }      /* (the figure goes under its words where they'd have less: "Lowest / total / they / failed / to / chase", 30 December) */
+.fact b { margin-left: auto; font: 700 19px 'Space Grotesk'; color: var(--led); text-align: right; white-space: nowrap; }
 .fact b small { font: 500 max(var(--fmin), 13px) Inter; color: var(--dim); margin-left: 6px; }
 .verdict { font: 400 25px 'Bebas Neue'; letter-spacing: .06em; color: var(--ink); margin-top: 14px; }
 .verdict span { color: var(--led); }

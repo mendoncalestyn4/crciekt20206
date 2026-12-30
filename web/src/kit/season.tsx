@@ -221,9 +221,9 @@ export function Streaks({ cal }: { cal: Pick<Calendar, "results" | "streaks"> })
 const score = (i: Innings | undefined) => (i ? `${i.runs}${i.all_out ? "" : `/${i.wkts}`}${i.declared ? "d" : ""}` : "");
 
 /** The averages (one competition only) with the wins and defeats, over the scores. */
-export function ScoreSum({ scores }: { scores: Scores }) {
+export function ScoreSum({ scores, of }: { scores: Scores; /** how many matches these are of, when the boards under them are only the latest of them ("won 0, lost 7" over six boards, 30 December) */ of?: number }) {
   const t = useTheme();
-  return <div className="db-sum">{scores.avg_made != null && <div>Average made<b style={{ color: t.led }}>{scores.avg_made}</b></div>}
+  return <div className="db-sum">{of ? <div>All {of} this season</div> : null}{scores.avg_made != null && <div>Average made<b style={{ color: t.led }}>{scores.avg_made}</b></div>}
     {scores.avg_conceded != null && <div>Average conceded<b style={{ color: t.blue }}>{scores.avg_conceded}</b></div>}
     <div>Won<b style={{ color: t.win }}>{scores.won}</b></div><div>Lost<b style={{ color: t.loss }}>{scores.lost}</b></div>
     {scores.drawn > 0 && <div>Drawn<b style={{ color: t.dim }}>{scores.drawn}</b></div>}{scores.other > 0 && <div>Tied or no result<b style={{ color: t.dim }}>{scores.other}</b></div>}</div>;

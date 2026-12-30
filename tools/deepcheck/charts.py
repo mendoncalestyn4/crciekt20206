@@ -672,6 +672,7 @@ def every_check() -> dict:
     import charts_told  # noqa: F401
     import charts_whole  # noqa: F401
     import charts_worth  # noqa: F401
+    import charts_unread  # noqa: F401
     return CHECKS
 
 

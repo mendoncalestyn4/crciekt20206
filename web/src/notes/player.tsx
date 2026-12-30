@@ -148,7 +148,7 @@ export function seasonsNote(b: Batting): ReactNode {
   return <>
     <P>A column for each season, oldest on the left. The bar is the runs (the best season is the deeper one) with a ★ for every {b.seasons.star}; above it is the average: green when it beats what {PLACES} averaged
       that season, the short line, and red when it doesn't. Point at a season for its innings, hundreds and fifties.</P>
-    {r ? <P>Latest: {r.season}, {plural(r.runs, "run")} in {plural(r.innings, "innings", "innings")}, average {r.average == null ? "– (never out)" : f1(r.average)}{r.usual == null ? "" : `, the usual batter ${f1(r.usual)}`}.</P> : null}
+    {r ? <P>Latest: {r.season}, {plural(r.runs, "run")} in {plural(r.innings, "innings", "innings")}, {r.average == null ? "never out" : `average ${f1(r.average)}`}{r.usual == null ? "" : `, the usual batter ${f1(r.usual)}`}.</P> : null}
   </>;
 }
 
@@ -187,7 +187,7 @@ export function againstNote(b: Batting): ReactNode {
   const a = b.against;
   return <>
     <P>Every side they've batted against, on a shelf by their average against it over their usual one here ({a.own == null ? "never out yet" : f1(a.own)}{a.single ? "" : ", each competition against its own"}): favourites, a quarter better or more; enjoys them, better than usual; as usual, down to 13% worse;
-      nightmares, worse than that. A pale card is fewer than {a.few} innings. Point at one for the best score and the fifties.</P>
+      nightmares, worse than that and under the usual batter in the same places too. A pale card is fewer than {a.few} innings. Point at one for the best score and the fifties.</P>
     {a.luck ? <P>{LUCK}</P> : null}
   </>;
 }

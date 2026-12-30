@@ -15,6 +15,7 @@ function undo(): void {
     delete el.dataset.fitFs;
     delete el.dataset.fitZoom;
     if (el.classList.contains("wraps")) { el.classList.remove("wraps"); el.querySelectorAll(".wr").forEach((c) => c.classList.remove("wr")); }
+    if (el.dataset.fitTie) { const t = words(el); if (t) t.textContent = (t.textContent ?? "").replace("\u00a0", " "); delete el.dataset.fitTie; }
     if (el.dataset.fitWs) { el.style.whiteSpace = ""; delete el.dataset.fitWs; }
   }
   shrunk.clear();
@@ -48,7 +49,7 @@ function unsplit(el: HTMLElement): void {
   const least = parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--z") || "1"), floor = 12.2 / (least || 1);
   for (let i = 0; i < 4; i++) {
     let need = 1, at = 0;
-    for (const w of (text.textContent ?? "").split(/(\s+|(?<=[-–/]))/)) {
+    for (const w of (text.textContent ?? "").split(/([ \n\t]+|(?<=[-–/]))/)) {
       if (w.trim()) {
         const r = document.createRange(); r.setStart(text, at); r.setEnd(text, at + w.length);
         const bits = [...r.getClientRects()].filter((b) => b.width > 0);
@@ -63,34 +64,43 @@ function unsplit(el: HTMLElement): void {
   }
 }
 
-/** An initial left alone on its line ("T / WILLIAMSON"): the name on one line, in a table with more room for its column, elsewhere drawn a little smaller; where even four fifths of its size isn't
- *  small enough it stays on two lines. (30 December, the marks after a series in a narrow window.) */
+/** The first text of a name, where its words are. */
+const words = (el: HTMLElement) => [...el.childNodes].find((n) => n.nodeType === 3 && (n.textContent ?? "").trim());
+
+/** An initial left alone on its line ("T / WILLIAMSON"): tied to its surname, and the two drawn smaller till they stand on one line inside their own place; the rest of the name ("(Kerala)", "-Jones")
+ *  may still go on the next. (30 December. The first way put the whole name on one line and looked only at the table's width: "R Wimmeramommaw" ran over the mark beside it.) */
 function together(el: HTMLElement): void {
-  const text = [...el.childNodes].find((n) => n.nodeType === 3 && (n.textContent ?? "").trim()), m = /^\s*(\p{Lu}{1,3})\s+(\S)/u.exec(text?.textContent ?? "");
-  if (!text || !m || el.dataset.fitWs) return;
-  const line = (a: number, b: number) => { const r = document.createRange(); r.setStart(text, a); r.setEnd(text, b); return r.getBoundingClientRect(); };
-  const one = line(m[0].indexOf(m[1]!), m[0].indexOf(m[1]!) + m[1]!.length), two = line(m[0].length - 1, m[0].length);
-  if (!one.height || two.top < one.top + one.height / 2) return;
-  const was = el.style.fontSize, size = parseFloat(getComputedStyle(el).fontSize), floor = Math.max(size * 0.8, 12.2 / (parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--z") || "1") || 1));
-  const table = el.closest("table"), box = (table ?? el).parentElement!;
-  const over = () => (table ? cssRect(table).width > room(box)[1] - room(box)[0] + 0.5 : cssRect(el).right > room(box)[1] + 0.5 || (el.scrollWidth > el.clientWidth + 1 && el.clientWidth > 0));
-  el.dataset.fitWs = "1"; el.style.whiteSpace = "nowrap";
+  const text = words(el), m = /^\s*\p{Lu}{1,3}( )[^\s\-–/]+[-–/]?/u.exec(text?.textContent ?? "");
+  if (!text || !m) return;
+  const gap = m[0].indexOf(" ", m[0].search(/\S/)), start = m[0].search(/\S/), end = m[0].length;
+  const lines = (from: number, to: number) => { const r = document.createRange(); r.setStart(text, from); r.setEnd(text, to); return [...r.getClientRects()].filter((q) => q.width > 0); };
+  const one = lines(start, gap)[0], two = lines(end - 1, end)[0];
+  if (!one || !two || two.top < one.top + one.height / 2) return;
+  const was = el.style.fontSize, floor = Math.max(parseFloat(getComputedStyle(el).fontSize) * 0.6, 12.2 / (parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--z") || "1") || 1));
+  const table = el.closest("table"), box = (table ?? el).parentElement!, place = el.closest("td, th") ?? el.parentElement!;
+  const out = () => {
+    const q = lines(start, end), top = q[0]?.top ?? 0;
+    return q.some((x) => Math.abs(x.top - top) > x.height / 2) || cssRect(el).right > room(place)[1] + 0.5 || el.scrollWidth > el.clientWidth + 1 && el.clientWidth > 0
+      || !!table && cssRect(table).width > room(box)[1] - room(box)[0] + 0.5;
+  };
+  const tie = (on: boolean) => { const t = text.textContent!; text.textContent = `${t.slice(0, gap)}${on ? "\u00a0" : " "}${t.slice(gap + 1)}`; };
+  tie(true); el.dataset.fitTie = "1";
   if (!shrunk.has(el)) { el.dataset.fitFs = was; shrunk.add(el); }
-  for (let i = 0; i < 6 && over(); i++) {
+  for (let i = 0; i < 12 && out(); i++) {
     const now = parseFloat(getComputedStyle(el).fontSize);
-    if (now <= floor + 0.05) { el.style.fontSize = was; el.style.whiteSpace = ""; return; }
+    if (now <= floor + 0.05) { el.style.fontSize = was; tie(false); delete el.dataset.fitTie; return; }
     el.style.fontSize = `${Math.max(floor, now * 0.95)}px`;
   }
 }
 
-/** A name that has to stay on one line and is wider than its place ("D FERREIRA (TITANS)" over the card beside it): smaller till it fits, and at the smallest size on two lines. */
-function squeeze(el: HTMLElement, avail: number): void {
+/** A name (or a box's title with its ⓘ: "Strike rate ⓘ" stood on the edge of a narrow box) that has to stay on one line and is wider than its place ("D FERREIRA (TITANS)" over the card beside it): smaller till it fits, and at the smallest size on two lines. */
+function squeeze(el: HTMLElement, avail: number, whole: HTMLElement = el): void {
   const z = parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--z") || "1"), floor = 12.2 / (z || 1);
-  for (let i = 0; i < 4 && el.scrollWidth > avail + 1; i++) {
+  for (let i = 0; i < 4 && whole.scrollWidth > avail + 1; i++) {
     const now = parseFloat(getComputedStyle(el).fontSize);
     if (now <= floor + 0.05) { if (!el.dataset.fitWs) { el.dataset.fitWs = "1"; el.style.whiteSpace = "normal"; shrunk.add(el); } return; }
     if (!shrunk.has(el)) { el.dataset.fitFs = el.style.fontSize; shrunk.add(el); }
-    el.style.fontSize = `${Math.max(floor, now * (avail / el.scrollWidth) * 0.985)}px`;
+    el.style.fontSize = `${Math.max(floor, now * (whole === el ? avail / el.scrollWidth : 1 - (whole.scrollWidth - avail) / Math.max(1, el.scrollWidth)) * 0.985)}px`;
   }
 }
 
@@ -112,6 +122,7 @@ export function keepInside(root: ParentNode = document): void {
     shrink(el, room(box)[1] - cssRect(el).left);
   });
   root.querySelectorAll<HTMLElement>(".t .pn, .hero .pn").forEach((el) => { if (!el.closest("svg")) unsplit(el); });
+  root.querySelectorAll<HTMLElement>(".sub > .t .tlw").forEach((el) => { const tl = el.querySelector<HTMLElement>(".tl"); if (tl) squeeze(tl, el.clientWidth, el); });
   root.querySelectorAll<HTMLElement>(".t *, .hero *").forEach((el) => {
     if (el.closest("svg") || el.closest("table")) return;
     const own = [...el.childNodes].some((n) => n.nodeType === 3 && (n.textContent ?? "").trim());

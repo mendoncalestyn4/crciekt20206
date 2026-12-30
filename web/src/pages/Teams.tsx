@@ -163,7 +163,7 @@ function Body({ tab, b, team, keep, race, scope }: { tab: string; b: TeamBody; t
         : m.depth ? <Missing why={m.depth} /> : <div className="plain">No runs yet.</div>}</Tile>
     <GridTile g={b.collapses} title="Collapses" sub="4 or more wickets lost for 30 runs or fewer" none="No collapses. Nice." keep={keep} missing={m.collapses} />
     <GridTile g={b.big_stands} title="Big stands" sub="the team's biggest partnerships here (* not out)" none="No stands yet." keep={keep} missing={m.big_stands} short={{ part: [7, 5] }} />
-    <GridTile span={12} g={b.openers} title="Opening pairs" sub="the two players who opened, and their stands" none="No innings yet." keep={keep} missing={m.openers} />
+    <GridTile g={b.openers} title="Opening pairs" sub="the two players who opened, and their stands" none="No innings yet." keep={keep} missing={m.openers} />
     <Tile span={12} title="Who carries the team" note={gridNote("Each player's share of the team's runs (off the bat) and of its wickets in the games picked above: who the side leans on.", b.carry)}>
       <div className="how" style={{ marginTop: -4, marginBottom: 6 }}>Each player's share of the team's runs and wickets</div>
       {m.carry ? <Missing why={m.carry} /> : b.carry ? <><Grid t={b.carry} keep={keep} />{b.carry.shows && <Explain shows={<T>{b.carry.shows}</T>} for_={b.carry.for_} />}</>

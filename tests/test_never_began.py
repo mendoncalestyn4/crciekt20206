@@ -77,12 +77,12 @@ def test_a_game_without_a_ball_says_so(nobody):
 
 
 def test_what_counted_most_reads_as_the_meter_does(one_side):
-    """The meter says "+0.25" for a part under one point; the line under it said "0.2 of the 0.3"."""
+    """The meter said "+0.25" for a part under one point, the line under it "0.2 of the 0.3"."""
     from pathlib import Path as P
     src = (P(__file__).resolve().parent.parent / "server" / "matchpage.py").read_text(encoding="utf-8")
-    assert "{v:.{1 if v >= 1 else 2}f} of the" in src
+    assert "{v:.1f} of the" in src
     ts = (P(__file__).resolve().parent.parent / "web" / "src" / "kit" / "matchcharts.tsx").read_text(encoding="utf-8")
-    assert "p.v >= 1 ? f1(p.v) : f2(p.v)" in ts
+    assert "tenth = tenths(parts.map((p) => p.v), ex.rating)" in ts          # (both in tenths since 30 December, and the tenths add up)
     # and the parts add up to the rating with the 1 every match starts at, which the meter shows too (24 December)
     from ccstats.excitement import START
     assert START == 1 and '"Every match starts at"' in ts and "start=X.START" in src

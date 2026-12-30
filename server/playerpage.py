@@ -2033,7 +2033,7 @@ def _story(career, player, section, season, ids, kind, my_matches, mi: pd.DataFr
         lines.append(f"🏋️ Makes {share.share.iloc[0]:.1f}% of their team's runs in the innings they bat.")
     if len(ah):
         then = ah.next_avg.iloc[0]
-        lines.append(f"💯➡️ After a hundred: {ah.next_scores.iloc[0]} ({f'not out in any of them; averages {fmt(ah.average.iloc[0])} overall' if then != then else f'average {fmt(then)} against {fmt(ah.average.iloc[0])} overall'}).")
+        lines.append(f"💯➡️ After a hundred: {ah.next_scores.iloc[0]} ({'not out in any of them' + (f'; averages {fmt(ah.average.iloc[0])} overall' if ah.average.iloc[0] == ah.average.iloc[0] else '') if then != then else f'average {fmt(then)} against {fmt(ah.average.iloc[0])} overall'}).")
     out["quirks"] = lines
     out["compare"] = _compare(career, player, section, my_matches, job)
     return out

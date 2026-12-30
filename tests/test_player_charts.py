@@ -205,11 +205,13 @@ def test_the_places_and_the_opponents(two):
                 x = d[(d.opposition == r["team"]) & d.out.astype(bool)]
                 if len(x):      # (against their own usual, each competition's own for every time out there)
                     assert r["own"] == pytest.approx(x.section.map(own).mean())
-                    assert r["shelf"] == (2 if r["ratio"] == pytest.approx(1) else next(i for i, lo in enumerate((1.25, 1.0, 0.87, 0.0)) if r["ratio"] >= lo))
+                    assert r["shelf"] == (2 if r["ratio"] == pytest.approx(1) else next(i for i, lo in enumerate((1.25, 1.0, 0.87, 0.0)) if r["ratio"] >= lo)) or (r["shelf"] == 2 and r["ratio"] < 0.87 and r["average"] >= r["level"] - 1e-9)
                 else:
                     assert r["shelf"] is None and r["average"] is None
             assert ag["best"]
-    assert [BL.shelf(x) for x in (None, 1.25, 1.24, 1.01, 1.0, 0.99, 0.87, 0.86, 0)] == [None, 0, 1, 1, 2, 2, 2, 3, 3]       # (exactly their usual: as usual)
+    assert [BL.shelf(x) for x in (None, 1.25, 1.24, 1.01, 1.0, 0.99, 0.87, 0.86, 0)] == [None, 0, 1, 1, 2, 2, 2, 3, 3]
+    assert [BL.shelf(56 / 71.6, 56, x) for x in (38, 56, 60, None)] == [2, 2, 3, 3]          # (no nightmare while it's as much as the usual batter averages)
+    assert BL.shelf(56 / 71.6) == 3       # (exactly their usual: as usual)
 
 
 def test_somebody_never_out_still_has_all_three_lines():

@@ -62,7 +62,8 @@
     if (w > wide + 2) out.push(`over: ${title(tb)}: a table of ${Math.round(w)}px in ${Math.round(wide)}px`);
   }
   for (const el of document.querySelectorAll("td .evn, td .why")) {
-    if (!shown(el)) continue; const g = document.createRange(); let w = 0, lines = 0, last = -Infinity; g.selectNodeContents(el);
+    if (!shown(el) || el.matches(".evn.in")) continue;      // (over sixty letters: meant to wrap within the room of the column's others)
+    const g = document.createRange(); let w = 0, lines = 0, last = -Infinity; g.selectNodeContents(el);
     for (const y of [...g.getClientRects()].filter((r) => r.width > 0 && r.height > 0).map((r) => (r.top + r.bottom) / 2).sort((p, q) => p - q)) { if (y > last + 8) lines++; last = y; }
     const walk = document.createTreeWalker(el, NodeFilter.SHOW_TEXT); let n = 0;
     while (walk.nextNode()) { const q = document.createRange(); q.selectNodeContents(walk.currentNode); for (const r of q.getClientRects()) w += r.width; n++; }

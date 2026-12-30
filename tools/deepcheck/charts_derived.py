@@ -115,6 +115,9 @@ def splits(look, got):
                 continue
             at = f"{which} {s['title']}"
             if which == "bat" and all(not r["value"] for r in rows) and any(r["value"] == 0 for r in rows):          # (nought in every innings)
+                if sum(b.runs for b in o[2]):          # (runs in a match that's in none of these parts, one without a result)
+                    look.eq(f"{at}: nought in each, runs elsewhere", bool(re.search(r"Too few|Not enough", s["shows"])), True)
+                    continue
                 look.eq(f"{at}: nought each time", s["shows"], "No runs yet.")
                 continue
             if not fair_:

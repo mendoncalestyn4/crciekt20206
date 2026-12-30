@@ -198,7 +198,7 @@ def about(look, got):
                 x = [i for i in mine if i.p == p and (i.m.id in ids) == on]
                 if r[col] != "–":
                     s = sum(i.runs for i in x)
-                    look.eq(f"{p} {'big' if on else 'other'} runs", r[col].replace(",", "") if BEFORE else r[col], (f"{s} at " if BEFORE else f"{s:,} at ") + (f"{ave(x):.1f}" if ave(x) is not None else "–"))
+                    look.eq(f"{p} {'big' if on else 'other'} runs", r[col].replace(",", "") if BEFORE else r[col], (f"{s} at " if BEFORE else f"{s:,} at ") + f"{ave(x):.1f}" if ave(x) is not None else f"{s} at –" if BEFORE else f"{s:,}, never out")
 
 
 @check("Preview: side by side and your squad", "pages", "/api/preview")

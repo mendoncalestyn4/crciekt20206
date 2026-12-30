@@ -1128,6 +1128,11 @@ def test_the_fit_rules_catch_real_faults_and_not_wrapped_lines(browser):
         pg.set_content(style + dots)
         kinds = {(p["type"], p["where"]) for p in pg.evaluate(f"(\n{FIT}\n)()")}
         assert ("dot", "Over") in kinds and not {("dot", "Inside"), ("dot", "Under")} & kinds, kinds
+        # words past the sides of their own box, inside the tile (30 December: "413 & 246 won" of a five-Test series ran into the next match's card)
+        cards = "".join(f'<div class="t" style="width:400px"><span class="tl">{name}</span><div style="border:2px solid #333;width:{w}px"><span style="white-space:nowrap">496 & 296/6d won by a lot</span></div></div>' for name, w in (("Spills", 90), ("Holds", 260)))
+        pg.set_content(style + cards)
+        kinds = {(p["type"], p["where"]) for p in pg.evaluate(f"(\n{FIT}\n)()")}
+        assert ("card", "Spills") in kinds and ("card", "Holds") not in kinds, kinds
     finally:
         pg.close()
 

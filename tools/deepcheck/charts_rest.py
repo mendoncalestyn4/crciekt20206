@@ -525,7 +525,7 @@ def handbook(look, got):
         def leads(games):
             out = []
             for m in games:
-                if m.how in ("win", "draw") and len(m.inns) > 1 and m.inns[0].team != m.inns[1].team and m.inns[0].runs != m.inns[1].runs:
+                if m.how in ("win", "draw", "tie") and len(m.inns) > 1 and m.inns[0].team != m.inns[1].team and m.inns[0].runs != m.inns[1].runs:
                     a, b = m.inns[0], m.inns[1]
                     up = a.team if a.runs > b.runs else b.team
                     out.append((abs(a.runs - b.runs), m.side(up)))
@@ -534,11 +534,11 @@ def handbook(look, got):
         if len(d) != x["n"]:
             d = leads([m for m in t.matches if m.kind == "multi"])            # (too few here: every multi-day match)
         look.eq("lead: out of", x["n"], len(d))
-        for band, n, w, dr, lo in x["rows"]:
+        for band, n, w, dr, lo, *tie in x["rows"]:
             a = nums(band)
             g = [o for q, o in d if a[0] <= q <= (a[1] if len(a) > 1 else 10 ** 6)]
             look.eq(f"lead {band}", n, len(g))
-            for k, v in (("W", w), ("D", dr), ("L", lo)):
+            for k, v in (("W", w), ("D", dr), ("L", lo), *[("T", z) for z in tie]):
                 look.text(f"lead {band} {k}", v, per(g.count(k), len(g), 100), 0, "%")
     # how long a side takes to bowl out
     x = r.get("bowl out")

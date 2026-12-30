@@ -27,7 +27,7 @@ SURE_BANDS = [(50, 60), (60, 70), (70, 80), (80, 101)]
 def _leads(career, ids) -> pd.DataFrame:
     """Each multi-day match with both first innings: leader, lead, and how it ended for the leader (W / D / L; a tie is neither won nor lost, so it's left out, as in every
     win percentage: until 25 December one was called drawn here)."""
-    m = career.matches[career.matches.match_id.isin(set(ids)) & career.matches.result_type.isin(["win", "draw"])]
+    m = career.matches[career.matches.match_id.isin(set(ids)) & career.matches.result_type.isin(["win", "draw", "tie"])]      # (a tie is a game with a lead too: left out until 30 December)
     inn = career.innings[career.innings.match_id.isin(set(m.match_id))]
     one = inn[inn.innings_no == 1].set_index("match_id")
     two = inn[inn.innings_no == 2].set_index("match_id")
@@ -40,13 +40,13 @@ def _leads(career, ids) -> pd.DataFrame:
             continue
         lead_team, lead = (a.team, int(a.runs - b.runs)) if a.runs > b.runs else (b.team, int(b.runs - a.runs))
         r = mm.loc[mid]
-        out = "W" if r.winner == lead_team else "L" if r.winner else "D"
+        out = "T" if r.result_type == "tie" else "W" if r.winner == lead_team else "L" if r.winner else "D"
         rows.append(dict(match_id=mid, leader=lead_team, lead=lead, outcome=out, section=r.section, date=r.date))
     return pd.DataFrame(rows, columns=["match_id", "leader", "lead", "outcome", "section", "date"])
 
 
 def lead_table(career, ids) -> dict:
-    """{rows: [band, games, won, drawn, lost (% for the side ahead)], games, pooled}. Under LEAD_MIN games here: every
+    """{rows: [band, games, won, drawn, lost, tied (% for the side ahead)], games, pooled, ties (whether there was one)}. Under LEAD_MIN games here: every
     multi-day game in the career together (pooled True)."""
     from .stats import KIND
     d = _leads(career, ids)
@@ -62,8 +62,8 @@ def lead_table(career, ids) -> dict:
             continue
         n = len(x)
         rows.append(dict(band=label, games=n, won=(x.outcome == "W").mean() * 100, drawn=(x.outcome == "D").mean() * 100,
-                         lost=(x.outcome == "L").mean() * 100))
-    return dict(rows=rows, games=len(d), pooled=pooled)
+                         lost=(x.outcome == "L").mean() * 100, tied=(x.outcome == "T").mean() * 100))
+    return dict(rows=rows, games=len(d), pooled=pooled, ties=bool((d.outcome == "T").any()))
 
 
 def lead_line(career, ids, lead: int, team: str) -> str:

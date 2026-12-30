@@ -8,7 +8,7 @@ import re
 from collections import Counter, defaultdict
 from statistics import median
 
-from charts import check, mine_in, overview, per, picked, stands_of
+from charts import check, everywhere, mine_in, overview, per, picked, stands_of
 from charts_players import ave, innings, spells
 from truth import together
 
@@ -92,8 +92,9 @@ def stands(look, b, team, mine):
             if of:
                 x = of[0][4]
                 look.eq(f"stand {r[3]}: against whom, and when", (r[1], r[0]), (x.opp, f"{x.match.date:%d %b %y}"))
-                if of[0][3] and "scorecard" not in r[4]:
-                    look.eq(f"stand {r[3]} v {r[1]}: who", sorted(r[4].lstrip("≈ ").split(" & ")), sorted(of[0][3]))
+                # (both innings of a match can have had a third-wicket stand of 63; a side can be called "Trinidad & Tobago Stars")
+                if all(e[3] for e in of) and "scorecard" not in r[4]:
+                    look.eq(f"stand {r[3]} v {r[1]}: who", r[4].lstrip("≈ ") in {p for e in of for p in (" & ".join(e[3]), " & ".join(e[3][::-1]))}, True)
     for r in (b.get("stands") or {}).get("rows") or []:
         p = r.get("pair")
         if not p:
@@ -132,6 +133,8 @@ def usual(look, d, team, mine, theirs, one):
                 box[k].append(s)
     n, us, them = len(mine), *(usual_falls([[s for _, s in x.falls] for x in xs]) for xs in (mine, theirs))
     want = [k for k in sorted(at) if len(at[k]) >= 0.3 * n]
+    stop = next((i for i, k in enumerate(want) if not min(at[k]) <= us[k] <= max(at[k])), len(want))          # (no usual that's higher than their highest)
+    want = want[:stop]
     look.eq("wicket by wicket: which", [r[0] for r in d["rows"]], [f"{ordinal(k)} wicket" for k in want])
     gaps = {}
     for r, k in zip(d["rows"], want):
@@ -173,6 +176,8 @@ def extras(look, got):
     d = o and o[0].get("discipline")
     if not d or len(o[2]) != 1 or not d["rows"]:
         return
+    if d["every"]:                    # (it says it goes by every game, wherever it was)
+        look.t = everywhere(look.t, got["page"])
     by, kinds = defaultdict(list), defaultdict(Counter)
     for m in look.t.pick(section=o[2][0]):
         for s in m.teams:
