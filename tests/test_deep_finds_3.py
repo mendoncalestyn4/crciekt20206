@@ -346,9 +346,9 @@ def test_the_average_team_away_is_of_sides_away():
     from ccstats import analysis as AN
     c = _league(24).career()
     m = c.matches
-    got = TPG.page(c, "Some League", "", "A", "away", "Overview")["body"]["depth"]
+    got = TPG.page(c, "Some League", "", "A", "away", "Overview")["body"]["deepest"]["shares"]
     each = [AN.batting_depth(c, m[(m.away == t) & ~m.neutral].match_id, t).set_index("group").share for t in sorted(set(m.home) | set(m.away))]
-    for r in got["rows"]:
+    for r in got:
         assert abs(r["ref"] - sum(x[r["label"]] for x in each) / len(each)) < 0.01
 
 

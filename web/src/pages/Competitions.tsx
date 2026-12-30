@@ -5,11 +5,13 @@ import { useState } from "react";
 import { useNavigate, useSearchParams } from "react-router";
 import { get, type CompPage, type Hosts, post, remember, type Tour } from "../api";
 import { Explain, Logo, Missing, Pick, three, Tile } from "../kit/base";
-import { Bracket, OddsRace } from "../kit/comp";
+import { OddsRace } from "../kit/comp";
+import { Aside, CupRoad } from "../kit/cuplook";
 import { TvTable } from "../kit/blocks";
-import { Ladder } from "../kit/season";
+import { SeriesTV } from "../kit/teamcharts";
 import { Grid } from "../kit/teams";
 import { aAn, f1, f2, overs, plural } from "../format";
+import * as NC from "../notes/seasons";
 import { useReady } from "../ready";
 import { Head, useShell } from "../shell/Shell";
 import { T } from "../shell/names";
@@ -91,10 +93,10 @@ export function Competitions() {
               {r.best && <Explain {...three(r)} />}</>}
             <div className="note">{r.note}</div>
           </Tile>)}
-          {m.knockouts ? <Tile span={12} title="Knockouts"><Missing why={m.knockouts} /></Tile> : d.knockouts && <Tile span={12} title="Knockouts" note={<><p>The knockout rounds of this competition and season as a bracket, each round left to right: every tie with both scores, the side that went through lit. Click a match for its scorecard.</p>{d.knockouts.champion ? <p>{d.knockouts.champion}</p> : null}</>}>
-            <Bracket rounds={d.knockouts.rounds} keep={keep} />
-            {d.knockouts.champion && <div className="champ">{d.knockouts.champion}</div>}
-            <div className="note">Click a match to open its scorecard. The side that went through is lit.</div>
+          {m.knockouts ? <Tile span={12} title="Knockouts"><Missing why={m.knockouts} /></Tile> : d.knockouts && (d.knockouts.road || d.knockouts.beside.length > 0) && <Tile span={12} title={d.knockouts.road ? "The road to the cup" : "Knockouts"} right={`${d.event} ${d.season}`} note={NC.road(d)}>
+            {d.knockouts.road && <><CupRoad d={d.knockouts.road} /><div className="plain">{d.knockouts.road.tell}</div></>}
+            <Aside games={[...(d.knockouts.road?.rest ?? []), ...d.knockouts.beside]} />
+            {d.knockouts.road && <Explain {...three(d.knockouts.road)} />}
           </Tile>}
           {m.series ? <Tile span={12} title="Series"><Missing why={m.series} /></Tile> : d.series && <>
             <Tile span={12} title="Series"><Grid t={d.series.table} />{d.series.table.note && <div className="note">{d.series.table.note}</div>}</Tile>
@@ -104,10 +106,8 @@ export function Competitions() {
               {(() => { const e = d.series!.each[d.series_pick ?? 0], one = d.series_one, l = one?.ladder;
                 if (!e) return null;
                 return <>
-                  {l ? <><div className="glabel">The series score after each match{l.decider ? " · the decider marked" : ""}</div><Ladder s={l} team={one!.team} />
-                    {l.lines && <Explain {...l.lines} />}</>
-                    : one?.missing.ladder ? <Missing why={one.missing.ladder} /> : null}
-                  <div className="glabel" style={{ marginTop: 16 }}>Every match</div><Grid t={e.matches} keep={keep} />
+                  {l ? <><div style={{ marginTop: 14 }}><SeriesTV s={l} team={one!.team} /></div><div className="plain"><T>{l.story.deck}</T></div>{l.tv && <Explain {...l.tv} />}</>
+                    : <>{one?.missing.ladder && <Missing why={one.missing.ladder} />}<div className="glabel" style={{ marginTop: 16 }}>Every match</div><Grid t={e.matches} keep={keep} /></>}
                 </>; })()}
             </Tile>
             {d.series_one?.ladder && (() => { const one = d.series_one!, l = one.ladder!;

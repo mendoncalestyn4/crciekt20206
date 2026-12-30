@@ -6,12 +6,12 @@ import { useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router";
 import { type Explained, get, type GridT, type HowTheyPlay as HowTheyPlayT, type NGrid, type Outcome, type PreviewPage, remember } from "../api";
 import { Explain, Lamps, Logo, Missing, Num, Pick, three, Tile } from "../kit/base";
-import { ShareRing } from "../kit/charts";
 import { BatFirstSides } from "../kit/season";
+import { OutMen, OutWays, PartRings } from "../kit/oppolook";
 import { TeamTalk } from "../kit/previewlook";
 import { HomeAway, Hosts } from "../kit/teamlook";
 import { Grid } from "../kit/teams";
-import { ab, dayY, f0, plural } from "../format";
+import { ab, dayY, plural } from "../format";
 import { useReady } from "../ready";
 import { Head, useShell } from "../shell/Shell";
 import { T } from "../shell/names";
@@ -185,11 +185,12 @@ export function Preview() {
               <Tile span={6} title="🏆 Big-match record" note={b.big ? NP.big(b) : undefined}>{b.big ? <Grid t={b.big} /> : m.big ? <Missing why={m.big} /> : <div className="plain">No knockouts, finals or series deciders yet.</div>}</Tile>
               <Tile span={6} title="📈 Trend" note={b.trend ? NP.trend(b) : undefined}>{b.trend ? <><div className="field" style={{ marginTop: 0 }}><span className="k3" style={{ margin: 0 }}>Last 5</span>
                 <Lamps seq={b.trend.last as Outcome[]} /></div><div className="plain">{b.trend.line}</div></> : <Missing why={m.trend} />}</Tile>
-              <Tile span={6} title="How their batters get out" right="share of dismissals" note={b.how_out ? NP.howOut(b) : undefined}>
-                {b.how_out ? <><ShareRing rows={b.how_out.rows} count={(r) => r.n ?? 0} centre={b.how_out.outs == null ? "" : f0(b.how_out.outs)} sub="dismissals" /><Explain {...three(b.how_out)} /></>
-                  : m.how_out ? <Missing why={m.how_out} /> : <div className="plain">Not dismissed yet.</div>}</Tile>
-              <Tile span={6} title="Where their runs come from" note={b.depth?.best ? NP.depth(b) : undefined}>
-                {b.depth ? <><ShareRing rows={b.depth.rows} count={(r) => r.runs ?? 0} centre={f0(b.depth.rows.reduce((a, r) => a + (r.runs ?? 0), 0))} sub="runs" />{b.depth.best && <Explain {...three(b.depth)} />}</> : m.depth ? <Missing why={m.depth} /> : <div className="plain">No runs yet.</div>}</Tile>
+              <Tile span={6} title="How to get them out" note={b.ways ? NP.ways(b) : undefined}>
+                {b.ways ? <><OutWays d={b.ways} /><div className="plain">{b.ways.tell}</div><Explain {...three(b.ways)} /></> : m.ways ? <Missing why={m.ways} /> : <div className="plain">None of them has been out here yet.</div>}</Tile>
+              {(b.aims || m.aims) && <Tile span={6} title="Batter by batter" right="their last eleven" note={b.aims ? NP.aims(b) : undefined}>
+                {b.aims ? <><OutMen d={b.aims} /><div className="plain"><T>{b.aims.tell}</T></div><Explain {...three(b.aims)} /></> : <Missing why={m.aims} />}</Tile>}
+              <Tile span={6} title="Where their runs come from" note={b.rings ? NP.rings(b) : undefined}>
+                {b.rings ? <><PartRings d={b.rings} /><div className="plain">{b.rings.tell}</div><Explain {...three(b.rings)} /></> : m.rings ? <Missing why={m.rings} /> : <div className="plain">No runs yet.</div>}</Tile>
             </>}
             {d.tab === "Side by side" && <Tile span={12} title={b.sbs?.title ?? "Side by side"} note={NP.sbs(b)}>
               {b.sbs ? <><div className="how" style={{ marginTop: -4, marginBottom: 6 }}>{b.sbs.right}</div><Grid t={b.sbs} /><div className="note">{b.sbs.note}</div></> : <Missing why={m.sbs} />}</Tile>}

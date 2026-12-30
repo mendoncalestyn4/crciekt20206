@@ -150,20 +150,6 @@ def about(look, got):
             at = [n for n, _ in tab].index(opp)
             look.eq("the rating", tuple(map(int, q.groups())), (round(tab[at][1]), at + 1, len(tab)))
     mine = [i for i in innings(t)[0][sec] if i.team == opp]
-    if b.get("how_out"):
-        c = Counter(i.way for i in mine if i.out)
-        n = sum(c.values())
-        look.eq("how many were out", b["how_out"]["outs"], n)
-        for r in b["how_out"]["rows"]:
-            k = {"lbw": "lbw"}.get(r["label"].lower(), r["label"].lower())
-            look.eq(f"out {k}", (r["n"], round(r["value"], 1)), (c[k], round(100 * c[k] / n, 1)) if abs(100 * c[k] / n * 10 % 1 - 0.5) > 0.02 else (r["n"], round(r["value"], 1)))
-    if b.get("depth"):
-        tot = sum(i.runs for i in mine)
-        for r in b["depth"]["rows"]:
-            lo, hi = map(int, re.search(r"\((\d+)[-–](\d+)\)", r["label"]).groups())
-            x = sum(i.runs for i in mine if lo <= i.pos <= hi)
-            look.eq(r["label"], r["runs"], x)
-            look.eq(r["label"] + " share", r["value"], per(x, tot, 100), by=0.051)
     k = b.get("key_wicket")
     if k and k.get("rows"):
         kind, res = ms[0].kind, {m.id: m.side(opp) for m in theirs}

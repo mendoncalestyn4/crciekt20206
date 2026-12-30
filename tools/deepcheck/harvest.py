@@ -35,7 +35,7 @@ def _a(path: str, **q) -> str:
 
 
 def addresses(career, teams: list[str], what: list[str]) -> dict[str, list[str]]:
-    from server import comppage, teampage
+    from server import comppage, reviewpage, teampage
     import walk
     m, out = career.matches, {}
     if "pages" in what:
@@ -54,6 +54,7 @@ def addresses(career, teams: list[str], what: list[str]) -> dict[str, list[str]]
         out["teams"] = [_a("/api/team", team=t, section=s, season="", venue="", tab=tab) for s, t in sorted(rows) for tab in teampage.TABS]
     if "comps" in what:
         out["comps"] = [_a("/api/competition", event=c["event"], season=s, tab=tab) for c in comppage.choices(career) for s in c["seasons"] for tab in comppage.TABS]
+        out["comps"] += [_a("/api/review", pick=c["key"], points=how) for c in reviewpage.choices(career) for how in ("", "ipl")]          # (every season's review, 30 December)
     if "close" in what:
         rows = sorted({(s, t) for s, h, a in zip(m.section, m.home, m.away) for t in (h, a)})
         side = [_a("/api/insights", tab="A side up close", section=s, team=t, season=x) for s, t in rows for x in ("", "all")]

@@ -459,19 +459,27 @@ def test_teams_page_says_why_when_theres_nothing(career):
 
 
 def test_teams_page_league_race_positions(career):
-    """Each league race line holds a position for every match day it played, from 1 to the number of teams."""
+    """The table after each match day (60B): every side of it holds a place on every day since its first game, from 1 to the number of sides, no two the same, and its games are on days of the
+    table."""
     m = career.matches
+    seen = 0
     for sec in m.section.unique():
         here = m[m.section == sec]
         for team in sorted(set(here.home))[:2]:
             r = TPG.season_tab(career, sec, "All seasons", team, "all")["race"]
-            if not r or not r["lines"]:
+            if not r or r["none"]:
                 continue
-            n = len(r["lines"])
-            assert team in {line["team"] for line in r["lines"]}
-            for line in r["lines"]:
-                rounds = [x["round"] for x in line["points"]]
-                assert rounds == sorted(rounds) and all(1 <= x["position"] <= n for x in line["points"])
+            seen += 1
+            n, days = len(r["teams"]), len(r["days"])
+            assert [t["team"] for t in r["teams"] if t["mine"]] == [team]
+            for t in r["teams"]:
+                began = next(i for i, p in enumerate(t["places"]) if p is not None)
+                assert len(t["places"]) == len(t["points"]) == days and all(1 <= p <= n for p in t["places"][began:])
+                assert all(1 <= g["day"] <= days and g["id"] in set(here.match_id) for g in t["games"])
+            for day in range(days):
+                held = [t["places"][day] for t in r["teams"] if t["places"][day] is not None]
+                assert len(held) == len(set(held))
+    assert seen
 
 
 # ------------------------------------------------------------------ Team v team (stage 2)
@@ -637,7 +645,7 @@ def every(tmp_path_factory):
 
 def test_competitions_every_competition_and_season(every):
     """Seasons · Competitions (stage 2): every competition as it's run, in every season, opens with every part worked
-    out; the league table is the engine's; the IPL final's winners are named champions."""
+    out; the league table is the engine's; the IPL final's winners are the champions on the road to the cup."""
     from ccstats import tables as TB
     d = every.json("/api/competition")
     assert d["choices"] and d["event"] in {c["event"] for c in d["choices"]}
@@ -654,9 +662,8 @@ def test_competitions_every_competition_and_season(every):
                 lt = TB.league_tables(c, ids)
                 assert [g["teams"] for g in x["league"]["groups"]] == [list(t.team) for _, t, _ in lt]
     ipl = every.json("/api/competition?event=Indian Premier League&season=2026")
-    assert ipl["knockouts"]["champion"] == "🏆 Gujarat Titans · Indian Premier League 2026 champions"
-    final = ipl["knockouts"]["rounds"][-1]
-    assert final["round"] == "Final" and [x["won"] for x in final["cards"][0]["teams"]].count(True) == 1
+    road = ipl["knockouts"]["road"]
+    assert road["champion"] == "Gujarat Titans" and road["final"]["stage"] == "Final" and [x["team"] for x in road["final"]["teams"] if x["won"]] == ["Gujarat Titans"]
 
 
 def test_the_title_race_takes_its_knobs_and_never_breaks_on_junk(every):
@@ -1142,8 +1149,8 @@ def test_team_record_big_stands_contribution_and_the_usual_line(every):
             assert sum(x["run_share"] for x in co["rows"]) == pytest.approx(100.0, abs=0.05 * len(co["rows"]))   # each sent to 1 place
             # batting depth: the average team's shares are of teams that batted, so they add up to 100% (a team without
             # a run used to count as 0% and pull them down)
-            assert sum(r["ref"] for r in b["depth"]["rows"]) == pytest.approx(100.0, abs=0.1)
-            assert sum(r["runs"] for r in b["depth"]["rows"]) == co["team_runs"]
+            assert sum(r["ref"] for r in b["deepest"]["shares"]) == pytest.approx(100.0, abs=0.1)
+            assert sum(r["runs"] for r in b["deepest"]["shares"]) == co["team_runs"]
             u = b["usual"]
             prev = -1
             for r in u["rows"]:    # the line runs while the usual score keeps rising
@@ -1568,11 +1575,11 @@ def test_a_page_asked_for_by_its_team_never_opens_on_a_competition_it_did_not_pl
 
 def test_a_players_best_innings_spell_and_match_open_that_match(career):
     """Every match named anywhere opens its match page (14 November; found again 9 December on the Player page's chart
-    lines): "Best innings", "Best spell" and "Best match" each carry the id of the match they name, one the player
+    lines): "Best innings", "Best of these" (their last five spells) and "Best match" each carry the id of the match they name, one the player
     played in, on the day the line gives."""
     def found(x, out):
         if isinstance(x, dict):
-            if x.get("best_label") in ("Best innings", "Best spell", "Best match"):
+            if x.get("best_label") in ("Best innings", "Best of these", "Best match"):
                 out.append(x)
             for v in x.values():
                 found(v, out)
@@ -1588,7 +1595,7 @@ def test_a_players_best_innings_spell_and_match_open_that_match(career):
             played = set(career.batting[career.batting.player == p].match_id) | set(career.bowling[career.bowling.player == p].match_id)
             assert mid in played and f"{m.date[mid]:%d %b %Y}" in y["best"], (p, y["best_label"], y["best"])
             seen.add(y["best_label"])
-    assert seen == {"Best innings", "Best spell", "Best match"}
+    assert seen == {"Best innings", "Best of these", "Best match"}
 
 
 def test_team_v_team_where_every_meeting_was_washed_out_says_so():

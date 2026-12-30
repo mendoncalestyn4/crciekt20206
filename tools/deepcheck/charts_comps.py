@@ -205,9 +205,6 @@ def league(look, got):
             look.eq(f"{t} moved", q["Move"], "new" if was is None else f"▲{was - pos}" if was > pos else f"▼{pos - was}" if was < pos else "▬")
 
 
-ROUNDS = ["Plate Final", "Quarter-final", "Qualifier 1", "Eliminator", "Qualifier 2", "Semi-final", "Final"]
-
-
 def said(m, team) -> str:
     """A side's innings as a card of the site says them: "151/2", "204 & 87/3d", all out without the wickets."""
     return " & ".join(f"{x.runs:,}" if x.all_out else f"{x.runs:,}/{x.wkts}{'d' if x.declared else ''}" for x in m.inns if x.team == team) or "–"
@@ -224,41 +221,6 @@ def by_the_rule(m) -> bool:
     """Whether the margin on the card isn't the difference of the two totals."""
     a, b = m.inns[0], m.inns[-1]
     return len(m.inns) == 2 and m.margin != (a.runs - b.runs if m.winner == a.team else b.runs - a.runs)
-
-
-@check("Competitions: the knock-outs and the champion", "comps", "")
-def knockouts(look, got):
-    ms = here(look, got)
-    if not ms or got.get("tab") == "Tournament":
-        return
-    ko = [m for m in ms if m.knockout]
-    k = got.get("knockouts")
-    look.eq("there are knock-outs", bool(k), bool(ko))
-    if not k or not ko:
-        return
-    look.eq("the rounds in their order", [r["round"] for r in k["rounds"]], sorted({m.stage for m in ko}, key=lambda s: ROUNDS.index(s) if s in ROUNDS else 99))
-    for r in k["rounds"]:
-        g = [m for m in ko if m.stage == r["round"]]
-        look.eq(f"{r['round']}: the matches", sorted(c["id"] for c in r["cards"]), sorted(m.id for m in g))
-        for c in r["cards"]:
-            m = look.t.by_id[c["id"]]
-            look.eq(f"{m.id} the sides and scores", [(t["team"], t["score"]) for t in c["teams"]], [(t, said(m, t)) for t in m.teams])
-            look.eq(f"{m.id} the day and the result", (c["date"], c["result"]), (f"{m.date:%d %b %Y}", told(m)))
-            through = m.winner or m.tiebreak
-            if through:
-                look.eq(f"{m.id} who went through", [t["team"] for t in c["teams"] if t["won"]], [through])
-            else:                      # (nobody won it on the card: the one that plays on, or nobody)
-                on = {t for x in ko if ROUNDS.index(x.stage) > ROUNDS.index(m.stage) for t in x.teams} if m.stage in ROUNDS else set()
-                look.eq(f"{m.id} who went through, with no winner", all(t["team"] in on for t in c["teams"] if t["won"]), True)
-    final = [m for m in ko if m.stage == "Final"]
-    want = ""
-    if len(final) == 1:
-        f = final[0]
-        if f.winner or f.tiebreak:
-            want = f"🏆 {f.winner or f.tiebreak} · {got['event']} {got['season']} champions"
-        elif f.format == "Test" and f.how in ("draw", "tie"):
-            want = f"🏆 {f.home} and {f.away} share the {got['event']} {got['season']} title"
-    look.eq("the champion", k["champion"], want)
 
 
 @check("Competitions: the title race", "comps", "")

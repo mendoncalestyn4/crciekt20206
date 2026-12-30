@@ -19,6 +19,9 @@ from ccstats.bygroup import at_matches
 from ccstats.stats import counted, ordinal, poss, win_pct
 
 from . import bowlerlook as BWL
+from . import cuplook as CUPL
+from . import deepbat as DBT
+from . import oppolook as OPL
 from . import playerlook as PLK
 from . import ranklook as RL
 from . import seasonboards as SB
@@ -39,7 +42,7 @@ def _m(r: dict) -> dict:
     return dict(id=r["id"], opp=r["opp"], o=r["outcome"], section=r["section"], date=r["date"])
 
 
-def side(career, ticked: list[str], team: str, season: str, mine: list[str], sched: list | None = None) -> dict:
+def side(career, ticked: list[str], team: str, season: str, mine: list[str], sched: list | None = None, cup: str = "") -> dict:
     m = career.matches
     here = m[m.section.isin(set(ticked))]
     n = here.home.value_counts().add(here.away.value_counts(), fill_value=0)
@@ -67,6 +70,9 @@ def side(career, ticked: list[str], team: str, season: str, mine: list[str], sch
     out["pairs"] = _pairs(career, ticked, team, season if not every else next((s for s, a, b in zip(seasons, full, full[1:]) if a >= 0.7 * b), seasons[0]), seasons, where)
     # (everybody's matches, not only this side's: "the average side" is every side in the competition. Every season picked used to set it beside its own opponents: 25 December)
     out["steps"] = _steps(career, ticked, ids_of(career, ticked, "" if every else season), team, where)
+    out["ring"] = OPL.ring(career, OPL.parts_in(career, ids), team, where)                # 66L
+    out["given"] = DBT.given(career, ids, team, where)                                    # 71B
+    out["night"] = CUPL.night(career, ticked, team, None if every else set(ids), cup)     # 63C
     return SG.clean({k: v for k, v in out.items() if v is not None})
 
 
@@ -284,7 +290,7 @@ def pages(career, tab: str, ticked: list[str], q: dict, mine: list[str], sched: 
     """The two tabs, kept with the career."""
     key = tuple(ticked)
     if tab == "A side up close":
-        team, season = str(q.get("team", "")), str(q.get("season", ""))
-        return dict(side=kept(career, ("upclose_side", key, team, season, tuple(mine), repr(sched or [])), lambda: side(career, ticked, team, season, mine, sched)))
+        team, season, cup = str(q.get("team", "")), str(q.get("season", "")), str(q.get("cup", ""))
+        return dict(side=kept(career, ("upclose_side", key, team, season, cup, tuple(mine), repr(sched or [])), lambda: side(career, ticked, team, season, mine, sched, cup)))
     who = str(q.get("player", ""))
     return dict(up=kept(career, ("upclose_player", key, who, tuple(mine)), lambda: player(career, ticked, who, mine)))

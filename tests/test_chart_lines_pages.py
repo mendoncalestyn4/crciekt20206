@@ -82,9 +82,9 @@ def test_every_chart_on_the_other_pages_has_its_three_lines(every):
     assert not bad, bad[:20]
     # every kind of chart turned up somewhere
     ends = {w.rsplit("/", 1)[-1] for w in found}
-    for k in ("lines", "record_lines", "runs_lines", "host_lines", "honours", "win", "wickets", "race", "mvp", "fight", "ladders", "board",
-              "depth", "stands", "streaks", "venues", "calendar", "tape", "bat_first", "duel", "boards", "best", "sum", "talk", "how_out",
-              "where", "contribution", "idcard", "bars", "discipline", "strength"):
+    for k in ("lines", "record_lines", "runs_lines", "host_lines", "honours", "win", "wickets", "race", "three", "fight", "ladders", "board",
+              "order", "fail", "deepest", "free", "stands", "streaks", "venues", "calendar", "tape", "bat_first", "duel", "boards", "best", "sum", "talk", "ways", "aims", "rings", "made",
+              "where", "contribution", "idcard", "bars", "strength"):
         assert k in ends, (k, sorted(ends))
 
 
@@ -144,6 +144,6 @@ def test_teams_top_scorers_counted_again(career):
     runs = bat.groupby("player").runs.sum().sort_values(ascending=False)
     assert f"{runs.iloc[0]:,} runs" in d["honours"]["best"]
     assert d["honours"]["best"].split(",")[0] in set(runs[runs == runs.iloc[0]].index)
-    # discipline: your team against everyone, the fewest extras a match first
-    if d.get("discipline"):
-        assert "a match" in d["discipline"]["best"]
+    # free runs given away: every side, the fewest first
+    if d.get("free") and d["free"]["rows"]:
+        assert "a match" in d["free"]["best"] and [r["value"] for r in d["free"]["rows"]] == sorted(r["value"] for r in d["free"]["rows"])

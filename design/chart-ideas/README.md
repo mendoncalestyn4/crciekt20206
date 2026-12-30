@@ -201,5 +201,10 @@ Built so far: 57C, 57A, 58A, 58D (`server/seasonboards.py`, `web/src/kit/seasonb
 59B, 59D, 67A, 67B, 67C, 68A, 68C, 73B, 73D (`server/ranklook.py`, `web/src/kit/ranklook.tsx`; the numbers: `charts_marks.py`, `charts_rest.py`, `charts_picks30.py`).
 60B (Teams → Season), 60D (My team) (`server/leaguelook.py`, `web/src/kit/leaguelook.tsx`; the numbers: `the_table` in `charts_rest.py`).
 61E, 61F, 62A, 70A (player page, Bowling), 61G, 61H, 62D, 70B (Insights → A player up close, which has the bowlers now) (`ccstats/bowlerlook.py`, `server/bowlerlook.py`, `web/src/kit/bowlerlook.tsx`; the numbers: `charts_picks30.py`).
+69E, 69F, 69G, 71A (Teams → Overview), 71B (Insights → A side up close) (`ccstats/deepbat.py`, `server/deepbat.py`, `web/src/kit/deepbat.tsx`; the numbers: `charts_deepbat.py`).
+63A (Seasons → Competitions), 63C (Insights → A side up close) (`server/cuplook.py`, `web/src/kit/cuplook.tsx`), 64A, 64B (Seasons → Season review) (`server/mvplook.py`, `web/src/kit/mvplook.tsx`), 81A (Seasons → Competitions, One series: `SeriesTV` in `kit/teamcharts.tsx`, the board My team has) (the numbers: `charts_cups.py`, `charts_left.py`).
+65A, 65B, 66K (Teams → Preview, About them), 66H, 66I (Preview, Match plan), 66L (Insights → A side up close) (`ccstats/oppolook.py`, `server/oppolook.py`, `web/src/kit/oppolook.tsx`; the numbers: `charts_oppo.py`).
 
-**Next: 69E to G, 71A and B (team page) · 63A, 63C, 64A, 64B, 81A · 65A, 65B, 66K, 66L, 66H, 66I · 74A, 74C, 78E, 82E, 83B, 83D · 72A, 75E, 76E, 76H, 77A, 77D, 79B, 79C, 80A, 80D · 56F and 56G · the icons, Set 3.
+Next: 74A, 74C, 78E, 82E, 83B, 83D · 72A, 75E, 76E, 76H, 77A, 77D, 79B, 79C, 80A, 80D · 56F and 56G · the icons, Set 3.
+
+At the end (the owner, 30 December: "Do check with the real logo and new caught emojis and stuff in the end please"): with the Set 3 icons in, every new chart and every page is looked at again, with the real team logos.

@@ -92,18 +92,6 @@ def beside(look, got):
         if n and n[3] and not level:
             look.eq("the sentence: how many off", float(n[3]), abs(won - due), by=0.07)
             look.eq("the sentence: which way", n[4], "more" if won > due else "fewer")
-    d = b.get("discipline")
-    if d and d.get("rows") and len(secs) == 1:
-        t = everywhere(look.t, got["page"]) if d.get("every") else look.t
-        given = {q: per(sum(i.extras or 0 for m in g for i in m.inns if i.team != q), len(g)) for q in sides_in(t, secs[0])
-                 for g in [[m for m in t.pick(section=secs[0]) if q in m.teams and any(i.team != q for i in m.inns)]] if g}          # (of the matches they bowled in)
-        order = sorted(given.items(), key=lambda q: q[1])
-        g = re.match(r"(.+?), ([\d.]+) a match", d["best"])
-        look.text("fewest extras", g[2] if g else "?", order[0][1], 1)
-        g = re.search(rf"{re.escape(team)} (\d+)\w\w, ([\d.]+) a match$", d["best"])
-        if g and team in given:
-            look.eq("our place for extras", int(g[1]), 1 + sum(v < given[team] - 1e-9 for v in given.values()))
-            look.text("our extras", g[2], given[team], 1)
 
 
 @check("Squad: why each of the best eleven is in it", "pages teams", "/api/team")

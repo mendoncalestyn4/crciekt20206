@@ -29,6 +29,10 @@ export function wide(words: string, px: number, weight = 600, face = "Inter"): n
   if (document.fonts?.check?.(`${weight} ${px}px '${face}'`) ?? true) kept.set(key, w);
   return w;
 }
+/** How wide a name is at `px` in the names' own letters, with the spacing names have (styles.css, .pn). */
+export const nameWide = (t: string, px: number) => wide(t.toUpperCase(), px, 400, "Bebas Neue") + (t.length * 0.045 + (t.split(" ").length - 1) * 0.08) * px;
+/** The room the longest of these names needs at `px`; `most` at the widest. */
+export const nameRoom = (names: string[], px: number, most: number) => Math.min(most, Math.ceil(Math.max(0, ...names.map((t) => nameWide(t, px)))) + 5);
 export const numWide = (words: string, px: number) => wide(words, px, 700, NUMF);
 
 /** A name on as many lines as it takes to stand in `most` pixels, broken between its words, never inside one ("Durban's Super Gia / nts" until 25 December). */

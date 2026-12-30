@@ -3,7 +3,7 @@
 // A player up close. Every number and word comes from the server (server/bowlerlook.py).
 import { useState, type ReactNode } from "react";
 import type { BowlKindsT, BowlNowT, BowlReachT, BowlSeasonsT, BowlSeriesT, BowlWaysT, BowlWhoseT } from "../api";
-import { ab, day, dayY, plural } from "../format";
+import { ab, day, dayY, fx as printed, plural, rnd as nearest } from "../format";
 import { T } from "../shell/names";
 import { Logo, MatchLink } from "./base";
 import { useInks } from "./boards";
@@ -12,7 +12,7 @@ import { WayPic, wayOf } from "./howout";
 import { wide } from "./measure";
 import { Disc } from "./teamlook";
 
-const fx = (v: number | null, d = 1) => (v == null ? "–" : v.toFixed(d)), rnd = (v: number) => (v > 0 && v < 1 ? v.toFixed(1) : String(Math.round(v)));
+const fx = (v: number | null, d = 1) => (v == null ? "–" : printed(v, d)), rnd = (v: number) => (v > 0 && v < 1 ? printed(v, 1) : String(nearest(v)));      // (halves as the server's sentences write them)
 const Balls = ({ n, px, gold, max = 10 }: { n: number; px: number; gold?: boolean; max?: number }) => <>{Array.from({ length: Math.min(n, max) }, (_, i) => <i key={i} className={`bll${gold ? " g_" : ""}`} style={{ width: px, height: px }} />)}</>;
 /** A long list that starts with its latest: [the ones shown, their button]. */
 function useLatest<R>(rows: R[], n: number, what: string): [R[], ReactNode] {
@@ -82,7 +82,7 @@ export function BowlAgainst({ s }: { s: BowlSeasonsT }) {
   return (
     <div data-chart className="bwa">{s.rows.map((r) => <div key={r.season} className="bwa-r"><div><b className="pn">{r.season}</b><small>{plural(r.wickets, "wicket")}</small></div>
       <div className="bwa-b"><i className={!r.off ? "" : r.off < 0 ? "up_" : "dn_"} style={{ width: `${(100 * r.average!) / most}%` }}><b>{fx(r.average)}</b></i><i className="us_" style={{ width: `${(100 * r.usual!) / most}%` }}><b>{fx(r.usual)}</b></i></div>
-      <div className="bwa-o"><b className={`nm ${!r.off ? "" : r.off < 0 ? "up_" : "dn_"}`}>{!r.off ? "level" : r.off >= 150 ? `${(r.off / 100 + 1).toFixed(1)}×` : `${r.off > 0 ? "+" : "−"}${Math.abs(r.off)}%`}</b><small>a wicket</small></div></div>)}</div>
+      <div className="bwa-o"><b className={`nm ${!r.off ? "" : r.off < 0 ? "up_" : "dn_"}`}>{!r.off ? "level" : r.off >= 150 ? `${printed(r.off / 100 + 1, 1)}×` : `${r.off > 0 ? "+" : "−"}${Math.abs(r.off)}%`}</b><small>a wicket</small></div></div>)}</div>
   );
 }
 

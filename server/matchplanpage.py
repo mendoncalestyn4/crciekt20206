@@ -17,6 +17,7 @@ from ccstats import whatfor as WF
 from ccstats import worth as WO
 from ccstats.stats import counted, often, ordinal, poss
 
+from . import oppolook as OPL
 from . import round9 as R9
 from . import styleguide as SG
 from .cache import aim_fits, kept
@@ -173,6 +174,9 @@ def match_plan(career, ids, me, opp, where_note, mu, cur) -> dict:
                           f", settled ({MP.SETTLE_INNS} innings of the usual added). Key: the better half; weakest: those "
                           "below the usual. Usually out: how most of their dismissals came."))
     part("key_batters", key_batters)
+    parts_ = OPL.parts_in(career, ids)
+    part("three", lambda: OPL.three(career, parts_, opp, me or ""))         # 66H and 66I: the owner's picks of 30 December
+    part("made", lambda: OPL.made(career, parts_, opp))
 
     # ---- 5. their usual totals
     def their_totals():

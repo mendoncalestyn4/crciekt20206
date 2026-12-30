@@ -11,6 +11,9 @@ import { Drop, Explain, Formats, Missing, Num, Pick, Tile, three } from "../kit/
 import { PName } from "../kit/base";
 import { LandmarkRoads, MonthPiles } from "../kit/insightcharts";
 import { Chased, Families, HomeBoards, HomeSides, OwnHome, ParBoards, PitchWear, ThenNow, ThreeAnswers, ThreeTotals, TrendWall, WinsGrid } from "../kit/insightlook";
+import { CupNight } from "../kit/cuplook";
+import { RunRing } from "../kit/oppolook";
+import { GivenGot } from "../kit/deepbat";
 import { ArcLines, HomeBars, Quadrant } from "../kit/insights";
 import { ChaseBars, Handbook, Slumps } from "../kit/round9";
 import { BatFirstSides, StrengthPanel } from "../kit/season";
@@ -38,7 +41,7 @@ export function InsightsHead({ on, crumb }: { on: number; crumb: string }) {
   return <Head title="Insights" crumb={crumb} chips={INSIGHT_PAGES.map((p) => p.label)} on={on} onChip={(i) => go(`${INSIGHT_PAGES[i]!.to}${keep}`)} />;
 }
 
-const KEYS = ["tab", "section", "season", "team", "score", "target", "now", "down", "left", "min", "formats", "what", "order", "player"];
+const KEYS = ["tab", "section", "season", "team", "score", "target", "now", "down", "left", "min", "formats", "what", "order", "player", "cup"];
 
 /** A number typed into the page: sent once you stop typing (or press Enter), so a three-figure score isn't asked for
  *  three times on the way. */
@@ -72,7 +75,7 @@ export function Insights() {
     if (changes.section) remember({ section: changes.section });
     const next: Record<string, string> = { ...want, ...changes };
     if ("section" in changes) Object.assign(next, { season: "", score: "", target: "", now: "", left: "" });
-    if ("tab" in changes) Object.assign(next, { season: "", score: "", target: "", now: "", down: "", left: "", min: "", formats: "", what: "", order: "", player: "" });
+    if ("tab" in changes) Object.assign(next, { season: "", score: "", target: "", now: "", down: "", left: "", min: "", formats: "", what: "", order: "", player: "", cup: "" });
     if (nation) next.nation = nation;
     go(`/insights?${new URLSearchParams(Object.entries(next).filter(([, v]) => v)).toString()}`);
   };
@@ -285,14 +288,14 @@ export function Insights() {
 
 type Setter = (changes: Record<string, string>) => void;
 /** A side up close: what follows a win and a defeat, who wins the matches, the place season by season, this season against last, and what each place
- *  in the order gives (17B, 17D, 19C, 20D, 21H, 22E: the owner's picks of 23 December for analysis). */
+ *  in the order gives (17B, 17D, 19C, 20D, 21H, 22E: the owner's picks of 23 December for analysis), and the free runs given and got (71B). */
 function SideUpClose({ d, comp, set }: { d: InsightsPage; comp: ReactNode; set: Setter }) {
   const s = d.side!;
   return <>
     <Tile span={12} className="pickbar"><div className="drops">
       {comp}
-      <Pick label="Team" value={s.team} options={s.teams} set={(v) => set({ team: v, season: "" })} />
-      <Pick label="Season" value={s.season} options={[{ v: "all", label: "All seasons" }, ...s.seasons]} set={(v) => set({ season: v })} />
+      <Pick label="Team" value={s.team} options={s.teams} set={(v) => set({ team: v, season: "", cup: "" })} />
+      <Pick label="Season" value={s.season} options={[{ v: "all", label: "All seasons" }, ...s.seasons]} set={(v) => set({ season: v, cup: "" })} />
     </div></Tile>
     {s.balls && <Tile span={12} title="The season, match by match" right={`${s.team}, ${s.where}`} note={NI.balls(d)}>
       <EveryBall b={s.balls} /><div className="plain">{s.balls.tell}</div><Explain {...three(s.balls)} /></Tile>}
@@ -313,6 +316,13 @@ function SideUpClose({ d, comp, set }: { d: InsightsPage; comp: ReactNode; set: 
       <SeasonPairs p={s.pairs} /><div className="plain"><T>{s.pairs.tell}</T></div><Explain {...three(s.pairs)} /></Tile>}
     {s.steps && <Tile span={12} title="Batting depth: the eleven steps" right={`${s.team}, ${s.where}`} note={NI.steps(d)}>
       <ElevenSteps s={s.steps} /><div className="plain">{s.steps.tell}</div><Explain {...three(s.steps)} /></Tile>}
+    {s.ring && <Tile span={12} title="Where the runs come from, man by man" right={`${s.team}, ${s.where}`} note={NI.ring(d)}>
+      <RunRing d={s.ring} /><div className="plain"><T>{s.ring.tell}</T></div><Explain {...three(s.ring)} /></Tile>}
+    {s.given && <Tile span={12} title="Given and got" right="wides and no-balls, game by game" note={NI.given(d)}>
+      <GivenGot d={s.given} several={(d.ticked?.length ?? 1) > 1} /><div className="plain">{s.given.tell}</div><Explain {...three(s.given)} /></Tile>}
+    {s.night && <Tile span={12} title="Knockout night, game by game" right={`${s.night.event} ${s.night.season}`} note={NI.night(d)}>
+      {s.night.cups.length > 1 && <div className="drops"><Pick label="Cup" value={s.night.cup} options={s.night.cups} set={(v) => set({ cup: v })} /></div>}
+      <CupNight d={s.night} team={s.team} /><div className="plain"><T>{s.night.tell}</T></div><Explain {...three(s.night)} /></Tile>}
   </>;
 }
 

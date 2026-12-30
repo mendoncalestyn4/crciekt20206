@@ -104,7 +104,7 @@ def ways(career, secs, player: str, ids) -> dict | None:
     top = max(rows, key=lambda r: r["n"])
     far = sorted((r for r in rows if r["state"] != "same" and r["way"] in WORD), key=lambda r: (r["state"].startswith("bit"), -abs(r["share"] - r["usual"])))
     more = next((r for r in far if r["state"].endswith("more")), None)
-    advice = {"caught": "They live off catches: give them slips and a full ring.", "bowled": "They hit the stumps: a straight field, and attack.", "lbw": "They hit the pads: a straight field, and attack.",
+    advice = {"caught": "They get batters to hit it in the air: give them slips and a full ring.", "bowled": "They hit the stumps: a straight field, and attack.", "lbw": "They hit the pads: a straight field, and attack.",
               "stumped": "They beat batters down the pitch: keep the wicketkeeper up."}
     big = more or (far[0] if far else None)
     fact = "" if big is None else f"{'More' if big is more else 'Fewer'} {WORD[big['way']]} than usual: {pct(big['share'])}, where {pct(big['usual'])} is usual"

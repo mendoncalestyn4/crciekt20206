@@ -3,6 +3,7 @@
 import type { ReactNode } from "react";
 import type { AnalyticsPage, ArcTable, InsightsPage, NGrid } from "../api";
 import { chartNote, gridNote, POINTS, poss } from "./common";
+import { plural } from "../format";
 
 const extraOf = (t?: { note?: string } | null) => (t?.note ? <p>{t.note}</p> : null);
 const LEFT_OUT = "No-results and games shortened by rain are left out (a rain-shortened first innings wasn't made over the full overs).";
@@ -68,6 +69,14 @@ export const pairs = (d: InsightsPage): ReactNode => chartNote(d.side?.pairs, <>
 
 export const steps = (d: InsightsPage): ReactNode => chartNote(d.side?.steps, <>All {poss(d.side?.team)} runs off the bat, split by the place in the order they came from. The dashed step is the average side's share from the same place{(d.ticked?.length ?? 1) > 1 ? ", worked out in each competition and added up by the runs this side made there" : ""}. Green when it's more than the
   average side gets there, red when it's less: green in one place has to mean red in another, as the eleven add up to 100%. The three panels add the places up.</>);
+
+export const given = (d: InsightsPage): ReactNode => d.side?.given && <><p>A free run is a wide or a no-ball. On the left, in red, those {poss(d.side.team)} bowlers gave away in each match; on the right, in green, those they were given. Byes and leg byes
+  aren't the bowlers', so they aren't here.</p><p>All together: {d.side.given.gave} given away, {d.side.given.got} got, in {plural(d.side.given.rows.length, "match")}.</p></>;
+export const ring = (d: InsightsPage): ReactNode => chartNote(d.side?.ring, <>Every run off the bat for {d.side?.team} in {d.side?.where}, a slice for each batter. A batter's group is the part of the order they've batted in most often (1 to 3, 4 to 7, 8 to 11), so all their runs are
+  in one slice. Those left out of the lists are in “more”, and every slice says who it is when you point at it.</>);
+export const night = (d: InsightsPage): ReactNode => d.side?.night && <><p>Every knockout game of the cup picked, the earliest first. The bars are the runs both sides made (in a Test or first-class game over both innings), all on one scale, and the side that went through is lit.</p>
+  <p>The best with the bat is the highest score in one innings of that game, the best with the ball the most wickets in one innings' spell (the fewest runs when level), from either side. Balls left are counted in a full one-day or T20 chase, never in one shortened by rain.</p>
+  <p>Without a cup picked it's the latest one {d.side.team} played a knockout game in.</p></>;
 
 export const plan = (d: InsightsPage): ReactNode => chartNote(d.up?.plan as never, <>An innings has three stages: new at the crease (before 10), getting set (to 50; 30 in the T20s) and well set. For each one: how often they get there, how often they're out in it, and the way out that works on them more than it does on other top-order batters. “Real” is a
   way that comes up more often than luck would make it; the rest could be chance.</>);

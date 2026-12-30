@@ -5,7 +5,8 @@
 import type { ReactNode } from "react";
 import { Link } from "react-router";
 import type { LastTime, NGrid, Outcome, PlanWhere, PreviewPage } from "../api";
-import { Lamps, Logo, Luck, Missing, PName, Tile } from "../kit/base";
+import { Explain, Lamps, Logo, Luck, Missing, PName, three, Tile } from "../kit/base";
+import { MadeHow, StopThree } from "../kit/oppolook";
 import { NewFaces } from "../kit/round9";
 import { Grid, Md } from "../kit/teams";
 import { T } from "../shell/names";
@@ -86,6 +87,11 @@ export function MatchPlan({ d, w, setWhere, keep, aim, toTab }: {
         <div className="k3" style={{ marginTop: 12 }}>Their weakest</div>
         {b.key_batters.weak ? <Grid t={b.key_batters.weak} keep={keep} /> : <div className="plain">None of their top 6 is below the usual batter here.</div>}
         <div className="note">{b.key_batters.note}</div></>}</Tile>
+
+    {(b.three || m.three) && <Tile span={6} title="Stop these three" right={d.opp} note={b.three ? NP.stop(b) : undefined}>
+      {b.three ? <><StopThree d={b.three} me={me} /><div className="plain"><T>{b.three.tell}</T></div><Explain {...three(b.three)} /></> : <Missing why={m.three} />}</Tile>}
+    {(b.made || m.made) && <Tile span={6} title="In sixes, fours or running?" right={d.opp} note={b.made ? NP.made(b) : undefined}>
+      {b.made ? <><MadeHow d={b.made} opp={d.opp} /><div className="plain"><T>{b.made.tell}</T></div><Explain {...three(b.made)} /></> : <Missing why={m.made} />}</Tile>}
 
     {/* 5. their usual totals, 6. the average where the match is */}
     <Tile span={6} title={<Titled team={d.opp} text={`${d.opp}: their usual totals`} />} note={b.their_totals?.note ? <p>{b.their_totals.note}</p> : undefined}>

@@ -64,19 +64,19 @@ def test_sides_as_good_as_each_other_read_level_whatever_mix_they_play():
     for team in ("A", "B", "C"):
         d = TPG.page(c, "T20Is|Tests", "", team, "", "Overview")
         body = d["body"]
-        disc = body["discipline"]
-        assert disc["share"] and {round(r["extras"], 6) for r in disc["rows"]} == {100.0} and {r["place"] for r in disc["rows"]} == {1}, disc
+        disc = body["free"]
+        assert not disc["one"] and {round(r["value"], 6) for r in disc["rows"]} == {100.0} and {r["place"] for r in disc["rows"]} == {1}, disc
         t = body["every_team"]
         at = [t["cols"].index(x) for x in ("Runs/wkt", "Conceded/wkt", "Run rate", "Econ")]
         assert {r[i] for r in t["rows"] for i in at} == {"0%"} and "same competitions" in t["note"], t["rows"]
     # one format by itself: the plain figures
     d = TPG.page(c, "Tests", "", "A", "", "Overview")
     body = d["body"]
-    assert not body["discipline"]["share"] and {r["extras"] for r in body["discipline"]["rows"]} == {40.0}          # (two innings of 20 a match)
+    assert body["free"]["one"] and {r["value"] for r in body["free"]["rows"]} == {40.0}          # (two innings of 20 a match)
 
 
-def test_your_side_is_always_among_the_twelve():
-    """Fourteen sides, the last of them the one that gives most away: its own page's list of twelve has it, with its place."""
+def test_your_side_is_always_on_the_list():
+    """Fourteen sides, the last of them the one that gives most away: its own page's list has it, with its place."""
     b, sides, n = Book(), [f"Side {k:02d}" for k in range(1, 15)], 0
     for gap in (1, 3, 5):
         for k, x in enumerate(sides):
@@ -90,8 +90,8 @@ def test_your_side_is_always_among_the_twelve():
     c.innings["extras"] = c.innings["wides"] = c.innings.opposition.str[-2:].astype(int)
     table = E.discipline(c, list(c.matches.match_id))
     assert len(table) == 14 and table.team.iloc[-1] == "Side 14"
-    rows = TPG.page(c, "T20 Blast", "", "Side 14", "", "Overview")["body"]["discipline"]["rows"]
-    assert len(rows) == 12 and rows[-1]["team"] == "Side 14" and rows[-1]["place"] == 14, rows
+    rows = TPG.page(c, "T20 Blast", "", "Side 14", "", "Overview")["body"]["free"]["rows"]
+    assert len(rows) == 14 and rows[-1]["team"] == "Side 14" and rows[-1]["place"] == 14 and rows[-1]["mine"], rows          # (all of them are sent; the page starts with twelve, this side always one of them: kit/deepbat.tsx)
 
 
 # --------------------------------------------------------------------------- 6 · no stand of nobody

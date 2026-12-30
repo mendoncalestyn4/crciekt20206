@@ -174,12 +174,20 @@ export const trend = (b: Body): ReactNode => b.trend && <>
   <p>Here: {b.trend.line}</p>
 </>;
 
-export const howOut = (b: Body): ReactNode => chartNote(b.how_out,
-  <>Each way of getting out as a share of all their dismissals here (run-outs included, as the team's wicket fell); the number in the middle is how
-    many dismissals.</>);
+export const ways = (b: Body): ReactNode => chartNote(b.ways, <>Every wicket they've lost here, run-outs included, by the way it fell. The mark is what the usual side loses that way in the same competition (several formats together: each wicket
+  beside its own format's). The number on the right is the difference in 100 wickets: green or red only when it's more than luck would give, green for more of them.</>);
 
-export const depth = (b: Body): ReactNode => chartNote(b.depth,
-  <>Their runs here split by where in the order they came from (top order, middle order, tail), as shares of all their runs off the bat.</>);
+export const aims = (b: Body): ReactNode => chartNote(b.aims, <>Straight: bowled and lbw together come more often than the usual batter's, by 5 in 100 or more; in the air: caught does; the bigger of the two when both do. Each batter's own wickets are first mixed with ten
+  usual ones, so three out of four isn't a habit yet. Under 4 times out there's nothing to say.</>);
+
+export const rings = (b: Body): ReactNode => chartNote(b.rings, <>Their runs off the bat here (no extras), by the place each was made in: 1 to 3, 4 to 7, 8 to 11. The thin white ring is the same share for the usual side. A batter who moves up and down counts in each place for the runs
+  made there.</>);
+
+export const stop = (b: Body): ReactNode => chartNote(b.three, <>From the eleven of their last match here. The three are those with the most runs an innings, once three usual innings for the places they bat in are added to each, so one big score by somebody new doesn't put them here. The
+  share is of all the side's runs in the innings they batted in. “Has got them” names the bowler of your last eleven who has had them out here most. The others: all their innings here together.</>);
+
+export const made = (b: Body): ReactNode => chartNote(b.made, <>Every run of theirs here: six for a six, four for a four, the rest of the runs off the bat as run, and the extras. The usual side is all the sides in the same competition. Below, those of their last eleven with the
+  most runs in boundaries, with how many sixes and fours; on the right, how much of their own runs that is.</>);
 
 export const sbs = (b: Body): ReactNode => b.sbs && gridNote(<>The two sides' figures in this competition against everyone, measure by measure;
   ✓ marks the better side on each (lower is better for runs per wicket conceded and economy).</>, b.sbs, b.sbs.note ? <p>{b.sbs.note}</p> : null);

@@ -589,18 +589,6 @@ def crest(look, got):
         return
     b, team, secs = o
     ms = mine_in(look.t, secs, team)
-    d = b.get("depth")
-    if d and d.get("rows"):
-        g = Counter()
-        for m in ms:
-            for x in m.inns:
-                for p in x.bat:
-                    if x.team == team and p.batted:
-                        g[0 if p.pos <= 3 else 1 if p.pos <= 7 else 2] += p.runs
-        whole = sum(g.values())
-        for i, r in enumerate(d["rows"]):
-            look.eq(f"depth {r['label']}", r["runs"], g[i])
-            look.eq(f"depth {r['label']} share", r["value"], per(g[i], whole, 100))
     s = b.get("streaks")
     if s and s.get("results"):
         look.eq("every match in the order played", [r["id"] for r in s["results"]], [m.id for m in ms])
@@ -622,13 +610,6 @@ def crest(look, got):
                 look.eq(f"{g['key']} by side, to expect", sum(q["expect"] for q in g["sides"]), g["expect"], 0.006 * len(g["sides"]) + 0.006)
             if g["by"]:
                 look.eq(f"{g['key']} by format", (sum(q["played"] for q in g["by"]), sum(q["won"] for q in g["by"])), (g["played"], g["won"]))
-    x = b.get("discipline")
-    if x and x.get("rows") and len(secs) == 1:
-        look.t = everywhere(look.t, got["page"])
-        sd = sides_in(look.t, secs[0])
-        for r in x["rows"]:
-            n = len([m for m in look.t.pick(section=secs[0], team=r["team"]) if any(i.opp == r["team"] for i in m.inns)])
-            look.eq(f"discipline {r['team']}", r["extras"], per(sd[r["team"]].c["extras"], n))
 
 
 # ------------------------------------------------------------------ the run
@@ -641,6 +622,7 @@ def every_check() -> dict:
     import charts_left  # noqa: F401
     import charts_elevens  # noqa: F401
     import charts_close  # noqa: F401
+    import charts_deepbat  # noqa: F401
     import charts_compare  # noqa: F401
     import charts_each  # noqa: F401
     import charts_fixtures  # noqa: F401
@@ -674,6 +656,8 @@ def every_check() -> dict:
     import charts_worth  # noqa: F401
     import charts_unread  # noqa: F401
     import charts_picks30  # noqa: F401
+    import charts_cups  # noqa: F401
+    import charts_oppo  # noqa: F401
     return CHECKS
 
 

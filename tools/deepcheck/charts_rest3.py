@@ -423,7 +423,7 @@ def halves(look, got):
             look.text(f"{tab} {key} {p} after", str(v), per(y[p][0], y[p][1]), 1)
 
 
-@check("Review: the international year", "pages", "/api/review")
+@check("Review: the international year", "comps pages", "/api/review")
 def the_year(look, got):
     y = (got.get("year") or {}).get("year") or {}
     if look.path != "/api/review" or not y.get("formats") or not (g := re.search(r"\b(\d{4})\b", y.get("title", ""))):

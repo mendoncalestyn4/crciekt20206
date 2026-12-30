@@ -36,7 +36,7 @@ def rest(look, got):
     carry(look, b.get("carry"), team, ms, mine, theirs)
     stands(look, b, team, mine)
     usual(look, b.get("usual"), team, mine, theirs, len(secs) == 1)
-    depth(look, b.get("depth"), team, secs, mine)
+    depth(look, (b.get("deepest") or {}).get("shares"), team, secs, mine)
 
 
 def carry(look, d, team, ms, mine, theirs):
@@ -153,7 +153,7 @@ def depth(look, d, team, secs, mine):
     if not d:
         return
     R = sum(q.runs for x in mine for q in x.bat)
-    for r, (label, a, z) in zip(d["rows"], BANDS):
+    for r, (label, a, z) in zip(d, BANDS):
         own = sum(q.runs for x in mine for q in x.bat if a <= q.pos <= z)
         look.eq(f"{label}: runs", (r["label"], r["runs"]), (label, own))
         look.eq(f"{label}: share", r["value"], per(own, R, 100), 0.0051)
@@ -167,39 +167,6 @@ def depth(look, d, team, secs, mine):
                             by[x.team][1] += q.runs
             sh = [v[0] / v[1] * 100 for v in by.values() if v[1]]
             look.eq(f"{label}: the average team", r["ref"], sum(sh) / len(sh), 0.0051)
-            look.eq(f"{label}: as it's said", r["note"], f"{own:,} run{'s' * (own != 1)} · average team {sum(sh) / len(sh):.0f}%") if abs(sum(sh) / len(sh) % 1 - 0.5) > 1e-6 else None
-
-
-@check("Team, Overview: extras given away", "pages teams", "")
-def extras(look, got):
-    o = overview(look, got)
-    d = o and o[0].get("discipline")
-    if not d or len(o[2]) != 1 or not d["rows"]:
-        return
-    if d["every"]:                    # (it says it goes by every game, wherever it was)
-        look.t = everywhere(look.t, got["page"])
-    by, kinds = defaultdict(list), defaultdict(Counter)
-    for m in look.t.pick(section=o[2][0]):
-        for s in m.teams:
-            if look.t.counts(m, s):
-                x = [x for x in m.inns if x.team != s]
-                if not x:          # (never bowled: no game to give extras away in)
-                    continue
-                by[s].append(sum(i.extras or 0 for i in x))
-                for i in x:
-                    kinds[s].update(i.parts or {})
-    rate = {s: sum(v) / len(v) for s, v in by.items()}
-    order = sorted(rate.values())
-    for r in d["rows"]:
-        s = r["player"]
-        look.eq(f"{s}: extras a match", r["extras"], rate[s], 0.0051)
-        look.eq(f"{s}: its place", r["place"], 1 + sum(v < rate[s] - 1e-9 for v in order))
-        g = re.match(r"wides ([\d.]+) · no-balls ([\d.]+) · byes ([\d.]+) · leg byes ([\d.]+) per match", r["note"])
-        if kinds[s] and g:
-            k = kinds[s]
-            for said, key in zip(g.groups(), ("w", "nb", "b", "lb")):
-                if key in k:
-                    look.eq(f"{s}: {key} a match", float(said), k[key] / len(by[s]), 0.0501)
 
 
 @check("Squad: innings by innings", "pages teams", "/api/team")

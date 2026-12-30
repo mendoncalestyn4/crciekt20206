@@ -5,7 +5,7 @@ import { useState, type ReactNode } from "react";
 import { useNavigate, useParams, useSearchParams } from "react-router";
 import { get, type Era, type GridT, type LeagueDays, type NGrid, type Outcome, type TeamBody, type TeamPage, type ThenNow, remember } from "../api";
 import { Cut, Explain, FormatTicks, Lamps, Logo, Missing, Num, Pick, three, Tile, type Short } from "../kit/base";
-import { LeaderBars, ShareRing } from "../kit/charts";
+import { Deepest, FreeRuns, ManByMan, TopThree } from "../kit/deepbat";
 import { BatOrBall, XRayTile } from "../kit/round9";
 import { Streaks } from "../kit/season";
 import { AllShares, AverageFight, EveryFormat, IdentityCard, MoreOrLess, numberWord, SevenLadders, Shelves, StandByStand, StrongWeak, WaysByFormat, WinsExpected, WorstDefeat } from "../kit/sidelook";
@@ -15,7 +15,7 @@ import { TableByDay } from "../kit/leaguelook";
 import { Grid } from "../kit/teams";
 import { TossRows } from "../kit/versuslook";
 import { WhereMap } from "../kit/wheremap";
-import { f0, NO_MATCHES, plural, rnd, fx } from "../format";
+import { NO_MATCHES, plural } from "../format";
 import { useReady } from "../ready";
 import { Head, useShell } from "../shell/Shell";
 import { T } from "../shell/names";
@@ -157,11 +157,15 @@ function Body({ tab, b, team, keep, race, scope }: { tab: string; b: TeamBody; t
     <Tile span={12} title="The innings, stand by stand" right={`${team} against the usual side`} note={b.stands?.rows.length ? NT.innings(b.stands, team) : undefined}>
       {b.stands?.rows.length ? <><StandByStand s={b.stands} team={team} />{b.stands.tell && <div className="plain">{b.stands.tell}</div>}<Explain {...three(b.stands)} /></>
         : m.stands ? <Missing why={m.stands} /> : <div className="plain">No partnerships yet.</div>}</Tile>
-    <Tile span={6} title="Batting depth" right="share of the runs" note={chartNote(b.depth, <>The team's runs split by where in the order they came from (the top order, the middle order and the tail, 8–11), as shares of all their runs, against the average team here (the line under the ring).</>)}>
-      {b.depth ? <><ShareRing rows={b.depth.rows} count={(r) => r.runs ?? 0} centre={f0(b.depth.rows.reduce((a, r) => a + (r.runs ?? 0), 0))} sub="runs" />
-        <div className="note">The average team here: {b.depth.rows.map((r) => `${r.label.toLowerCase()} ${rnd(r.ref ?? 0)}%`).join(", ")}.</div>
-        {b.depth.best && <Explain {...three(b.depth)} />}</>
-        : m.depth ? <Missing why={m.depth} /> : <div className="plain">No runs yet.</div>}</Tile>
+    <Tile span={6} title="How deep does it go?" right="man by man" note={b.order ? NT.order(b.order, team) : undefined}>
+      {b.order ? <><ManByMan d={b.order} /><div className="plain"><T>{b.order.tell}</T></div><Explain {...three(b.order)} /></>
+        : m.order ? <Missing why={m.order} /> : <div className="plain">No runs yet.</div>}</Tile>
+    <Tile span={6} title="When the top three fail" note={b.fail ? NT.fail(b.fail, team) : undefined}>
+      {b.fail ? <><TopThree d={b.fail} /><div className="plain">{b.fail.tell}</div><Explain {...three(b.fail)} /></>
+        : m.fail ? <Missing why={m.fail} /> : <div className="plain">No innings yet in a match that was won, lost or drawn.</div>}</Tile>
+    <Tile span={6} title="Whose batting goes deepest?" note={b.deepest ? NT.deepest(b.deepest, team) : undefined}>
+      {b.deepest ? <><Deepest d={b.deepest} /><div className="plain">{b.deepest.tell}</div><Explain {...three(b.deepest)} /></>
+        : m.deepest ? <Missing why={m.deepest} /> : <div className="plain">Too few innings yet to set the sides beside each other.</div>}</Tile>
     <GridTile g={b.collapses} title="Collapses" sub="4 or more wickets lost for 30 runs or fewer" none="No collapses. Nice." keep={keep} missing={m.collapses} />
     <GridTile g={b.big_stands} title="Big stands" sub="the team's biggest partnerships here (* not out)" none="No stands yet." keep={keep} missing={m.big_stands} short={{ part: [7, 5] }} />
     <GridTile g={b.openers} title="Opening pairs" sub="the two players who opened, and their stands" none="No innings yet." keep={keep} missing={m.openers} />
@@ -181,12 +185,9 @@ function Body({ tab, b, team, keep, race, scope }: { tab: string; b: TeamBody; t
       {hp.styles && <Tile span={12} title="One side, a style for each format" right={`${team}, format by format`} note={NT.styles(hp, team)}><WaysByFormat d={hp} />{hp.styles.tell && <div className="plain">{hp.styles.tell}</div>}<Explain {...three(hp.styles)} /></Tile>}
       <Tile span={7} title="More or less than the others" right={hp.every ? "every game here" : scope} note={NT.bars(hp, team)}><MoreOrLess d={hp} team={team} /><Explain {...three(hp.bars)} /></Tile></>
       : b.how_they_play !== null && <Tile span={7} title={`How ${team} play`}>{m.how_they_play ? <Missing why={m.how_they_play} /> : <div className="plain">Only one side has played here yet.</div>}</Tile>}
-    {b.discipline !== null && <Tile span={5} title="Discipline" note={chartNote(b.discipline, b.discipline?.share ? <>Extras each team gives away (wides, no-balls, byes and leg-byes) against what the average side of the same competitions does: 100% is the usual, fewest first.</>
-      : <>Extras each team gives away per match (wides, no-balls, byes and leg-byes), fewest first.</>)}>
-      <div className="how" style={{ marginTop: -4 }}>{b.discipline?.share ? "Extras given away, as a share of the usual in the same formats, fewest first" : "Extras given away per match, fewest first"}{b.discipline?.every ? " · every game here" : ""}</div>
-      {b.discipline ? <><LeaderBars rows={b.discipline.rows} value="extras" mine={team} height={34 * b.discipline.rows.length + 16} noTeam nameSize={17} valSize={20}
-        fmt={(v) => (b.discipline?.share ? `${rnd(v)}%` : fx(v, 1))} label="Discipline" />{b.discipline.best && <Explain {...three(b.discipline)} />}</>
-        : <Missing why={m.discipline} />}</Tile>}
+    {(b.free || m.free) && <Tile span={5} title="Free runs given away" note={b.free ? NT.free(b.free, team) : undefined}>
+      {b.free ? <><FreeRuns d={b.free} /><div className="plain">{b.free.tell}</div>{b.free.rows.length > 0 && <Explain {...three(b.free)} />}</>
+        : <Missing why={m.free!} />}</Tile>}
     <GridTile g={b.every_team} title="Every team" span={12} keep={keep} missing={m.every_team} />
   </>;
   if (tab === "How they win") return <>

@@ -1,7 +1,7 @@
 // The chart pieces, exactly as on the approved mock-up (idea 4: idea 1's charts in idea 2's look), drawn from the
 // engine's numbers. Heights are the mock-up's with the approved 20% extra room for the bigger words.
 import { useLayoutEffect, useMemo, useRef, useState, type RefObject } from "react";
-import type { Banner, Bar, Elo, Form, Result, Strength } from "../api";
+import type { Banner, Elo, Form, Result, Strength } from "../api";
 import { ab, day, dayer, f0, fmtOf, ord, rnd, seriesWord, wonPct } from "../format";
 import { useTheme } from "../theme";
 import { EChart, type Option } from "./EChart";
@@ -341,9 +341,3 @@ export function StrengthDots({ rows, lanes, height = 360, who }: { rows: Strengt
   return <div ref={box}><EChart option={option} height={height} label="Against stronger and weaker sides" /></div>;
 }
 
-/** A share of a whole as a donut with its list (RingList), each slice in the site's share colours: `count` is what
- *  each slice is made of (runs, dismissals), `centre` the whole. */
-export function ShareRing({ rows, count, centre, sub }: { rows: Bar[]; count: (r: Bar) => number; centre: string; sub: string }) {
-  const t = useTheme(), pal = [t.led, t.warm, t.cream, t.win, t.blue, t.grey];
-  return <RingList items={rows.map((r, i) => [r.label, count(r), pal[i % pal.length]!] as [string, number, string])} centre={centre} sub={sub} />;
-}

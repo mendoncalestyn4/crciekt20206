@@ -19,10 +19,11 @@ from ccstats.stats import counted, games_of, kind_of, made_at, num, on_top, ordi
 from ccstats.competitions import section_rank
 
 from . import matchpage
+from . import mvplook as MVL
 from . import seasonlook as SNL
 from . import styleguide as SG
 from .cache import kept
-from .teampage import XI_HOW, called, fmt, pct, table
+from .teampage import XI_HOW, called, pct, table
 
 INTL = "International cricket"
 HONOURS_TABS = ["Honours board", "Trophy cabinets"]
@@ -222,28 +223,11 @@ def _mvp(career, section, season, how) -> dict:
         dots = bool(MV.counts_dots(career, section))
         how_ = how if dots else "impact"
         mvp = MV.season_mvp(career, section, _sval(career, season), how_)
-        res = dict(points=how_, choose=dots, table=None, bars=[], shows="", for_="", note="")
+        res = dict(points=how_, choose=dots, note="")
         if mvp.empty:
             res["none"] = "No players yet."
             return res
-        top = mvp.head(15)
-        res["table"] = table(["#", "Player", "Team", "Mat", "Batting", "Bowling", "Points", "Per match"],
-                             [[i, r.player, r.team, int(r.matches), fmt(r.batting, 0), fmt(r.bowling, 0),
-                               fmt(r.points, 0), fmt(r.per_match, 1)] for i, r in enumerate(top.itertuples(), start=1)],
-                             num={0, 3, 4, 5, 6, 7})
-        res["bars"] = [dict(player=r.player, team=r.team, value=round(float(r.points)),
-                            note=f"{counted(r.matches, 'match')} · batting {plain(r.batting, 0)}, bowling {plain(r.bowling, 0)}")
-                       for r in mvp.head(10).itertuples()]
-        a, b = mvp.iloc[0], mvp.iloc[1] if len(mvp) > 1 else None
-        best_pm = mvp[mvp.matches >= max(3, int(mvp.matches.max() * 0.5))].sort_values("per_match", ascending=False, kind="stable")
-        res["shows"] = (f"{SG.with_team(a.player, a.team)} leads on {counted(a.points, 'point')} from {counted(a.matches, 'match')}"
-                        + (f", {a.points - b.points:.0f} ahead of {b.player}" if b is not None else "")
-                        + (f". Best per match among regulars: {best_pm.iloc[0].player} on {best_pm.iloc[0].per_match:.1f}"
-                           if len(best_pm) else "") + ".")
-        res["for_"] = "One number for who mattered most this season, with bat and ball together."
-        res.update(is_="The top ten players by " + ("IPL MVP points" if how_ == "ipl" else "impact points") + " this season, "
-                       "bat and ball together.",
-                   best=SG.best_line(zip(mvp.player, mvp.points), fmt=lambda v: counted(v, "point")))
+        res.update(board=MVL.board(mvp, how_), three=MVL.three(mvp))                    # (64A and 64B: picked on 30 December)
         res["note"] = ("IPL MVP points, as the IPL counts them, without fielding: 3.5 a wicket, 1 a dot ball, 2.5 a four "
                        "and 3.5 a six (the IPL also gives 2.5 a catch and a stumping; no fielding is counted here)."
                        if how_ == "ipl" else

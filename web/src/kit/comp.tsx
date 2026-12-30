@@ -1,9 +1,6 @@
-// The Competitions page's own pieces: the title race (each side's chance after every match day) and the knockout
-// bracket (a column a round, a card a match, the side that went through lit).
+// The Competitions page's own piece: the title race (each side's chance after every match day).
 import { useMemo } from "react";
-import { Link } from "react-router";
-import { Logo } from "./base";
-import type { KoCard, OddsLine } from "../api";
+import type { OddsLine } from "../api";
 import { ab } from "../format";
 import { useTheme } from "../theme";
 import { alpha } from "./charts";
@@ -43,18 +40,4 @@ export function OddsRace({ lines, team, what, height = 380 }: { lines: OddsLine[
   }, [t, lines, team, what]);
   if (!lines.length) return null;
   return <EChart option={option} height={height} label="Title race" />;
-}
-
-export function Bracket({ rounds, keep }: { rounds: { round: string; cards: KoCard[] }[]; keep: string }) {
-  return (
-    <div className="ko">{rounds.map((r) => (
-      <div key={r.round} className="ko-col"><div className="ko-round">{r.round}</div>
-        <div className="ko-cards">{r.cards.map((c) => (
-          <Link key={c.id} className="ko-card" to={`/matches/${c.id}${keep}`}>
-            <div className="ko-date">{c.date}</div>
-            {c.teams.map((x) => <div key={x.team} className={`ko-team${x.won ? " win" : ""}`}><span className="row2" style={{ gap: 6 }}><Logo team={x.team} size={34} />{x.team}</span><b>{x.score}</b></div>)}
-            <div className="ko-res">{c.result}</div>
-          </Link>))}</div>
-      </div>))}</div>
-  );
 }

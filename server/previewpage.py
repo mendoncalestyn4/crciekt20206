@@ -29,10 +29,11 @@ from ccstats.competitions import with_stage
 from ccstats.stats import averaging, better_way, counted, kind_of, made_at, often, only_these, ordinal, poss, signed_num
 from ccstats.competitions import ordered as in_order
 
+from . import oppolook as OPL
 from . import round9 as R9
 from . import styleguide as SG
 from .cache import aim_fits, kept
-from .teampage import _n, first_of, fmt, pct, say, table
+from .teampage import _n, first_of, fmt, pct, table
 from ccstats.stats import num, on_usual
 
 INTL = "Internationals"
@@ -883,35 +884,10 @@ def about_them(career, ids, me, opp, where_note, mu, cur, last=False) -> dict:
         return dict(last=list(tr["last"]), line=line)
     part("trend", trend)
 
-    def how_out():
-        how = pv["how_out"]
-        if how.empty:
-            return None
-        n = pv["how_out_n"]
-        return dict(rows=[dict(label=say(h), value=float(v), n=int(n[h])) for h, v in how.items()], outs=int(n.sum()),
-                    is_="How their batters got out here, as a share of all their dismissals (run-outs included).",
-                    best_label="Most often", best=f"{say(how.index[0]).lower()}, {how.iloc[0]:.0f}% ({num(n[how.index[0]])})",
-                    shows=f"{how.iloc[0]:.0f}% of their dismissals are {say(how.index[0]).lower()}"
-                          + (f" and {how.iloc[1]:.0f}% {say(how.index[1]).lower()}" if len(how) > 1 else "") + ".",
-                    for_="How to get them out: a high bowled or lbw share means attacking the stumps works; a high caught "
-                         "share means set fields and wait for the mistake.")
-    part("how_out", how_out)
-
-    def depth():
-        dep = pv["depth"]
-        if not dep.runs.sum():
-            return None
-        out_ = dict(rows=[dict(label=g, value=s, note=counted(r, "run"), runs=int(r)) for g, s, r in zip(dep.group, dep.share, dep.runs)],
-                    shows="", for_="")
-        if len(dep):
-            d0 = dep.sort_values("share", ascending=False, kind="stable").iloc[0]
-            out_["shows"] = f"{d0.share:.0f}% of their runs come from the {d0.group.lower()} ({counted(d0.runs, 'run')})."
-            out_.update(is_="Their runs here by where they bat, as a share of all their runs.", best_label="Most runs from",
-                        best=f"the {d0.group.lower()}, {d0.share:.0f}% ({counted(d0.runs, 'run')})")
-            out_["for_"] = ("If most runs come from the top order, early wickets hurt them most; if the middle or tail score "
-                            "a lot, keep attacking after the top order is gone.")
-        return out_
-    part("depth", depth)
+    parts_ = OPL.parts_in(career, ids)
+    part("ways", lambda: OPL.ways(career, parts_, opp))                 # 65A and 65B, and 66K below: the owner's picks of 30 December
+    part("aims", lambda: OPL.aims(career, parts_, opp))
+    part("rings", lambda: OPL.rings(career, parts_, opp))
     return out
 
 

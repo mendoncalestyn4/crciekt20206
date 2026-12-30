@@ -182,7 +182,6 @@ def test_team_style(demo):
 def test_opponent_preview(demo):
     i = ids(demo)
     pv = E.opponent_preview(demo, i, "Mumbai Indians")
-    assert abs(pv["how_out"].sum() - 100) < 1e-9
     assert pv["innings"] == int(((demo.innings.team == "Mumbai Indians") & demo.innings.match_id.isin(i)).sum())
     assert len(pv["recent"]) == 5 and pv["batters"].runs.is_monotonic_decreasing
 

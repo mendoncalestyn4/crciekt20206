@@ -5,8 +5,8 @@ import { useQuery } from "@tanstack/react-query";
 import { Link, useNavigate, useSearchParams } from "react-router";
 import { get, type PosterT, type ReviewPage, type XiGrid } from "../api";
 import { Drop, Explain, Missing, Num, Pick, three, Tile } from "../kit/base";
-import { LeaderBars } from "../kit/charts";
 import { Grades } from "../kit/myteam";
+import { MvpBoard, MvpThree } from "../kit/mvplook";
 import { Cabinet } from "../kit/teamlook";
 import { Grid } from "../kit/teams";
 import { Poster } from "../kit/seasonlook";
@@ -14,6 +14,7 @@ import { Wrapped } from "../kit/wrapped";
 import { useReady } from "../ready";
 import { Head, useShell } from "../shell/Shell";
 import { T } from "../shell/names";
+import * as NC from "../notes/seasons";
 import { EXCITEMENT, GRADES, gridNote, poss } from "../notes/common";
 import { SEASON_PAGES } from "./Competitions";
 import { plural } from "../format";
@@ -110,14 +111,15 @@ export function Review() {
               <Grades card={r.card} /><div className="note">Grades against the average team this season: A well above, C about average, E well below.</div></Tile>)}
             <Tile span={12}><div className="note">Team of the Season, best matches and upsets use the same rules as the Teams, Matches and Player stories pages.</div></Tile>
           </>}
-          {mv && <Tile span={12} title={`🏅 Most valuable players${rv && !rv.complete ? " · so far" : ""}`}
+          {mv && <Tile span={12} title={`🏅 Most valuable players${rv && !rv.complete ? " · so far" : ""}`} note={mv.none ? undefined : NC.mvpBoard(d)}
             right={mv.choose ? <div className="itabs" style={{ margin: 0 }}>{([["impact", "Impact points"], ["ipl", "IPL MVP points"]] as const).map(([v, l]) => (
               <button key={v} className={mv.points === v ? "on" : ""} onClick={() => set({ points: v === "impact" ? "" : v })}>{l}</button>))}</div> : undefined}>
             {mv.none ? <Missing why={mv.none} /> : <>
-              {mv.table && <Grid t={mv.table} />}
-              {mv.bars.length > 0 && <div style={{ height: 14 }} />}{mv.bars.length > 0 && <LeaderBars rows={mv.bars} value="value" mine={mine} height={Math.max(220, mv.bars.length * 40)} label="Most valuable players" />}
-              {mv.best && <Explain {...three(mv)} />}
+              {mv.board && <><MvpBoard d={mv.board} mine={mine} /><div className="plain"><T>{mv.board.tell}</T></div><Explain {...three(mv.board)} /></>}
               <div className="note">{mv.note}</div></>}
+          </Tile>}
+          {mv?.three && <Tile span={12} title="🏅 Best bat, best ball, best at both" right={mv.points === "ipl" ? "IPL MVP points" : "impact points"} note={NC.mvpThree(d)}>
+            <MvpThree d={mv.three} /><div className="plain"><T>{mv.three.tell}</T></div><Explain {...three(mv.three)} />
           </Tile>}
           {d.winners?.winners && d.winners.winners.players.length > 0 && <Tile span={12} title={`Match-winners · ${d.winners.winners.team}`}
             right={`${plural(d.winners.winners.wins, "win")} · the player of the match in each`}>

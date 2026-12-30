@@ -1,6 +1,6 @@
 // What each number is, for the team page's picked charts (the ⓘ beside each title), with this page's own numbers.
-import type { AverageT, ExpectedT, IdentityT, InningsT, ShelvesT } from "../api";
-import { f1, ord, plural, rnd } from "../format";
+import type { DeepestT, DeepFailT, DeepOrderT, FreeRunsT, AverageT, ExpectedT, IdentityT, InningsT, ShelvesT } from "../api";
+import { f0, f1, ord, plural, rnd } from "../format";
 import { poss } from "./common";
 
 const several = (d: AverageT) => (d.one ? null : <p>Several competitions together: each is measured against its own average side first, then added up by what the figure is out of there (wickets, balls or matches), so no format counts against another.</p>);
@@ -19,3 +19,12 @@ export const shelves = (s: ShelvesT, team: string) => <><p>The work of a match i
 export const idcard = (d: IdentityT, team: string) => <><p>Seven things a scorecard tells about how a side plays. The two at the top are where {team} are furthest from the average side, against how far sides usually are from it; within half of that is "like most sides".</p><p>{d.card.map((w) => `${w.label}: ${w.mine} (average ${w.usual})`).join(" · ")}.</p></>;
 export const styles = (d: IdentityT, team: string) => <><p>For each format on its own, the three things furthest from the average side there, in words, with {poss(team)} number, the place and the average.</p><p>{d.formats.map((f) => `${f.section}: ${f.ways.map((w) => w.called.toLowerCase()).join(", ") || "like most sides"}`).join(" · ")}.</p></>;
 export const bars = (d: IdentityT, team: string) => <><p>{team} in gold, the average side in grey, and how much more or less in words; the biggest difference first, lit from 8%.</p><p>{d.ways.map((w) => `${w.label}: ${w.mine} against ${w.usual} (${Math.abs(w.pct) < 1.5 ? "the same" : `${rnd(Math.abs(w.pct))}% ${w.pct > 0 ? "more" : "fewer"}`})`).join(" · ")}.</p></>;
+export const order = (d: DeepOrderT, team: string) => <><p>The eleven {team} picked last (v {d.opp}), in the order they batted. The bar and the figure on it: their runs an innings for {team} here, wherever they batted. The white line, and “usual”: what everybody who batted in that
+  place makes an innings, in the same competitions. On the right the difference: green is more than the usual there, red less, blue within a run of it.</p><p>The batting goes down to the last one who makes enough before two in a row don't: enough is half of what the usual first seven make in that competition, so
+  it's a different figure in a Test and in a T20I. Somebody who hasn't batted yet counts as the usual one in their place.</p></>;
+export const fail = (d: DeepFailT, team: string) => <><p>What the first three of the order made between them in each innings. The usual first three of the competition are the measure: under two-thirds of what they make is a failure, that or more is a good day, and in between they did their job. The lines
+  are to the nearest five and stay the same whatever the season.</p><p>{plural(d.n, "innings", "innings")} of {team} here. “Won” is the match, a draw counts as not won. “Their total” is the whole side's, on average; the usual side's beside it is everybody's after the same start.</p></>;
+export const deepest = (d: DeepestT, team: string) => <><p>{d.one ? "Runs an innings" : "Runs an innings, as a share of the usual side's in the same competitions,"} from nos 4 to 7 (gold) and 8 to 11 (blue), added up, and the first three's beside them. Innings in which only the first three batted aren't counted, as there was
+  nothing left to do.</p><p>{d.rows[0] ? <>{d.rows[0].team}: {f0(d.rows[0].mid)} and {f0(d.rows[0].tail)} in {plural(d.rows[0].n, "innings", "innings")}.</> : null}{d.shares ? <> The shares under the chart are of all {poss(team)} runs off the bat.</> : null}</p></>;
+export const free = (d: FreeRunsT, team: string) => <><p>Wides and no-balls, {d.one ? "a match" : "against what the usual side gives away in the same competitions (100%)"}: the bowlers' own extras. Hold the pointer on a side for its totals, byes and leg byes.</p>
+  {d.rows.filter((r) => r.mine).map((r) => <p key={r.team}>{team}: {plural(r.gave_w, "wide")} and {plural(r.gave_n, "no-ball")} in {plural(r.n, "match")}.</p>)}</>;

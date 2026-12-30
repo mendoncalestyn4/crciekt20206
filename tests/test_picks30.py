@@ -261,3 +261,244 @@ def test_the_line_from_worse_to_better_holds_every_mark():
 def test_how_far_a_season_is_from_the_usual_is_said_as_its_figures_are_printed():
     from server.bowlerlook import _far
     assert [_far(x) for x in (-33, 0, 12, 149, 150, 212)] == ["33% cheaper", "level with the usual", "12% dearer", "149% dearer", "2.5× the cost", "3.1× the cost"]
+
+
+# --------------------------------------------------------------------------- 69E, 69F, 69G, 71A, 71B
+def _bats(team, runs, out=11):
+    """An innings from the runs of each place, the first `out` of them out."""
+    return [(f"{team}{q}", r, 10, q <= out) for q, r in enumerate(runs, start=1)]
+
+
+@pytest.fixture(scope="module")
+def deep_career():
+    """A and B, three T20Is and one Test. A's nos 6 and 7 make next to nothing, no. 8 bats well; the usual first three make 60 a T20I innings all told."""
+    b = Book()
+    a_ = ([20, 20, 20, 20, 20, 4, 4, 20, 0, 0, 0], [30, 30, 30, 0, 0, 2, 2, 20, 0, 0, 0], [5, 5, 5, 40, 40, 0, 0, 20, 0, 0, 0])
+    b_ = ([20, 20, 20, 10, 10, 10, 10, 0, 0, 0, 0], [15, 15, 15, 10, 10, 10, 10, 0, 0, 0, 0], [25, 25, 25, 10, 10, 10, 10, 0, 0, 0, 0])
+    for k, (x, y, w) in enumerate(zip(a_, b_, "ABA")):
+        mid = f"t{k}"
+        b.match(mid, f"2030-01-{k + 1:02d}", "A", "B", section="T20Is", fmt="T20I", winner=w)
+        b.inns(mid, 1, "A", "B", _bats("A", x), extras=2 * k)          # (B bowled them: wides 0, 2, 4)
+        b.inns(mid, 2, "B", "A", _bats("B", y), extras=3)
+    b.match("x", "2030-02-01", "B", "A", section="Tests", fmt="Test", winner="A")
+    b.inns("x", 1, "B", "A", _bats("B", [40, 30, 20, 10, 10, 10, 10, 10, 10, 0, 0]), extras=5)
+    b.inns("x", 2, "A", "B", _bats("A", [50, 50, 50, 50, 10, 10, 10, 10, 10, 0, 0]), extras=0)
+    b.inns("x", 3, "B", "A", _bats("B", [10, 10, 10, 20, 20, 20, 0, 0, 0, 0, 0]), extras=5)
+    b.inns("x", 4, "A", "B", [("A1", 9, 10, False), ("A2", 6, 10, False)], extras=0)                           # (15 to win, nobody out: no failure)
+    c = b.career()
+    c.innings["wides"] = [0, 3, 2, 3, 4, 3, 5, 0, 3, 0]
+    c.innings["no_balls"] = [0, 0, 0, 0, 0, 0, 0, 0, 2, 0]
+    return c
+
+
+def _parts(c, *secs):
+    return [(s, list(c.matches.match_id[c.matches.section == s])) for s in secs]
+
+
+def test_how_far_down_the_batting_goes(deep_career):
+    from ccstats import deepbat as D
+    from server import deepbat as W
+    c = deep_career
+    got = D.men(c, _parts(c, "T20Is"), "A")
+    # the usual first seven: every innings of nos 1 to 7 in the three T20Is, 42 of them (300 runs of A's, 285 of B's... added up here)
+    seven = [r for k in range(3) for r in ([20, 20, 20, 20, 20, 4, 4], [30, 30, 30, 0, 0, 2, 2], [5, 5, 5, 40, 40, 0, 0])[k] + ([20, 20, 20, 10, 10, 10, 10], [15, 15, 15, 10, 10, 10, 10], [25, 25, 25, 10, 10, 10, 10])[k]]
+    enough = sum(seven) / len(seven) / 2
+    assert len(seven) == 42 and all(abs(q["enough"] - enough) < 1e-9 for q in got["men"])
+    assert [q["player"] for q in got["men"]] == [f"A{k}" for k in range(1, 12)] and [round(q["runs"], 3) for q in got["men"][:8]] == [18.333, 18.333, 18.333, 20, 20, 2, 2, 20]
+    assert [q["usual"] for q in got["men"][5:8]] == [6, 6, 10] and got["deep"] == 5          # (6 and 7 in a row make too little; 8, who does well, is after the end of it)
+    d = W.order(c, _parts(c, "T20Is"), "A", "all")
+    assert "down to no. 5: A6 (2) and A7 (2) add little after that. A8 at no. 8 helps (20)." in d["tell"] and [r["state"] for r in d["rows"][5:8]] == ["down", "down", "up"]
+    # one who fails by himself doesn't stop it; and in a Test enough is more than in a T20I
+    test = D.men(c, _parts(c, "Tests"), "A")
+    assert test["men"][0]["enough"] > got["men"][0]["enough"] and test["match"].match_id == "x"
+
+
+def test_when_the_first_three_fail(deep_career):
+    from ccstats import deepbat as D
+    from server import deepbat as W
+    c = deep_career
+    # the first three in the T20Is: A 60, 90, 15; B 60, 45, 75: 57.5 usually; two-thirds of it, 38.3, is 40 to the nearest five, and 57.5 is 60
+    assert D.lines(c, "T20Is") == (40, 60)
+    g = {q["group"]: q for q in D.top_three(c, _parts(c, "T20Is"), "A")}
+    assert {k: (q["n"], q["won"], q["total"]) for k, q in g.items()} == {"fail": (1, 1, 119.0), "job": (0, 0, None), "shine": (2, 1, (128 + 116) / 2)}
+    # everybody's who shone: A's two and B's 60 and 75; won 1 of A's and none of B's... the side batting's own result
+    assert g["shine"]["usual_win"] == 25.0 and g["shine"]["usual_total"] == (128 + 116 + 103 + 118) / 4
+    # the Test's last innings, 15 for none: left out, not a failure
+    t = {q["group"]: q["n"] for q in D.top_three(c, _parts(c, "Tests"), "A")}
+    assert sum(t.values()) == 1
+    d = W.fail(c, _parts(c, "T20Is"), "A", "all")
+    assert [r["word"] for r in d["rows"]] == ["the first three make under 40", "40 to 59", "60 or more"] and d["tell"].startswith("When the first three fail, A made 119")
+
+
+def test_whose_batting_goes_deepest_and_the_free_runs(deep_career):
+    from ccstats import deepbat as D
+    from server import deepbat as W
+    c = deep_career
+    t, us = D.deepest(c, _parts(c, "T20Is"), "A")
+    assert t.set_index("team").after.round(3).to_dict() == {"A": 64.0, "B": 40.0} and list(t.team) == ["A", "B"] and us["one"] and us["after"] == 52
+    # the Test too: an innings of nobody but the first two isn't one that the rest had to add to; each beside its own competition's usual
+    both, us2 = D.deepest(c, _parts(c, "T20Is", "Tests"), "A")
+    test_usual = (90 - 30 + 100 + 60) / 3          # (B 60 and 60, A 100 from no. 4 down)
+    due = 3 * 52 + test_usual
+    assert not us2["one"] and both.set_index("team").n.to_dict() == {"A": 4, "B": 5} and abs(both.set_index("team").after["A"] - (192 + 100) / due * 100) < 1e-6
+    f, usual = D.free(c, _parts(c, "T20Is"), "A")
+    assert f.set_index("team").value.to_dict() == {"A": 3.0, "B": 2.0} and usual["value"] == 2.5 and f.place.tolist() == [1, 2]
+    d = W.free(c, _parts(c, "T20Is"), "A", "all")
+    assert d["tell"].startswith("A give away 3.0 a match, more than the usual 2.5: 2nd of 2. 9 wides and not one no-ball.")
+    g = D.given(c, list(c.matches.match_id), "A")
+    assert g[["match_id", "o", "gave", "got"]].values.tolist() == [["x", "W", 10, 0], ["t2", "W", 3, 4], ["t1", "L", 3, 2], ["t0", "W", 3, 0]]
+
+
+# --------------------------------------------------------------------------- the knockouts (63A, 63C) and the most valuable players (64A, 64B)
+def _cup(b: Book, mid: str, day: str, stage: str, x: str, y: str, winner: str, runs=(150, 151), balls=(120, 100), **k):
+    """A T20 knockout: x makes runs[0], y runs[1]; the first two of each side make them all."""
+    b.match(mid, day, x, y, section="Big Cup", fmt="T20", level="Domestic", event="Big Cup", season="2030", stage=stage, winner=winner, **k)
+    for no, (t, o, r, n) in enumerate(((x, y, runs[0], balls[0]), (y, x, runs[1], balls[1])), start=1):
+        b.inns(mid, no, t, o, [(f"{t}1", r - 40, n - 30, False), (f"{t}2", 40, 30, True), (f"{t}3", 0, 1, True)], balls=n)
+        b.bowl(mid, no, o, t, [(f"{o}9", 24, 30, 1), (f"{o}10", 24, 20, 1)])
+
+
+@pytest.fixture(scope="module")
+def play_offs():
+    """A play-off week. Qualifier 1: B beat A (by 5 wickets, 20 balls left); Eliminator: D beat C by 10 runs; Qualifier 2: A beat D; the final: A beat B by 30 runs."""
+    b = Book()
+    _cup(b, "q1", "2030-05-01", "Qualifier 1", "A", "B", "B")
+    _cup(b, "el", "2030-05-02", "Eliminator", "D", "C", "D", (160, 150), (120, 120))
+    _cup(b, "q2", "2030-05-03", "Qualifier 2", "D", "A", "A", (140, 141), (120, 119))
+    _cup(b, "fi", "2030-05-05", "Final", "A", "B", "A", (180, 150), (120, 120))
+    c = b.career()
+    c.matches["margin_wickets"] = [5, None, 7, None]
+    c.matches["margin_runs"] = [None, 10, None, 30]
+    c.matches["player_of_match"] = ["B1", "D1", "A1", "A2"]
+    return c
+
+
+def test_the_road_to_the_cup_by_hand(play_offs):
+    from ccstats import tables as T
+    from server import cuplook as C
+    c = play_offs
+    r = C.road(c, T.knockouts(c, list(c.matches.match_id)), "Big Cup", "2030")
+    assert (r["champion"], r["final"]["id"], r["games"], r["rest"], r["shared"], r["waiting"]) == ("A", "fi", 4, [], [], [])
+    # A came through Qualifier 2 and B through Qualifier 1; D, whom A beat in Qualifier 2, through the Eliminator. (A's Qualifier 1 is B's branch: drawn once)
+    assert {n["id"]: (n["level"], n["side"], n["to"], n["slot"]) for n in r["nodes"]} == {"q2": (1, "l", "fi", 0), "q1": (1, "r", "fi", 1), "el": (2, "l", "q2", 0)}
+    assert r["tell"] == "A: beat D by 7 wickets, then beat B by 30 runs. A lost Qualifier 1 but had a second chance in Qualifier 2."
+    by = {n["id"]: n["by"] for n in [*r["nodes"], r["final"]]}
+    assert by == {"q1": "B by 5 wickets, 20 balls left", "el": "D by 10 runs", "q2": "A by 7 wickets, 1 ball left", "fi": "A by 30 runs"}
+    assert r["best"] == "A2 in the final" and r["best_id"] == "fi"
+    assert r["final"]["bat"] == dict(player="A1", team="A", text="140*", balls=90) and r["final"]["ball"] == dict(player="B10", team="B", text="1/20")          # (A10 took one for 20 too, in the innings after)
+
+
+def test_a_road_with_no_final_yet_a_drawn_semi_final_and_a_shared_title():
+    from ccstats import tables as T
+    from server import cuplook as C
+    b = Book()
+    for mid, day, st, x, y, w, res in (("s1", "2030-03-01", "Semi-final", "A", "B", "A", "win"), ("s2", "2030-03-01", "Semi-final", "C", "D", "", "draw")):
+        b.match(mid, day, x, y, section="Shield", fmt="Test", level="Domestic", event="Shield", season="2030", stage=st, winner=w, result=res)
+        b.inns(mid, 1, x, y, [("p", 100, 200, True)]).inns(mid, 2, y, x, [("q", 90, 200, True)])
+    c = b.career()
+    r = C.road(c, T.knockouts(c, ["s1", "s2"]), "Shield", "2030")
+    assert (r["champion"], r["final"], r["waiting"], [(n["id"], n["side"], n["level"]) for n in r["nodes"]]) == ("", None, ["A"], [("s1", "l", 1), ("s2", "r", 1)])
+    assert r["tell"] == "The final is still to come. Through so far: A."
+    b.match("f", "2030-03-09", "A", "D", section="Shield", fmt="Test", level="Domestic", event="Shield", season="2030", stage="Final", result="draw")
+    b.inns("f", 1, "A", "D", [("p", 100, 200, True)]).inns("f", 2, "D", "A", [("q", 90, 200, True)])
+    c = b.career()
+    r = C.road(c, T.knockouts(c, ["s1", "s2", "f"]), "Shield", "2030")
+    # D went past C in a drawn semi-final (they played the final), and a drawn final of several days is shared
+    assert r["shared"] == ["A", "D"] and r["champion"] == "" and r["tell"] == "A and D share the title: the final was drawn."
+    assert next(n for n in r["nodes"] if n["id"] == "s2")["by"] == "Match drawn, D went through"
+
+
+def test_knockout_night_takes_the_latest_cup_they_were_in(play_offs):
+    from server import cuplook as C
+    c = play_offs
+    n = C.night(c, ["Big Cup"], "C", None, "")
+    assert n["cup"] == "Big Cup|2030" and [g["id"] for g in n["games"]] == ["q1", "el", "q2", "fi"]
+    assert n["tell"] == "4 knockout games. The best with the bat was A1's 140*, with the ball B10's 1/20. C went out in the eliminator."
+    assert C.night(c, ["Big Cup"], "A", None, "")["tell"].endswith("A won the cup.") and C.night(c, ["Big Cup"], "B", None, "")["tell"].endswith("B lost the final.")
+    assert C.night(c, ["Big Cup"], "Z", None, "nonsense")["tell"].endswith("Z weren't in them.") and C.night(c, ["ODIs"], "A", None, "") is None
+
+
+def test_the_mvp_board_and_its_three_lists_by_hand():
+    from server import mvplook as M
+    cols = ["player", "team", "matches", "batting", "bowling", "fielding", "points", "per_match"]
+    rows = [("Bat", "A", 8, 500.0, 0.0), ("Ball", "B", 8, 60.0, 420.4), ("Two", "A", 5, 200.0, 150.0), ("Loose", "B", 4, 320.0, -20.0), ("Star", "C", 3, 180.0, 0.0), ("Once", "C", 1, 90.0, 0.0)]
+    d = pd.DataFrame([(p, t, n, a, w, 0.0, a + w, (a + w) / n) for p, t, n, a, w in rows], columns=cols)
+    got = M.board(d, "impact")
+    assert got["tell"] == "Bat (A) leads with 500 points from 8 matches, all with the bat, 20 ahead of Ball. Match for match the best was Loose (of those with 4 matches or more): 75 a match."
+    assert [r["player"] for r in got["rows"]] == [r[0] for r in rows]
+    x = M.three(d)
+    assert [r["player"] for r in x["bat"]] == ["Bat", "Loose", "Two", "Star", "Once"] and [r["player"] for r in x["ball"]] == ["Ball", "Two"]
+    assert [r["player"] for r in x["both"]] == ["Two"]                 # (Ball got an eighth of theirs with the bat; Loose's bowling took points off)
+    assert x["tell"] == "Bat was the best with the bat, Ball with the ball. The best all-rounder was Two, with 200 from the bat and 150 from the ball."
+    assert M.kind(100, 50) == "both" and M.kind(101, 50) == "bat" and M.kind(0, 0) == "bat" and M.kind(-5, 30) == "ball"
+    alone = M.board(d.head(1), "ipl")
+    assert alone["tell"] == "Bat (A) leads with 500 points from 8 matches, all with the bat."
+
+
+# --------------------------------------------------------------------------- how a side gets out and where its runs come from (65A, 65B, 66K, 66L, 66H, 66I)
+@pytest.fixture(scope="module")
+def opponent():
+    """Six T20Is, A v B. A's no. 1 makes 50 and is caught each time; no. 2 makes 20 and is bowled each time; no. 3 makes 10 and is lbw twice; nos 4 to 10 make 5 each (caught); no. 11 none, not out.
+    B's first ten make 10 each: caught, but nos 9 and 10 bowled."""
+    b = Book()
+    for k in range(6):
+        b.match(f"o{k}", f"2030-0{k + 1}-01", "A", "B", section="T20Is", fmt="T20I", winner="A")
+        b.inns(f"o{k}", 1, "A", "B", [("A1", 50, 25, True), ("A2", 20, 20, True), ("A3", 10, 10, k < 2), *[(f"A{q}", 5, 5, True) for q in range(4, 11)], ("A11", 0, 1, False)], extras=5)
+        b.inns(f"o{k}", 2, "B", "A", [*[(f"B{q}", 10, 10, True) for q in range(1, 11)], ("B11", 0, 1, False)])
+        b.bowl(f"o{k}", 1, "B", "A", [("B9", 24, 60, 5), ("B10", 24, 60, 4)])
+        b.bowl(f"o{k}", 2, "A", "B", [("A9", 24, 50, 5), ("A10", 24, 50, 5)])
+    c = b.career()
+    x = c.batting
+    who = lambda *p: x.player.isin(p) & x.out                   # noqa: E731
+    x.loc[who("A2", "B9", "B10"), "how_out"] = "bowled"
+    x.loc[who("A3"), "how_out"] = "lbw"
+    x.loc[who("A1") & x.match_id.isin(["o0", "o1", "o5"]), "bowler"] = "B9"
+    x.loc[who("A1") & x.match_id.isin(["o2"]), "bowler"] = "B10"
+    x.loc[x.player == "A1", ["fours", "sixes"]] = [5, 3]         # (38 of the 50)
+    x.loc[x.player == "B1", ["fours", "sixes"]] = [1, 0]
+    return c
+
+
+def test_how_to_get_them_out_and_where_to_aim(opponent):
+    from server import oppolook as W
+    c = opponent
+    p = _parts(c, "T20Is")
+    d = W.ways(c, p, "A")
+    # A: 48 caught, 6 bowled, 2 lbw of 56. Both sides: 96 caught, 18 bowled, 2 lbw of 116
+    assert [(r["way"], r["n"], r["share"], r["usual"], r["diff"]) for r in d["rows"]] == [("caught", 48, 86, 83, 3), ("bowled", 6, 11, 16, -5), ("lbw", 2, 4, 2, 2), ("run out", 0, 0, 0, 0), ("stumped", 0, 0, 0, 0)]
+    assert d["best"] == "caught, 48 of 56 (86%)" and "no way in stands out" in d["tell"]
+    a = {r["player"]: r for r in W.aims(c, p, "A")["rows"]}
+    # A2, bowled 6 times in 6: (6 + 10 × 20/116) / 16 is 48%, far over 17%. A1, caught 6 in 6: 90% against 83%: more, by 6 in 100. A3 out twice: too few
+    assert (a["A1"]["aim"], a["A2"]["aim"], a["A3"]["aim"], a["A11"]["aim"]) == ("air", "straight", "", "") and a["A2"]["last"] == ["bowled"] * 6
+    assert W.aims(c, p, "A")["tell"].startswith("Bowl straight at A2 (bowled 6 times in 6); make A1 hit it in the air (caught 6 times in 6). 2 of the 11 have been out fewer than 4 times")
+
+
+def test_a_ring_for_each_part_and_a_slice_for_each_batter(opponent):
+    from server import oppolook as W
+    c = opponent
+    p = _parts(c, "T20Is")
+    d = W.rings(c, p, "A")
+    # an innings of A's: 80 of 115 from the first three, 20 from 4 to 7, 15 from 8 to 10; both sides': 110, 60 and 45 of 215
+    assert [(r["runs"], r["share"], r["usual"], r["diff"], r["state"]) for r in d["rows"]] == [(480, 70, 51, 19, "more"), (120, 17, 28, -11, "less"), (90, 13, 21, -8, "less")]
+    assert d["rows"][0]["who"] == [dict(player="A1", runs=300), dict(player="A2", runs=120), dict(player="A3", runs=60)] and d["runs"] == 690
+    assert d["tell"] == "More comes from the top order than most sides get there: 70 runs in every 100, where 51 is usual. The middle order makes less than most: 17, usually 28."
+    s = W.ring(c, p, "A", "T20Is")
+    assert [(r["player"], r["share"]) for r in s["rows"][:3]] == [("A1", 43), ("A2", 17), ("A3", 9)] and "A11" not in [r["player"] for r in s["rows"]]
+    assert [(g["part"], g["share"]) for g in s["groups"]] == [("top", 70), ("middle", 17), ("tail", 13)]
+    assert s["tell"] == "A1 and A2 make 61% of the runs between them; nobody else makes more than 9%."
+
+
+def test_stop_these_three_and_how_the_runs_are_made(opponent):
+    from server import oppolook as W
+    c = opponent
+    p = _parts(c, "T20Is")
+    d = W.three(c, p, "A", "B")
+    assert [(r["player"], r["each"], r["rate"], r["share"], r["how"]) for r in d["rows"]] == [("A1", 50, 200, 43, "caught every time (6)"), ("A2", 20, 100, 17, "bowled every time (6)"), ("A3", 10, 100, 9, "lbw every time (2)")]
+    assert d["rows"][0]["by"] == [dict(player="B9", n=3)] and d["rows"][1]["by"] == []
+    # the other eight: 35 an innings between them, in eight innings each time
+    assert d["each"] == 4 and d["tell"] == "Get A1, A2 and A3 out and the others make 4 runs an innings each." and d["others"] == [f"A{k}" for k in range(4, 12)]
+    assert all(not r["by"] for r in W.three(c, p, "A", "")["rows"])          # (no side of yours picked: nobody of yours has got them)
+    m = W.made(c, p, "A")
+    # A's 120 an innings: 18 in sixes, 20 in fours, 77 run, 5 extras; both sides' 220: 18, 24, 173 and 5
+    assert [(r["how"], r["runs"], r["share"], r["usual"]) for r in m["rows"]] == [("sixes", 108, 15, 8), ("fours", 120, 17, 11), ("run", 462, 64, 79), ("extras", 30, 4, 2)]
+    assert m["who"] == [dict(player="A1", sixes=18, fours=30, runs=300, share=76)] and m["tell"].startswith("32% of their runs come in boundaries, where 19% is usual: protect the boundary. A1 hits the most: 18 sixes and 30 fours.")

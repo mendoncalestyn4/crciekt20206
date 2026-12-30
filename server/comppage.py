@@ -22,6 +22,7 @@ from ccstats import teamplay as TP
 from ccstats import tournament as TN
 from ccstats.competitions import event_rank
 
+from . import cuplook as CUPL
 from . import styleguide as SG
 from .cache import kept
 from .teampage import fmt, table
@@ -256,19 +257,8 @@ def _body(career, event, season, ids) -> dict:
         ko = T.knockouts(career, ids)
         if ko.empty:
             return None
-        rounds = []
-        for rnd in dict.fromkeys(ko.stage):
-            cards = [dict(id=r.match_id, date=f"{r.date:%d %b %Y}", result=r.result,
-                          teams=[dict(team=t, score=_score(inn, r.match_id, t), won=t == r.through) for t in (r.home, r.away)])
-                     for r in ko[ko.stage == rnd].itertuples()]
-            rounds.append(dict(round=rnd, cards=cards))
-        champ, line = ko[ko.stage == "Final"], ""
-        if len(champ) == 1 and champ.through.iloc[0]:
-            line = f"🏆 {champ.through.iloc[0]} · {event} {season} champions"
-        elif len(champ) == 1 and champ.format.iloc[0] == "Test" and champ.result_type.iloc[0] in ("draw", "tie"):
-            f = champ.iloc[0]   # a drawn World Test Championship Final: the title is shared
-            line = f"🏆 {f.home} and {f.away} share the {event} {season} title"
-        return dict(rounds=rounds, champion=line)
+        plate = ko[ko.stage == CUPL.BESIDE]
+        return dict(road=CUPL.road(career, ko, event, season), beside=[CUPL.game(career, r) for r in plate.itertuples()])
     part("knockouts", knockouts)
 
     def series():

@@ -251,7 +251,6 @@ EVERYBODY = {
     r"/api/planner Batting order \.body\.order": "a batting order has eleven places",
     r"\.tournament\.(batting|bowling)$": "a tournament's whole batting and bowling figures",
     r"/api/preview .*\.matchups": "one bowler against one batter",
-    r"\.mvp\.table": "the most valuable players' points: both halves of the sum",
     r"/api/(match|records|player|compare|matches)\b": "a scorecard, the record books, a player's own page",
 }
 BATTING_COLS = re.compile(r"(Runs|Inns bat|Bat avg|Batting|Bat|HS|Highest|50s?|100s?|SR bat|Runs per inns|Runs a match)")

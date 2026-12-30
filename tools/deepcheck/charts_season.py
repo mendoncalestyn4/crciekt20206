@@ -117,7 +117,7 @@ def scope(t, w: dict) -> list:
     return [m for m in t.pick(section=w["section"], season=w["season"], team=w["team"])]
 
 
-@check("Review: the season's story", "pages", "/api/review")
+@check("Review: the season's story", "comps pages", "/api/review")
 def wrapped(look, got):
     w = (got.get("wrapped") or {}).get("wrapped")
     if look.path != "/api/review" or not w or w.get("none") or w.get("view") or len(w["ticked"]) != 1:
@@ -161,7 +161,7 @@ def wrapped(look, got):
     look.eq("the matches", [x["id"] for x in p["matches"]], [m.id for m in ms])
 
 
-@check("Review: the year", "pages", "/api/review")
+@check("Review: the year", "comps pages", "/api/review")
 def the_year(look, got):
     y = (got.get("year") or {}).get("year")
     if look.path != "/api/review" or not y or not y.get("counts"):
