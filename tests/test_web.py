@@ -351,7 +351,8 @@ def test_no_table_stands_over_its_tiles_edge_for_a_moment(browser, site):
     pg.close()
 
 
-def test_one_long_line_doesnt_put_a_column_out_of_line(browser, site):
+@pytest.mark.parametrize("wider", [0, 0.6, 1.2])          # (letters as wide as Windows' own, and wider: there the long one goes on two lines)
+def test_one_long_line_doesnt_put_a_column_out_of_line(browser, site, wider):
     """Big stands: one pair of three ("Z van der Merwe with N Cholmondeley, L Siriwardhana or F Wimmeramommaw") left every other pair starting at a place of its own (30 December)."""
     live, _ = site
     pg = browser.new_page(viewport={"width": 1366, "height": 700})
@@ -377,11 +378,14 @@ def test_one_long_line_doesnt_put_a_column_out_of_line(browser, site):
                          or "B Throckmorton & O O'Shaughnessy")
         route.fulfill(response=r, json=d)
     pg.route("**/api/team?*", named)
+    pg.add_init_script(f"addEventListener('DOMContentLoaded', () => {{ const s = document.createElement('style'); s.textContent = 'td {{ letter-spacing: {wider}px }}'; document.head.append(s); }})")
     pg.goto(live.url("/teams/India?section=ODIs&tab=Overview"), wait_until="networkidle")
     pg.wait_for_selector("body[data-ready='1']", timeout=30000)
     tile = pg.locator(".t", has=pg.locator(".tl", has_text=re.compile("^Big stands$"))).first
-    at = tile.evaluate("""t => [...t.querySelectorAll("tbody tr td:last-child")].map(c => { const w = document.createTreeWalker(c, NodeFilter.SHOW_TEXT), n = w.nextNode(), r = document.createRange();
-        r.selectNodeContents(n); const q = r.getClientRects()[0]; return [Math.round(q.left), Math.round(q.left + q.width / 2)]; })""")
+    at = tile.evaluate("""t => [...t.querySelectorAll("tbody tr td:last-child")].map(c => { const w = document.createTreeWalker(c, NodeFilter.SHOW_TEXT), r = document.createRange(), q = [];
+        for (let n = w.nextNode(); n; n = w.nextNode()) { r.selectNodeContents(n); q.push(...r.getClientRects()); }
+        const line = q.filter(x => Math.abs(x.top - q[0].top) < 6 && x.width), a = Math.min(...line.map(x => x.left)), z = Math.max(...line.map(x => x.right));
+        return [Math.round(a), Math.round((a + z) / 2)]; })""")          # (the whole first line of each, whatever pieces it's in)
     # (the names all begin at one place; where the long one goes on two lines, every line stands in the middle: the owner, 31 December. Windows' own letters are wider: there it does)
     assert len(at) >= 4 and min(max(x) - min(x) for x in zip(*at)) <= 1, at
     pg.close()
