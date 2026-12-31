@@ -101,7 +101,8 @@ export function bigNote(): ReactNode {
 
 export function bounceNote(): ReactNode {
   return <P>The game after a poor one, against their usual: for batting, the match after one with a duck or a score under 10 in it; for
-    bowling, after one with no wicket for 30 or more runs. All of that next match counts (both innings of a Test). Shown from 3 such games.</P>;
+    bowling, after one with no wicket for 30 or more runs. All of that next match counts (both innings of a Test). With several
+    formats ticked, the usual is each format's own, as often as the games after were in it. Shown from 3 such games.</P>;
 }
 
 export function filteredNote(): ReactNode {

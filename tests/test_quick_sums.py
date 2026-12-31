@@ -371,7 +371,7 @@ def test_who_won_and_how_strong_each_side_is_counted_in_one_go(season):
         assert set(strong) == set(m.home) | set(m.away)
         for team in list(strong)[:8]:
             mine = m[(m.home == team) | (m.away == team)]
-            assert strong[team] == ((mine.winner == team).sum() + 2) / (len(mine) + 4) * 100
+            assert strong[team] == ((mine.winner == team).sum() + 2) / (mine.result_type.isin(["win", "draw"]).sum() + 4) * 100          # (won out of won, lost and drawn)
 
 
 def test_only_two_careers_of_past_days_are_held(season):

@@ -47,11 +47,20 @@ def addresses(career, teams: list[str], what: list[str]) -> dict[str, list[str]]
         both = pd.concat([b, w])
         n = both.groupby(["player", "section"]).match_id.nunique()
         out["players"] = [_a("/api/player", name=p) for p in sorted(both.player.unique())] + [_a("/api/player", name=p, section=s, season="") for (p, s), k in n.items() if k >= 5]
+        # (and everything they've played in ticked together: only the owner's own players were asked for so until 31 December)
+        every: dict = {}
+        for (p, s), _ in n.items():
+            every.setdefault(p, []).append(s)
+        out["players"] += [_a("/api/player", name=p, section="|".join(s), season="") for p, s in every.items() if len(s) > 1]
     if "matches" in what:
         out["matches"] = [f"/api/match/{urllib.parse.quote(str(i), safe='')}" for i in m.match_id]
     if "teams" in what:
         rows = {(s, t) for s, h, a in zip(m.section, m.home, m.away) for t in (h, a)}
         out["teams"] = [_a("/api/team", team=t, section=s, season="", venue="", tab=tab) for s, t in sorted(rows) for tab in teampage.TABS]
+        plays: dict = {}          # (and everything a side plays ticked together: only the owner's own were asked for so until 31 December)
+        for s, t in sorted(rows):
+            plays.setdefault(t, []).append(s)
+        out["teams"] += [_a("/api/team", team=t, section="|".join(s), season="", venue="", tab=tab) for t, s in plays.items() if len(s) > 1 for tab in teampage.TABS]
     if "comps" in what:
         out["comps"] = [_a("/api/competition", event=c["event"], season=s, tab=tab) for c in comppage.choices(career) for s in c["seasons"] for tab in comppage.TABS]
         out["comps"] += [_a("/api/review", pick=c["key"], points=how) for c in reviewpage.choices(career) for how in ("", "ipl")]          # (every season's review, 30 December)

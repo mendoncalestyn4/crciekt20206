@@ -972,6 +972,11 @@ def _countries(career, player, section, ids) -> dict | None:
                 num=[1, 2, 3, 4, 5, 6, 7], hi=[], links=[], nation=nation, parts=parts, lucks=lucks)
 
 
+def _usual_text(x: dict, said) -> str:
+    """Their usual beside the games after a poor one: what they've made, at what; with several competitions the average alone, each one's own (moments.bounce_back)."""
+    return said(x) if not x.get("mixed") else "–" if x["average"] is None else f"{x['average']:.1f}, by each format's own"
+
+
 def _bounce(career, player, section, ids) -> dict:
     """Bounce-back: the game after a poor one (out for a duck or under 10; no wicket for 30 or more), against their
     usual, from 3 poor games."""
@@ -980,19 +985,19 @@ def _bounce(career, player, section, ids) -> dict:
     b = bb["bat"]
     if b["poor"]:
         out["bat"] = dict(shown=b["shown"], poor=b["poor"], followed=b["followed"],
-                          after=_bat_text(b["after"]), usual=_bat_text(b["usual"]),
+                          after=_bat_text(b["after"]), usual=_usual_text(b["usual"], _bat_text),
                           after_avg=b["after"]["average"], usual_avg=b["usual"]["average"],
                           line=(f"After their {count(b['poor'], 'innings', 'innings')} out for under {MO.LOW} in {section}, their "
-                                f"next game brought {_bat_text(b['after'])} (their usual: {_bat_text(b['usual'])})."
+                                f"next game brought {_bat_text(b['after'])} (their usual: {_usual_text(b['usual'], _bat_text)})."
                                 if b["shown"] else f"{count(b['poor'], 'poor innings', 'poor innings')} so far (out for under "
                                 f"{MO.LOW}): this shows from {MO.BOUNCE_MIN}."))
     w = bb["bowl"]
     if w["poor"]:
         out["bowl"] = dict(shown=w["shown"], poor=w["poor"], followed=w["followed"],
-                           after=_bowl_text(w["after"]), usual=_bowl_text(w["usual"]),
+                           after=_bowl_text(w["after"]), usual=_usual_text(w["usual"], _bowl_text),
                            after_avg=w["after"]["average"], usual_avg=w["usual"]["average"],
                            line=(f"After their {count(w['poor'], 'spell')} without a wicket for {MO.DEAR} or more in {section}, "
-                                 f"their next game brought {_bowl_text(w['after'])} (their usual: {_bowl_text(w['usual'])})."
+                                 f"their next game brought {_bowl_text(w['after'])} (their usual: {_usual_text(w['usual'], _bowl_text)})."
                                  if w["shown"] else f"{count(w['poor'], 'expensive spell')} so far (no wicket for {MO.DEAR} "
                                  f"or more): this shows from {MO.BOUNCE_MIN}."))
     return out

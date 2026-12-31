@@ -140,8 +140,9 @@ def bounce_back(career, ids, player: str) -> dict:
     """After a poor game (a duck or under 10 with the bat; no wicket for 30+ with the ball), the next game's figures
     against the player's usual: all of it, both innings of a Test (only its first was counted until 25 December, under
     the words "their next game brought"). Each part shows from BOUNCE_MIN such games (`followed`), the next game being
-    their next one here that they batted (or bowled) in."""
-    date = of_matches(career, "date")
+    their next one here that they batted (or bowled) in. In several competitions together the usual is each one's own, as often as they got out (or took a wicket) there
+    in those next games (`mixed`): a T20 player's Test runs made every T20 after a duck look a failure too (31 December)."""
+    date, section = of_matches(career, "date"), of_matches(career, "section")
     out = {}
 
     def after(rows: list, poor) -> tuple[int, list, int]:
@@ -149,15 +150,32 @@ def bounce_back(career, ids, player: str) -> dict:
         bad = [poor(x) for x in rows]
         games = _next_games([x[1] for x in rows], bad)
         return sum(bad), [x for x in rows if x[1] in games], len(games)
+
+    def usual(rows: list, then: list, add, per: int) -> dict:
+        """`add` of all their rows; with several competitions, its average set to each one's own (`per`: the column that counts what an average is per)."""
+        u, by = add(*([x[k] for x in rows] for k in (4, 5, 6))), {}
+        for x in rows:
+            by.setdefault(section[x[1]], []).append(x)
+        if len(by) < 2:
+            return dict(u, mixed=False)
+        own = {s: add(*([x[k] for x in g] for k in (4, 5, 6)))["average"] for s, g in by.items()}
+        for much in (lambda x: float(x[per]), lambda x: 1.0):          # (never out in them: by how many innings)
+            w: dict = {}
+            for x in then:
+                if own[section[x[1]]] is not None:
+                    w[section[x[1]]] = w.get(section[x[1]], 0.0) + much(x)
+            if sum(w.values()) > 0:
+                return dict(u, mixed=True, average=sum(k * own[s] for s, k in w.items()) / sum(w.values()))
+        return dict(u, mixed=True, average=None)
     b = of_player(career, "batting", player, ids, only="did_bat")
     b = sorted((date[i], i, n, at, r, o, k) for at, (i, n, r, o, k) in enumerate(zip(*(b[c].tolist() for c in ("match_id", "innings_no", "runs", "out", "balls")))))
     n, then, games = after(b, lambda x: x[4] < LOW and x[5])          # out for a duck or under 10 (a not-out 4* is no failure)
-    out["bat"] = dict(poor=n, followed=games, after=_sum_bat(*([x[k] for x in then] for k in (4, 5, 6))), usual=_sum_bat(*([x[k] for x in b] for k in (4, 5, 6))),
+    out["bat"] = dict(poor=n, followed=games, after=_sum_bat(*([x[k] for x in then] for k in (4, 5, 6))), usual=usual(b, then, _sum_bat, 5),
                       shown=games >= BOUNCE_MIN, games=[dict(id=x[1], runs=int(x[4]), out=bool(x[5])) for x in then])
     w = of_player(career, "bowling", player, ids, only="balls")
     w = sorted((date[i], i, n, at, k, r, b_) for at, (i, n, k, r, b_) in enumerate(zip(*(w[c].tolist() for c in ("match_id", "innings_no", "wickets", "runs", "balls")))))
     n, then, games = after(w, lambda x: x[4] == 0 and x[5] >= DEAR)
-    out["bowl"] = dict(poor=n, followed=games, after=_sum_bowl(*([x[k] for x in then] for k in (4, 5, 6))), usual=_sum_bowl(*([x[k] for x in w] for k in (4, 5, 6))),
+    out["bowl"] = dict(poor=n, followed=games, after=_sum_bowl(*([x[k] for x in then] for k in (4, 5, 6))), usual=usual(w, then, _sum_bowl, 4),
                        shown=games >= BOUNCE_MIN, games=[dict(id=x[1], wickets=int(x[4]), runs=int(x[5])) for x in then])
     return out
 

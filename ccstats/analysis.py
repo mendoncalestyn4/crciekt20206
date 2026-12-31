@@ -401,15 +401,15 @@ STRENGTH_PRIOR = 4  # games: every side starts as if it had won 2 and lost 2
 
 
 def team_strength(career, ids) -> dict[str, float]:
-    """Win % of every team in the selected matches (used to split opponents into the stronger and weaker half),
-    pulled towards 50% as if each side had already won 2 and lost 2, so one win in one game doesn't make a side
+    """Win % of every team in the selected matches (used to split opponents into the stronger and weaker half): won out of won, lost and drawn, as everywhere
+    (ties and washed-out matches were counted as games not won until 31 December), pulled towards 50% as if each side had already won 2 and lost 2, so one win in one game doesn't make a side
     strong: 1 from 1 is 60%, 9 from 12 is 69%."""
     m = career.matches[career.matches.match_id.isin(ids)]
     played: dict = {}
     won: dict = {}
-    for home, away, winner in zip(m.home.tolist(), m.away.tolist(), m.winner.tolist()):       # (counted in one go: 24 December, a table cut out for every side, for every page)
+    for home, away, winner, how in zip(m.home.tolist(), m.away.tolist(), m.winner.tolist(), m.result_type.tolist()):       # (counted in one go: 24 December, a table cut out for every side, for every page)
         for team in dict.fromkeys((home, away)):
-            played[team] = played.get(team, 0) + 1
+            played[team] = played.get(team, 0) + (how in ("win", "draw"))
             if winner == team:
                 won[team] = won.get(team, 0) + 1
     return {team: (won.get(team, 0) + STRENGTH_PRIOR / 2) / (n + STRENGTH_PRIOR) * 100 for team, n in played.items()}

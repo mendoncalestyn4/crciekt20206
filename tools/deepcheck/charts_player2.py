@@ -480,7 +480,7 @@ def chasing_and_after(look, got):
         d = b.get(side)
         poor = [r for r in rows if bad(r)]
         look.eq(f"{side}: poor ones", d["poor"] if d else 0, len(poor)) if "bounce" in got else None
-        if not d or not d["shown"] or len(secs) > 1:
+        if not d or not d["shown"]:
             continue
         games = list(dict.fromkeys(r[0].id for r in rows))
         after = {y for x, y in zip(games, games[1:]) if x in {r[0].id for r in poor}}
@@ -488,4 +488,49 @@ def chasing_and_after(look, got):
         mean = (lambda v: per(sum(r[1] for r in v), sum(r[2] for r in v))) if side == "bat" else (lambda v: per(sum(r[2] for r in v), sum(r[1] for r in v)))
         look.eq(f"{side}: games after one", d["followed"], len(after))
         near(look, f"{side}: the game after", d["after_avg"], mean(then), 0.0501)
-        near(look, f"{side}: the usual", d["usual_avg"], mean(rows), 0.0501)
+        parts = defaultdict(list)          # (each competition's own usual, as often as they got out, or took a wicket, there in the games after)
+        for r in rows:
+            parts[r[0].section].append(r)
+        own = {s: mean(v) for s, v in parts.items()}
+        per_ = 2 if side == "bat" else 1
+        want = mean(rows) if len(parts) < 2 else None
+        for much in (lambda r: r[per_], lambda r: 1):
+            w = [(much(r), own[r[0].section]) for r in then if own[r[0].section] is not None]
+            if len(parts) > 1 and want is None and sum(k for k, _ in w):
+                want = sum(k * v for k, v in w) / sum(k for k, _ in w)
+        near(look, f"{side}: the usual", d["usual_avg"], want, 0.0501)
+
+
+def halves_of(t, sec: str) -> set:
+    """The stronger half of a competition's sides: won out of won, lost and drawn, each as if it had won two and lost two already, over the middle side's."""
+    if not hasattr(t, "_halves"):
+        t._halves = {}
+    if sec not in t._halves:
+        c: dict = defaultdict(Counter)
+        for m in t.matches:
+            if m.section == sec:
+                for x in {m.home, m.away}:
+                    c[x][m.side(x)] += 1
+        pct = {x: (v["W"] + 2) / (v["W"] + v["L"] + v["D"] + 4) for x, v in c.items()}
+        mid = quantile(list(pct.values()), 0.5)
+        t._halves[sec] = {x for x, v in pct.items() if v > mid + 1e-12}
+    return t._halves[sec]
+
+
+@check("a player against stronger and weaker sides", "players pages", "")
+def stronger_weaker(look, got):
+    q = page(look, got)
+    if not q:
+        return
+    _, _, mine, balls = q
+    for part, rows, of in (("batting", [(i.section, i.opp, i.runs, i.out) for i in mine], _bat_avg), ("bowling", [(m.section, x.team, w.runs, w.wkts) for w, m, x in balls], _bat_avg)):
+        s = next((s for s in ((got.get(part) or {}).get("splits") or {}).get("rows") or [] if s["title"] == "Against stronger or weaker teams"), None)
+        for r in (s or {}).get("rows") or []:
+            g = [z for z in rows if (z[1] in halves_of(look.t, z[0])) == (r["label"] == "Stronger half")]
+            if part == "batting":
+                look.eq(f"{part} {r['label']} innings", r["n"], len(g))
+                near(look, f"{part} {r['label']} average", r["value"], of(g), 0.0051)
+
+
+def _bat_avg(g: list) -> float | None:
+    return per(sum(z[2] for z in g), sum(z[3] for z in g))

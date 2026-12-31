@@ -466,10 +466,10 @@ def test_a_chase_is_a_last_innings_with_something_to_chase():
     b = Book()
     xi = lambda t, runs: [(f"{t}{i}", r, 2 * r + 5, True) for i, r in enumerate(runs)]   # noqa: E731
     big, small = [90, 80, 70, 60, 50, 40, 30, 20, 10, 5, 3], [30, 20, 10, 9, 8, 7, 6, 5, 4, 3, 2]
-    b.match("t1", "2027-01-05", "India", "England", section="Tests", fmt="Test", winner="India", result="India won by an innings")
+    b.match("t1", "2027-01-05", "India", "England", section="Tests", fmt="Test", winner="India", result="win")
     for no, (t, o, r) in enumerate([("England", "India", small), ("India", "England", big), ("England", "India", small)], 1):
         b.inns("t1", no, t, o, xi(t[0], r))
-    b.match("t2", "2027-01-15", "India", "England", section="Tests", fmt="Test", winner="India", result="India won by 200 runs")
+    b.match("t2", "2027-01-15", "India", "England", section="Tests", fmt="Test", winner="India", result="win")
     for no, (t, o, r) in enumerate([("India", "England", big), ("England", "India", small), ("India", "England", small), ("England", "India", small)], 1):
         b.inns("t2", no, t, o, xi(t[0], r))
     c = b.career()
@@ -502,3 +502,34 @@ def test_a_fifty_fifty_game_has_no_favourite(monkeypatch):
     monkeypatch.setattr(WP, "chances_before", lambda career, team: g)
     h, r = WP.how_sure(None, "A"), WP.prediction_record(None, "A")
     assert h["games"] == r["total"]["games"] == 2 and h["right"] == r["total"]["right"] == 1 and [w["id"] for w in h["wrong"]] == ["3"]
+
+
+def test_after_a_poor_game_each_format_has_its_own_usual():
+    """After a duck, the next games were all T20s: beside an average of Tests and T20s together they always looked a failure."""
+    from fakecareer import Book
+    from ccstats import moments as MO
+    b = Book()
+    def one(mid, date, sec, fmt, runs, out):
+        b.match(mid, date, "India", "England", section=sec, fmt=fmt, winner="India", result="win")
+        b.inns(mid, 1, "India", "England", [("K Shaw", runs, max(runs, 1), out), ("A Other", 20, 20, True)])
+    for i in range(4):
+        one(f"t{i}", f"2027-01-{i + 1:02d}", "Tests", "Test", 100, True)
+    for i in range(4):
+        one(f"p{i}", f"2027-02-{2 * i + 1:02d}", "T20Is", "T20I", 0, True)
+        one(f"q{i}", f"2027-02-{2 * i + 2:02d}", "T20Is", "T20I", 40, True)
+    c = b.career()
+    of = lambda secs: MO.bounce_back(c, set(c.matches.match_id[c.matches.section.isin(secs)]), "K Shaw")["bat"]   # noqa: E731
+    assert of(["T20Is"])["usual"]["average"] == 20 and not of(["T20Is"])["usual"]["mixed"]
+    x = of(["Tests", "T20Is"])
+    assert x["followed"] == 4 and x["after"]["average"] == 40 and x["usual"] == dict(x["usual"], mixed=True, average=20)          # (it was 46.7: (400 + 160) / 12)
+
+
+def test_a_washed_out_match_is_no_game_a_side_failed_to_win():
+    from fakecareer import Book
+    from ccstats import analysis as A
+    b = Book()
+    for i, (w, how) in enumerate([("India", "win"), ("", "no result"), ("", "no result")]):
+        b.match(f"m{i}", f"2027-01-{i + 1:02d}", "India", "England", section="ODIs", fmt="ODI", winner=w, result=how)
+    c = b.career()
+    assert set(c.matches.result_type) == {"win", "no result"}
+    assert A.team_strength(c, c.matches.match_id) == {"India": 60.0, "England": 40.0}
