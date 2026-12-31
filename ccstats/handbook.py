@@ -215,10 +215,10 @@ def _enough(career, ids, kind: str, section: str) -> dict:
     if not half and not most:
         return _rule("total", title, "No total has been safe yet: sides batting first haven't won half their games at any score.", n, "a hint", tab="Is this total enough?", why=why)
     parts = []
-    if half:
+    if half and not (most and most[0] == half[0]):          # (the same total twice says it once, the stronger way)
         parts.append(f"From {half[0]} upwards the side batting first wins more often than not ({half[2]:,} of {half[1]:,})")
     if most:
-        parts.append(f"from {most[0]} it wins seven in ten or more ({most[2]:,} of {most[1]:,})")
+        parts.append((f"from {most[0]} it" if parts else f"From {most[0]} upwards the side batting first") + f" wins seven in ten or more ({most[2]:,} of {most[1]:,})")
     k, q = (most or half)[2], (most or half)[1]
     return _rule("total", title, "; ".join(parts) + ".", n, how_sure(k, q), tab="Is this total enough?", why=why)
 
@@ -337,7 +337,7 @@ def _newcomers(career, section: str) -> dict:
     title, why = "How new players start", "Give a new batter more than five innings before you judge them."
     outs = int(q.out.sum())
     if outs < 40:
-        return _few("newcomers", title, len(q), 50, "innings", why)
+        return _few("newcomers", title, len(q), max(50, len(q) + 40 - outs), "innings", why)          # (as many more as it takes at the least, not "1 more" for ever)
     share = q.runs.sum() / (q.out * q.usual).sum() * 100
     off = 196 * float(q.runs.std()) / sqrt(outs) / (q.usual.mean() or 1)
     word = f"{100 - share:.0f}% below the usual at their place" if share < 98 else f"{share - 100:.0f}% above the usual at their place" if share > 102 else "at the usual for their place"

@@ -571,3 +571,5 @@ Tests written for the rules of 31 December that had none (`tests/test_look31.py`
 651. **The inbox** forgot any old message once 5,000 had been read (kept by the alphabet of their fingerprints): the oldest go, past 20,000.
 652. **"Thu 31 Dec, 9:05":** from the 10th of a month on the hour lost its nought instead of the day (the daily summary, backups).
 653. **Another career opened** in the same sitting: its cards weren't read ahead for its next new match.
+654. **"Goal reached!" was never said of a goal to win a series** added on Fixtures: the alerts looked for it among the series made up from the scorecards alone, which have other names. They read your schedule now (`ccstats/alerts.py`).
+655. The captain's handbook said the same total twice ("From 180 … more often than not; from 180 it wins seven in ten"), or began "from 180 it wins…"; "needs 1 more innings" for ever on How new players start.

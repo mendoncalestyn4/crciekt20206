@@ -361,3 +361,20 @@ def test_the_inbox_remembers_what_was_read_last(tmp_path):
     got = s.set_inbox(["new"], ["gone"])
     assert len(got["read"]) == ST.INBOX_KEPT and "new" in got["read"] and f"{20_000:05x}" not in got["read"] and f"{1:05x}" in got["read"]
     assert got["removed"] == {"gone"} and s.inbox_state()["read"] == got["read"]
+
+
+def test_winning_a_series_of_the_schedule_is_a_goal_reached():
+    """"Goal reached!" was never said of a goal to win a series added on Fixtures: the alerts looked for it among the series made up from the cards alone, which have other names."""
+    from ccstats import alerts as AL
+    from ccstats import fixtures as F
+    b = Book()
+    b.match("W0", "2027-01-01", "India", "England", section="ODIs", fmt="ODI", winner="India", series="S1", no=1, length=3, season="2026/27")
+    sched = F.make_series("India", "England", "ODI", 3, "home", month="2027-01")
+    goal = dict(id="g1", kind="series", team="India", series=sched[0]["series"])
+    _, seen = AL.check(b.career(), [], ["India"], [goal], {}, sched)
+    b.match("W1", "2027-01-04", "India", "England", section="ODIs", fmt="ODI", winner="India", series="S1", no=2, length=3, season="2026/27")
+    c = b.career()
+    new = c.matches.source[c.matches.match_id == "W1"].tolist() if "source" in c.matches else ["W1"]
+    said, seen = AL.check(c, new, ["India"], [goal], seen, sched)
+    assert [x["text"] for x in said if x["kind"] == "goal"] == [f"{F.goal_label(goal)}: 2–0, won it with 1 match to play."]
+    assert not [x for x in AL.check(c, new, ["India"], [goal], seen, sched)[0] if x["kind"] == "goal"]          # (once)

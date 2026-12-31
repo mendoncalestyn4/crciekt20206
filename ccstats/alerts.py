@@ -32,7 +32,9 @@ def _outcome(r, team: str) -> str:
     return out(r, team)
 
 
-def check(career, added: list[str], my_teams: list[str], goals: list[dict], seen: dict | None) -> tuple[list[dict], dict]:
+def check(career, added: list[str], my_teams: list[str], goals: list[dict], seen: dict | None, sched: list[dict] | None = None) -> tuple[list[dict], dict]:
+    """See the note above. `sched`: your schedule (Fixtures): a goal to win one of its series is about that very series (it was looked for among the ones made up from
+    the scorecards alone, which have other names, so "Goal reached!" was never said of one: 31 December)."""
     seen = dict(seen or {})
     first = not seen.get("started")
     out: list[dict] = []
@@ -56,10 +58,10 @@ def check(career, added: list[str], my_teams: list[str], goals: list[dict], seen
             out.append(dict(kind=kind, title=title, text=text))
 
     # ---------------------------------------------------------------- goals reached
-    from .fixtures import goal_label, goal_progress, track
+    from .fixtures import goal_label, goal_progress, tracked as follow
     from .goals import as_named_now
     try:
-        tracked = track(career, [], auto=tuple(mine))
+        tracked = follow(career, list(sched or []), tuple(mine))
     except Exception as e:  # noqa: BLE001
         hidden.note(e, "alerts: the schedule")
         tracked = None

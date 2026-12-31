@@ -257,13 +257,13 @@ class Site:
             out["records"] = new_records(career, added)[:5]
         if s is not None:
             with contextlib.suppress(Exception):
-                out["alerts"], out["seen"] = AL.check(career, added, list(s.my_teams), list(s.goals), dict(s.alerts_seen))
+                out["alerts"], out["seen"] = AL.check(career, added, list(s.my_teams), list(s.goals), dict(s.alerts_seen), list(s.fixtures))
         return out
 
     def news_of(self, career: Career, added) -> str:
-        """What the news of these matches goes by besides the career, in short: your teams, your goals and what has been said already."""
+        """What the news of these matches goes by besides the career, in short: your teams, your goals, your schedule and what has been said already."""
         s = self.settings(career.name)
-        by = [s.my_teams, s.goals, s.alerts_seen] if s is not None else []
+        by = [s.my_teams, s.goals, s.alerts_seen, s.fixtures] if s is not None else []
         return hashlib.sha1(json.dumps([list(added), by], sort_keys=True, default=str).encode()).hexdigest()
 
     def told(self, name: str, added, news: dict, once: bool = False) -> bool:
