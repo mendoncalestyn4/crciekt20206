@@ -172,6 +172,66 @@ def usual_finish(look, got):
         look.eq(f"{r['player']}: the usual beside it", r["usual"], want, by=0.0051)
 
 
+def dues(t, secs=None) -> dict:
+    """{(batter, bowler): {(match, innings): the times out to expect}} over every innings of these competitions (all of them when left out): the bowler's balls that day at how often they take a
+    wicket in that competition (600 usual balls beside their own), shared among all who batted as wickets were shared in these matches, and how easily that batter gets out to bowlers (five times
+    beside their own)."""
+    key = tuple(sorted(secs or P1.beaten_by(t)[0]))
+    kept = t.__dict__.setdefault("_dues", {})
+    if key in kept:
+        return kept[key]
+    every, hits, due = [], 0, 0.0
+    for sec in key:
+        inns = defaultdict(list)
+        for i in P1.beaten_by(t)[0].get(sec, []):
+            inns[i.m.id, i.x.no].append(i)
+        sp = P1.spells(t)[0].get(sec, [])
+        balls, took = Counter(), Counter()
+        for w, _, _ in sp:
+            balls[w.player] += w.balls
+            took[w.player] += w.wkts
+        usual = sum(took.values()) / max(sum(balls.values()), 1)
+        rate = {p: (took[p] + 600 * usual) / (balls[p] + 600) for p in balls}
+        for k, v in inns.items():
+            bowl = {w.player: w.balls * rate[w.player] for w in v[0].x.bowl if w.balls}
+            due += sum(bowl.values()) * len(v)
+            hits += sum(bool(i.out) and i.by in bowl for i in v)
+            every.append((k, v, bowl))
+    share = hits / due if due else 0.0
+    owed, out = Counter(), Counter()
+    for _, v, bowl in every:
+        for i in v:
+            owed[i.p] += sum(bowl.values()) * share
+            out[i.p] += bool(i.out) and i.by in bowl
+    res: dict = defaultdict(dict)
+    for k, v, bowl in every:
+        for i in v:
+            for w, e in bowl.items():
+                res[i.p, w][k] = e * share * (out[i.p] + 5) / (owed[i.p] + 5)
+    kept[key] = res
+    return res
+
+
+@check("who gets whom out: the usual beside it", "pages close", "")
+def usual_out(look, got):
+    """The preview's two tables (every match of the career says how often each of them takes a wicket or gets out; the meetings are the ones asked about) and Batter v bowler."""
+    if look.path == "/api/preview":
+        sides, me, opp = (got.get("body") or {}).get("matchups") or [], got.get("mine") or got.get("me"), got.get("opp")
+        for s in sides if me and opp else []:
+            if "Usual" not in s.get("cols", []):
+                continue
+            col = {c: j for j, c in enumerate(s["cols"])}
+            for r in s["rows"]:
+                v = dues(look.t).get((r[col["Batter"]], r[col["Bowler"]]), {})
+                ours = lambda m: {me, opp} == set(m.teams) and m.section == (got.get("format") or got.get("section"))      # noqa: E731
+                look.eq(f"{r[col['Bowler']]} v {r[col['Batter']]}: the usual", float(r[col["Usual"]]), sum(e for k, e in v.items() if got.get("mu") or ours(look.t.by_id[k[0]])), by=0.0501)
+    if look.path == "/api/stories" and got.get("tab") == "Batter v bowler" and got.get("one") and "Usual" in got["one"]["cols"]:
+        g, bat = got["one"], got.get("batter")
+        for r in g["rows"]:
+            pair = (bat, r[0]) if bat else (r[0], got.get("bowler"))
+            look.eq(f"{pair[1]} v {pair[0]}: the usual", float(r[g["cols"].index("Usual")]), sum(dues(look.t, got["ticked"]).get(pair, {}).values()), by=0.0501)
+
+
 @check("how often it would usually have been", "pages players", "/api/player")
 def usual_duels(look, got):
     """Beside a batter's nemesis: how often that bowler would usually have got them out. Every time both were in the same innings, a wicket falls to the bowlers in the measure each takes them there, so the
@@ -190,6 +250,7 @@ def usual_duels(look, got):
             look.eq(f"{who}: the hint's meetings", int(q[2]), len(met))
             look.eq(f"{who}: the hint's times", times, r["value"])
         look.eq(f"{who}: the usual isn't more than the meetings", 0 <= u <= len(met), True)
+        look.eq(f"{who}: the usual", u, sum(dues(look.t, secs).get((p, who), {}).values()), by=0.0501)
 
 
 @check("the series to pick from", "pages players", "/api/player")

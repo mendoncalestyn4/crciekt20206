@@ -181,6 +181,9 @@ Read these at the start of every session. They come from the owner and hold unti
 - **Logos and names in straight lines** (23 December, about 18:15 IST, the owner: "the logos and the country name aren't aligned", "Allign it straight check each
   single page"): down every table and every list the logos stand in one straight line and the names beside them all start at the same place
   (`kit/even.tsx`; checked on every page by `tests/align_rules.js`). The column stays centred under its heading.
+  **Center align** (31 December, about 17:55 IST, the owner, of the Series table: "Does this look alligned to you? Doesn't look yo me fix it center align"): what's written in a column stands in the middle under its
+  heading, as it's seen: a table whose words go on two lines has every column of words in the middle, line by line (only logos with their names keep their straight line), a column of dates too, a lone "–" too, and no
+  column keeps room for a longer name that isn't shown.
 - **Nothing half empty, nothing too big or too small** (23 December, about 18:45 IST, the owner: "too much space too big and fix it", "If logos
   seem too small make them big , of they are too big make them small every page"): a page's boxes fit together like bricks (`web/src/bricks.ts`),
   long lists start short with a "Show all" button (`useCut` in `kit/base.tsx`), logos have one size for each kind of place (`kit/sizes.ts`), a

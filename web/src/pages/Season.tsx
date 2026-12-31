@@ -89,7 +89,7 @@ export function Season() {
             <div className="scrollx"><table className="c"><thead><tr><th>Competition</th><th>Played</th>{pr.rows.some((r) => r.pct != null) && <th>Progress</th>}<th>Stage</th><th>Top of the table</th></tr></thead>
               <tbody>{pr.rows.map((r) => (
                 <tr key={r.name}><td><Link className="lk" to={`/seasons?event=${encodeURIComponent(r.event)}&season=${encodeURIComponent(r.season)}${nation ? `&nation=${encodeURIComponent(nation)}` : ""}`}>{r.name}</Link></td>
-                  <td><span className="why">{r.played}</span></td>
+                  <td><WordIn v={r.played} all={pr.rows.map((x) => x.played)} /></td>
                   {pr.rows.some((x) => x.pct != null) && <td>{r.pct != null ? <div className="prog" title={`${Math.round(r.pct)}%`}><i style={{ width: `${r.pct}%` }} /></div> : <span className="why">first season</span>}</td>}
                   <td><WordIn v={r.stage} all={stages} /></td><td><WordIn v={r.leader} all={tops} /></td></tr>))}</tbody></table></div>
             {pr.note && <div className="note">{pr.note}</div>}

@@ -21,6 +21,9 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path[:0] = [str(ROOT), str(ROOT / "tests"), str(ROOT / "tools"), str(Path(__file__).resolve().parent)]
+import asread  # noqa: E402 - every text taken from a page is read as a person reads it
+
+asread.patch()
 # (window width, height, how many screen dots to one of the page's): 1920x1080 at Windows' 100, 125, 150 and 175%, a small laptop, a big screen, a tall window, a short one
 WINDOWS = [(1920, 950, 1), (1536, 730, 1.25), (1280, 600, 1.5), (1097, 520, 1.75), (1366, 640, 1), (2560, 1300, 1), (1080, 1750, 1), (1600, 480, 1), (1440, 800, 1),
            (2400, 1187, 0.8), (2133, 1055, 0.9), (1745, 863, 1.1), (1280, 633, 1.5)]          # (and the browser's own zoom, Ctrl and + or -, at 80, 90, 110 and 150%: check 49)

@@ -42,6 +42,7 @@ function words(children: unknown): unknown {
   let out: unknown[] | null = null;
   for (let i = 0; i < children.length; i++) {
     const c = children[i] as unknown;
+    if (Array.isArray(c)) { const x = words(c); if (x !== c) (out ??= children.slice())[i] = x; continue; }      // (a sentence taken apart at its names: "12 / Dec" in a headline, 31 December)
     if (typeof c !== "string") continue;
     // (the mark between two names that are elements of their own ends the line too: "K Skinner / & / P Donovan")
     if (/^ [·&|] $/.test(c)) { (out ??= children.slice())[i] = `${NB}${c[1]} `; continue; }

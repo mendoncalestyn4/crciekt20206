@@ -18,6 +18,9 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path[:0] = [str(ROOT), str(ROOT / "tests"), str(ROOT / "tools"), str(Path(__file__).resolve().parent)]
+import asread  # noqa: E402 - every text taken from a page is read as a person reads it
+
+asread.patch()
 WORDS = """() => { const out = [], w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT), kept = new Map();
   const zoom = (e) => { let z = 1; for (let x = e; x; x = x.parentElement) z *= parseFloat(getComputedStyle(x).zoom) || 1; return z; };
   const of = (e) => { if (kept.has(e)) return kept.get(e); let o = 1, hid = false; for (let x = e; x && x.nodeType === 1; x = x.parentElement) { const s = getComputedStyle(x); o *= parseFloat(s.opacity); if (s.visibility === 'hidden' || s.display === 'none') hid = true; }

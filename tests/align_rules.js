@@ -110,6 +110,8 @@
           const g = document.createRange(), room = n.parentElement.closest(".evn"); g.setStart(n, k); g.setEnd(n, k + 1); at.push([(room ?? g).getBoundingClientRect().left, c.textContent.trim(), c]); break;
         }
       }
+      // (a table where words go on two lines has its columns of words in the middle, line by line: web/src/fit.ts, "mid")
+      if (table.matches(".mid") && at.every((x) => !x[2].querySelector(".badged, .slot, .lgslot, img"))) continue;
       const said = at.map((x) => x[1]);
       // (a table in two halves side by side is one list: a column of sentences is one in both)
       const both = table.closest(".side2") ? [...table.closest(".side2").querySelectorAll("table")].flatMap((x) => [...x.tBodies].flatMap((b) => [...b.rows]).map((r) => r.cells[j]?.textContent.trim() ?? "")) : said;
@@ -119,6 +121,28 @@
       if (off.length) out.push(`${name(table)}: ${heads[j].textContent.trim() || `column ${j + 1}`}: "${off[0][1].slice(0, 30)}" starts ${Math.round(off[0][0] - from)}px further along than others in its column (${off.length} of ${at.length})`);
     }
   }
+  // a column's words, all of its rows taken together, stand in the middle under its heading (the owner, 31 December, of a table of series: "Doesn't look aligned, center align"): the room a column keeps for its
+  // widest name may be wider than anything written in it (a score on two lines, two teams one under the other), and then every row stands left of the heading while its room is in the middle
+  const lists = new Map();
+  for (const table of document.querySelectorAll("table")) {
+    if (!visible(table) || !table.tHead) continue;
+    const heads = table.tHead.rows[table.tHead.rows.length - 1].cells, rows = [...table.tBodies].flatMap((b) => [...b.rows]).filter((r) => visible(r) && r.cells.length === heads.length);
+    const list = table.closest(".side2") ?? table; if (!lists.has(list)) lists.set(list, []);
+    for (let j = 0; j < heads.length; j++) {
+      const he = extent(heads[j], true); if (!he || getComputedStyle(heads[j]).textAlign !== "center") continue;
+      for (const r of rows) {
+        const c = r.cells[j]; if (!c.querySelector(".evn, .badged") || c.querySelector("canvas, .echarts, .prog")) continue;
+        let lo = Infinity, hi = -Infinity;
+        const words = document.createTreeWalker(c, NodeFilter.SHOW_TEXT);
+        for (let n = words.nextNode(); n; n = words.nextNode()) { if (!n.textContent.trim() || !visible(n.parentElement)) continue; const g = document.createRange(); g.selectNodeContents(n); for (const q of g.getClientRects()) if (q.width) { lo = Math.min(lo, q.left); hi = Math.max(hi, q.right); } }
+        for (const x of c.querySelectorAll("img, svg, .slot, .lgslot, .lgx")) { const q = x.getBoundingClientRect(); if (q.width) { lo = Math.min(lo, q.left); hi = Math.max(hi, q.right); } }
+        if (hi === -Infinity) continue;
+        const mid = (he[0] + he[1]) / 2, of = lists.get(list), was = of[j] ?? (of[j] = { lo: Infinity, hi: -Infinity, name: `${name(table)}: ${heads[j].textContent.trim()}` });
+        was.lo = Math.min(was.lo, lo - mid); was.hi = Math.max(was.hi, hi - mid);
+      }
+    }
+  }
+  for (const cols of lists.values()) for (const c of cols) if (c && Math.abs(c.lo + c.hi) / 2 > 8) out.push(`${c.name}: its rows together stand ${Math.round(Math.abs(c.lo + c.hi) / 2)}px ${c.lo + c.hi < 0 ? "left" : "right"} of the heading`);
   // up and down: in each row, what's written in a cell is level with what's written in the others (found on 23 December: every name with a
   // badge sat 6px higher than its row's numbers). A cell's words are taken together, so a small line under a name counts with it, and
   // so does a bar drawn under a number.

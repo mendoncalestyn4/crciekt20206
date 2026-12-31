@@ -19,6 +19,9 @@ from pathlib import Path
 
 REPO = Path(os.environ.get("REPO", Path(__file__).resolve().parents[2]))
 sys.path[:0] = [str(REPO), str(REPO / "tests"), str(Path(__file__).resolve().parent)]
+import asread  # noqa: E402 - every text taken from a page is read as a person reads it
+
+asread.patch()
 
 GAPS = re.compile(r"(^|[\s(])&\s*(:|$|\))|&\s{2,}|\bundefined\b|\bnull\b|\bNaN\b|^\s*:|:\s*$|\(\s*\)", re.M)
 

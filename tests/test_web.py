@@ -1232,6 +1232,25 @@ def test_one_logo_size_for_each_kind_of_place(browser, site):
     assert f"fitted(el) - {said_['ROW']})" in LAYOUT            # (the rule every page is read by goes by the same size)
 
 
+def test_the_align_rules_catch_a_column_that_leans(browser):
+    """tests/align_rules.js: a column's rows, taken together, stand in the middle under its heading (the owner, 31 December, of the Series table: "Doesn't look aligned, center align"): not when the room
+    kept for the widest name is wider than anything written in it, and a table with words on two lines (web/src/fit.ts, `mid`) has them in the middle, line by line."""
+    pg = browser.new_page(viewport={"width": 1000, "height": 700})
+    page = """<style>td, th {{ text-align: center; padding: 4px }} table {{ width: 700px }} .evn {{ display: inline-grid; justify-items: start; text-align: left }}
+        .evn::after {{ content: attr(data-w); height: 0; overflow: hidden; visibility: hidden }} .mid .evn {{ display: inline-block; text-align: center }} .mid .evn::after {{ content: none }}</style>
+        <div class="t"><span class="tl">Series</span><table class="{cls}"><thead><tr><th>Started</th><th>Result</th></tr></thead><tbody>
+        <tr><td>1 Oct 2026</td><td><span class="evn" data-w="{room}"><span>India won</span></span></td></tr><tr><td>1 Oct 2026</td><td><span class="evn" data-w="{room}"><span>{second}</span></span></td></tr></tbody></table></div>"""
+    said = lambda **k: (pg.set_content(page.format(**{"cls": "", "room": "West Indies won", "second": "West Indies won", **k})), pg.evaluate(f"(\n{ALIGN}\n)()"))[1]  # noqa: E731
+    try:
+        assert said() == [], "in the middle, both starting at the same place"
+        leans = said(room="A much longer name that isn't shown, further down the list")
+        assert len(leans) == 1 and re.fullmatch(r"Series: Result: its rows together stand \d+px left of the heading", leans[0]), leans
+        two = said(cls="mid", second="West Indies won<br>the series")
+        assert two == [], two
+    finally:
+        pg.close()
+
+
 def test_the_layout_rules_catch_real_faults(browser):
     """tests/layout_rules.js says what's wrong and nothing else: a box half empty beside a long one, a row far taller than what's in it, a logo too
     small or too big for where it stands, a missing logo's room stretched, a number in two lines, the search box

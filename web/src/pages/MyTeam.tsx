@@ -75,7 +75,6 @@ export function MyTeam() {
   const drawn = rs.filter((r) => r.outcome === "D").length, share = wonPct(won, lost, drawn);
   const label = cal ? `${cal.year}–${String(cal.year + 1).slice(2)} season` : "";
   const b = d.block, tiles = d.banner?.tiles ?? [];
-  const hows = b?.trophies?.map((r) => r.how) ?? [], beaten = b?.trophies?.map((r) => r.runners_up) ?? [], finishes = (d.history ?? []).map((r) => r.finish || "–");
   const bn = b?.name ?? b?.section ?? "";      // the competitions in detail, as a title says them
   const chips = d.teams.length > 1 ? d.teams : undefined;
   const sq = b?.squad ?? [];
@@ -297,7 +296,7 @@ export function MyTeam() {
           </Tile>
           <Tile span={6} title="🏆 Trophy cabinet" note={N.trophiesNote(d)}>
             {b.trophies?.length ? <Cut rows={b.trophies} part={[8, 6]}>{(rows) => <table className="c"><thead><tr><th>Title</th><th>How</th><th>Runners-up</th></tr></thead><tbody>{rows.map((r) => (
-              <tr key={r.section + r.season}><td><Name p={`${r.section} ${r.season}`} px={21} /></td><td><WordIn v={r.how} all={hows} /></td><td><TeamIn team={r.runners_up} all={beaten} /></td></tr>))}</tbody></table>}</Cut>
+              <tr key={r.section + r.season}><td><Name p={`${r.section} ${r.season}`} px={21} /></td><td><WordIn v={r.how} all={rows.map((x) => x.how)} /></td><td><TeamIn team={r.runners_up} all={rows.map((x) => x.runners_up)} /></td></tr>))}</tbody></table>}</Cut>
               : <div className="note">No titles yet.</div>}
             {b.records && b.records.length > 0 && <><div className="k3" style={{ marginTop: 14 }}>{d.team} records{(b.sections?.length ?? 1) > 1 ? "" : ` in ${b.section}`}</div>
               <table className="c"><tbody>{b.records.map((r) => <tr key={r.what + (r.section ?? "")}><td><span className="why" style={{ whiteSpace: "nowrap" }}>{r.section ? `${fmtsOf(r.section)} · ` : ""}{r.what}</span></td><td><span className="why" style={{ color: "var(--ink)" }}>{r.detail}</span></td></tr>)}</tbody></table></>}
@@ -309,7 +308,7 @@ export function MyTeam() {
             <tbody>{rows.map((r) => (
               <tr key={r.season + r.section}><td><span className="tn dimn">{r.season}</span></td><td className="lead"><Name p={r.section} px={20} /></td>
                 <td className="r"><span className="tn">{wdl(r.won, r.drawn, r.lost)}</span></td>
-                <td className="r"><span className="tn dimn">{r.win_pct == null ? "–" : `${rnd(r.win_pct)}%`}</span></td><td><WordIn v={r.finish || "–"} all={finishes} /></td></tr>))}</tbody></table>}</Cut>
+                <td className="r"><span className="tn dimn">{r.win_pct == null ? "–" : `${rnd(r.win_pct)}%`}</span></td><td><WordIn v={r.finish || "–"} all={rows.map((x) => x.finish || "–")} /></td></tr>))}</tbody></table>}</Cut>
         </Tile>}
         <Tile span={d.history?.length || wk("history") ? 6 : 12} title="📝 Your match notes" note={N.notesNote()}>
           {wk("notes") ? <Working /> : d.notes?.length ? <Cut rows={d.notes}>{(rows) => <table className="c"><tbody>{rows.map((n) => (

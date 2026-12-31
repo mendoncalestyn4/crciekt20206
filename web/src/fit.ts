@@ -14,6 +14,7 @@ function undo(): void {
     el.style.zoom = el.dataset.fitZoom ?? "";
     delete el.dataset.fitFs;
     delete el.dataset.fitZoom;
+    el.classList.remove("stk", "mid");
     if (el.classList.contains("wraps")) { el.classList.remove("wraps"); el.querySelectorAll(".wr").forEach((c) => c.classList.remove("wr")); }
     if (el.dataset.fitTie) { const t = words(el); if (t) t.textContent = (t.textContent ?? "").replace("\u00a0", " "); delete el.dataset.fitTie; }
     if (el.dataset.fitWs) { el.style.whiteSpace = ""; delete el.dataset.fitWs; }
@@ -138,12 +139,33 @@ export function keepInside(root: ParentNode = document): void {
   });
 }
 
+/** Whether what's written in a name's room stands on more than one line. */
+function twoLines(el: HTMLElement): boolean {
+  const r = document.createRange(); r.selectNodeContents(el);
+  const at = [...r.getClientRects()].filter((q) => q.width > 0 && q.height > 0);
+  const first = Math.min(...at.map((q) => q.bottom));          // (the span around the words counts as one box of both lines)
+  return at.some((q) => q.top > first - 2);
+}
+
 /** The tables alone. (A page just opened does this before it's drawn for the first time: its wide tables stood over the edge of their tiles
  *  till the charts had come to rest, 30 December.) */
 export function tablesInside(root: ParentNode = document): void {
   root.querySelectorAll<HTMLElement>(".t table").forEach((tb) => {
     const tile = tb.closest(".t");
     if (!tile) return;
+    // (two sides that don't fit beside each other stand one under the other in every row, as wide as the longer of them, so they stand under their heading: on two lines by themselves
+    // their column kept the room of one line and they stood 39px to the left of it, 31 December)
+    if (!tb.classList.contains("stk") && [...tb.querySelectorAll(".badged > span + span:not(.evn):not(.why)")].some((s) => cssRect(s).top > cssRect(s.previousElementSibling!).bottom - 4)) {
+      if (!shrunk.has(tb)) { tb.dataset.fitFs = tb.style.fontSize; tb.dataset.fitZoom = tb.style.zoom; shrunk.add(tb); }
+      tb.classList.add("stk");
+    }
+    // (a column whose words go on two lines leaves room beside them: then every column of words stands in the middle under its heading, each line of it, in both halves of a list. The owner, 31 December,
+    // of the scores and results: "Doesn't look aligned, center align")
+    if (!tb.classList.contains("mid") && [...tb.querySelectorAll<HTMLElement>("td > .evn:not(.in)")].some(twoLines))
+      for (const x of tb.closest(".side2")?.querySelectorAll<HTMLElement>("table") ?? [tb]) {
+        if (!shrunk.has(x)) { x.dataset.fitFs = x.style.fontSize; x.dataset.fitZoom = x.style.zoom; shrunk.add(x); }
+        x.classList.add("mid");
+      }
     // (its own box, not only the tile: one of two tables side by side reached over the tile's edge, found on 23 December)
     let box = tb.parentElement;
     while (box && box !== tile && !cssRect(box).width) box = box.parentElement;

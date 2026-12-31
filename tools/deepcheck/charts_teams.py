@@ -287,7 +287,10 @@ def c40(look, got):
     last = None
     for r in d["together"]:
         bat, ball = want[r["team"]]
-        look.eq(f"together {r['player']}", r["both"], round(r["bat"] or 0) + round(r["ball"] or 0), 1e-9)          # (the sum of the two as they're read, each counted on its own below)
+        if r["bat"] is None or r["ball"] is None:
+            look.eq(f"together {r['player']}", r["both"], bat.get(r["player"], 0) + ball.get(r["player"], 0), 0.0101)
+        else:          # (the sum of the two as they're read, each counted on its own below)
+            look.eq(f"together {r['player']}", r["both"], round(r["bat"]) + round(r["ball"]), 1e-9)
         look.eq(f"together {r['player']} with the bat", r["bat"] or 0, bat.get(r["player"], 0), 0.0101)
         look.eq(f"together {r['player']} with the ball", r["ball"] or 0, ball.get(r["player"], 0), 0.0101)
         look.eq("the most first", last is None or r["both"] <= last + 1e-6, True)

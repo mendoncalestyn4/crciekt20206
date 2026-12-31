@@ -44,7 +44,7 @@ export function TeamIn({ team, all }: { team: string; all: string[] }) {
  *  so it's left as it is. */
 export function WordIn({ v, all }: { v: string; all: string[] }) {
   const w = room(all);
-  return w == null ? <span className="why"><T>{v}</T></span> : <Even w={w} className={v.length > SHORT ? "why in" : "why"}><T>{v}</T></Even>;
+  return w == null || v === "–" ? <span className="why"><T>{v}</T></span> : <Even w={w} className={v.length > SHORT ? "why in" : "why"}><T>{v}</T></Even>;
 }
 
 /** A column whose words are longer than this is one of sentences: they wrap, and are left as they are. */
@@ -114,8 +114,11 @@ export function Grid({ t, keep = "", short }: { t: GridT; keep?: string; short?:
   // a column with nothing in any row (a stage where no meeting was a knockout, the team of a team's own record) isn't drawn
   const holds = t.cols.map((_, j) => !t.rows.length || t.rows.some((r) => r[j] !== ""));
   // the widest name of each column of teams (both sides of an "A v B") and of the players with a badge: every row takes its room
+  // a long list (every series of every format: 950 rows) starts with its first rows, the rest one click away
+  const [shown, rest] = useCut(useMemo(() => t.rows.map((_, i) => i), [t]), short);      // (each row's place in the list: its light, link and mark go with it)
   const wide = useMemo(() => {
-    const of = (j: number) => t.rows.flatMap((r, i) => (r[j] != null ? [String(r[j]) + (j === (t.mark_col ?? 0) ? marked(t.marks?.[i]) : "")] : []));
+    // (of the rows that are shown: a long name further down the list kept its room, and every column stood 13 to 51px left of its heading, 31 December)
+    const of = (j: number) => shown.flatMap((i) => { const r = t.rows[i]!; return (r[j] != null ? [String(r[j]) + (j === (t.mark_col ?? 0) ? marked(t.marks?.[i]) : "")] : []); });
     const teams = new Map((t.badges ?? []).map((j) => { const x = of(j).map((v) => v.split(" v ")); return [j, [0, 1].map((k) => widest(x.flatMap((s) => (s[k] != null ? [s[k]!] : []))))]; }));
     // (and the columns of short words in the middle of a table, players without a badge most of all: they start together too, under a centred heading;
     // a column of sentences wraps, so it's left alone)
@@ -125,12 +128,11 @@ export function Grid({ t, keep = "", short }: { t: GridT; keep?: string; short?:
     }));
     // (a date, a score, "6/30 (3.4)": never in two lines; where there isn't room it's the names that wrap)
     const tight = new Set(t.cols.flatMap((_, j) => (!badge.has(j) && j !== t.who_col && of(j).every((x) => x.length <= 14) ? [j] : [])));
-    return { teams, words, tight, who: t.who_col != null ? widest(of(t.who_col)) : "" };
-  }, [t]);
-  // a long list (every series of every format: 950 rows) starts with its first rows, the rest one click away
-  const [shown, rest] = useCut(useMemo(() => t.rows.map((_, i) => i), [t]), short);      // (each row's place in the list: its light, link and mark go with it)
+    const day = !badge.has(0) && shown.length > 0 && of(0).length === shown.length && of(0).every((x) => /^\d{1,2} \p{L}{3} \d{4}$/u.test(x));
+    return { teams, words, tight, day, who: t.who_col != null ? widest(of(t.who_col)) : "" };
+  }, [t, shown]);
   return (<>
-    <Halves className={`c${holds[0] && t.cols[0] === "" && t.rows.every((r) => /^\d*$/.test(String(r[0] ?? ""))) ? " rk0" : ""}`} rows={shown} head={<tr>{t.cols.map((c, i) => holds[i] && <th key={i} className={num.has(i) ? "r" : ""}>{c}</th>)}{t.luck?.some(Boolean) && <th className="lkc">Real or luck?</th>}</tr>}
+    <Halves className={`c${holds[0] && t.cols[0] === "" && t.rows.every((r) => /^\d*$/.test(String(r[0] ?? ""))) ? " rk0" : ""}${wide.day ? " day0" : ""}`} rows={shown} head={<tr>{t.cols.map((c, i) => holds[i] && <th key={i} className={num.has(i) ? "r" : ""}>{c}</th>)}{t.luck?.some(Boolean) && <th className="lkc">Real or luck?</th>}</tr>}
       row={(i) => (
         <tr key={i} className={t.hi[i] ? "me" : t.dim?.[i] ? "dimrow" : ""} data-parts={t.parts?.[i] ? JSON.stringify(t.parts[i]) : undefined}>{t.rows[i]!.map((v, j) => {
           if (!holds[j]) return null;
@@ -144,7 +146,7 @@ export function Grid({ t, keep = "", short }: { t: GridT; keep?: string; short?:
           if (badge.has(j) && v != null) return <td key={j}>{link ? <Link className="lk" to={`/matches/${link}${keep}`}><Badged text={text} slot={slot} wide={wide.teams.get(j)} mark={j === (t.mark_col ?? 0) ? t.marks?.[i] : ""} /></Link>
             : <Badged text={text} slot={slot} wide={wide.teams.get(j)} mark={j === (t.mark_col ?? 0) ? t.marks?.[i] : ""} />}</td>;
           return <td key={j} className={`${num.has(j) ? "r" : wide.tight.has(j) ? "nw" : ""}${t.bold === j ? " bold" : ""}`}>{num.has(j) ? <span className="tn">{text}</span>
-            : link ? <Link className="lk" to={`/matches/${link}${keep}`}>{text}</Link> : wide.words.has(j) ? <Even w={wide.words.get(j)!} className={text.length > SHORT ? "why in" : "why"}><T>{text}</T></Even>
+            : link ? <Link className="lk" to={`/matches/${link}${keep}`}>{text}</Link> : wide.words.has(j) && text !== "–" ? <Even w={wide.words.get(j)!} className={text.length > SHORT ? "why in" : "why"}><T>{text}</T></Even>
             : <span className="why"><T>{text}</T>{j === (t.mark_col ?? 0) ? marked(t.marks?.[i]) : ""}</span>}</td>;
         })}{t.luck?.some(Boolean) && <td className="lkc"><Luck m={t.luck[i]} /></td>}</tr>)} />
     {rest}</>

@@ -23,6 +23,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import threading
 import time
 import urllib.request
 import zipfile
@@ -55,8 +56,20 @@ class Run:
             env["PYTHONPATH"] = str(where)
         lock = home / "running.json"
         lock.unlink(missing_ok=True)
-        self.proc = subprocess.Popen([*command, "--no-window"], cwd=where, env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=os.name != "nt")
+        self.proc = subprocess.Popen([*command, "--no-window"], cwd=where, env=env, stdout=subprocess.DEVNULL, stderr=(home / "said.txt").open("wb"), start_new_session=os.name != "nt")
+        self.home = home
         self.port = int(self.wait("it started", lambda: json.loads(lock.read_text(encoding="utf-8")) if lock.is_file() else None, 240)["port"])
+        threading.Thread(target=self._window, daemon=True).start()
+
+    def _window(self) -> None:
+        """One window left open, as a browser would (each keeps one stream of news): without any, the program closes by itself four minutes after it started."""
+        while self.proc.poll() is None:
+            try:
+                with urllib.request.urlopen(f"http://127.0.0.1:{self.port}/api/events", timeout=60) as r:
+                    for _ in r:
+                        pass
+            except OSError:
+                time.sleep(1)
 
     def wait(self, what: str, check, seconds: float):
         end, last = time.time() + seconds, None
@@ -67,7 +80,7 @@ class Run:
             except Exception as e:  # noqa: BLE001
                 last = e
             if self.proc.poll() is not None:
-                raise SystemExit(f"FAILED: {what} (the program closed by itself, code {self.proc.returncode})")
+                raise SystemExit(f"FAILED: {what} (the program closed by itself, code {self.proc.returncode}): " + (self.home / "said.txt").read_text(encoding="utf-8", errors="replace")[-1500:])
             time.sleep(1)
         raise SystemExit(f"FAILED: {what} (waited {seconds:.0f} s; {last})")
 
@@ -98,7 +111,10 @@ class Run:
             subprocess.run(["taskkill", "/PID", str(self.proc.pid), "/T", "/F"], capture_output=True)
         else:
             import signal
-            os.killpg(self.proc.pid, signal.SIGTERM)
+            try:
+                os.killpg(self.proc.pid, signal.SIGTERM)
+            except ProcessLookupError:          # (gone already)
+                pass
         try:
             self.proc.wait(60)
         except Exception:  # noqa: BLE001
@@ -116,14 +132,17 @@ def used(old: Run, cards: Path, mine: list[str], seed: int, say) -> dict:
     code, out = old.ask("/api/settings", {"action": "teams", "teams": mine})
     assert code == 200, out
     old.ask("/api/program", {"action": "tour_done"})
-    did = {"matches": n, "notes": 0, "plans": 0, "refused": 0}
+    did = {"matches": n, "noted": {}, "notes": 0, "plans": 0, "refused": 0}
     did["size"] = old.ask("/api/program", {"action": "size", "size": 80})[0]
     from ccstats.loader import Career
     c = Career.build("x", [(f.name, f.read_bytes()) for f in sorted(cards.glob("*.txt"))])
     m = c.matches.sort_values(["date", "match_id"])
     for mid in rnd.sample(m.match_id[m.home.isin(mine) | m.away.isin(mine)].tolist(), 5):
-        code, out = old.ask("/api/notes", {"match": mid, "text": f"Zoë's note, “rested” · {mid[:4]} – très bien 🏏"})
+        said = f"Zoë's note, “rested” · {mid[:4]} – très bien 🏏"
+        code, out = old.ask("/api/notes", {"match": mid, "text": said})
         did["notes"] += code == 200
+        if code == 200:
+            did["noted"][mid] = said
     # the schedule and the goals: the ones madeplan.py makes, sent over the old version's own address
     import types
 
@@ -242,9 +261,9 @@ def main() -> None:
         notes = before.get("notes") or {}
         if len(notes) != did["notes"]:
             bad("a note never kept", f"{did['notes']} written, {len(notes)} in the settings")
-        for mid, text in notes.items():
+        for mid, text in did["noted"].items():          # (the settings keep them by the card's own name, a page by the match)
             got = b.ask(f"/api/match/{quote(mid, safe='')}")[1]
-            if (text if isinstance(text, str) else text.get("text", "")) not in json.dumps(got, ensure_ascii=False):
+            if text not in json.dumps(got, ensure_ascii=False):
                 bad("a note not shown", text, f"/api/match/{mid}")
         # ---- a home that never had the old version: the same cards, the same settings
         (fresh / "careers").mkdir(parents=True)

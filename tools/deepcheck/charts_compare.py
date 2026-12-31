@@ -292,7 +292,10 @@ def things(look, got):
         shown = [number(x) for x in c["values"]]
         if several and c["name"].startswith("Average"):          # (said against the usual: "+46%", "6.3×")
             vals = [None if b is None else b - 100 for b in vals]
-        for p, a, b, x in zip(each, shown, vals, c["values"]):
+        if c["name"] == "Average, against the usual":          # (the fight card's own sum, 31 December: 146% stood under its +48%)
+            for p, x in zip(each, c["values"]):
+                look.fair(f"{p} {c['name']}", x, fair(look.t, secs, disc, "average", p))
+        for p, a, b, x in zip(each, shown, vals, c["values"]) if c["name"] != "Average, against the usual" else ():
             look.eq(f"{p} {c['name']}", a, b, by=5.01 if str(x).endswith("×") else 0 if isinstance(b, int) else 0.5001 if several else 0.00501 if c["name"] == "Economy" else 0.0501)
         less = c["name"] in ("Economy", "Balls a wicket", "Ducks, fewer") or c["name"].startswith("Innings to") or (disc == "Bowling" and not several and c["name"].startswith("Average"))
         best = (min if less else max)(shown)

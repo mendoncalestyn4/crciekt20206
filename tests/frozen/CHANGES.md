@@ -112,3 +112,5 @@ Each time the frozen copy (tests/frozen/fixtures.json.gz) is saved again, the re
 - 30 December 2026 (the 20-season career): finds 479 and 480: the biggest change of a career from enough players, one order of competitions
 - 31 December 2026: Finds 497 to 500: places nobody was told, how often it was right from ten games on, a record stands till today, a match without a ball
 - 31 December 2026 (the 20-season career): Finds 497 to 500: places nobody was told, how often it was right from ten games on, a record stands till today, a match without a ball
+- 31 December 2026: 31 December: what a long career's pages showed (finds 502-630): too early under five innings, no. 1 not #1, what's usual from every match, sums as read, the year not the tournament, two of a side printed alike
+- 31 December 2026 (the 20-season career): 31 December: as the fixtures' own (finds 502-630)

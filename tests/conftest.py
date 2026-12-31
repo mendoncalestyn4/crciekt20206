@@ -1,7 +1,9 @@
 """Every test run keeps its careers in a folder of its own, never in Documents\\Cricket Captain Stats Pack: a test
 that saves a career can't change what another test (or a second run at the same time) reads back."""
-import functools
+import importlib.util
 import os
+import sys
+from pathlib import Path
 
 import pytest
 
@@ -92,32 +94,14 @@ def pytest_collection_modifyitems(config, items):
     items[:] = keep
 
 
-def _as_read(x):
-    """What a page says, as a person reads it: the spaces and joiners that hold a date, a season or a score on one line (web/src/whole/jsx-runtime.ts, tried by test_words_held.py) are a plain
-    space and nothing."""
-    if isinstance(x, str):
-        return x.replace("\u00a0", " ").replace("\u2060", "")
-    if isinstance(x, list):
-        return [_as_read(y) for y in x]
-    return {k: _as_read(v) for k, v in x.items()} if isinstance(x, dict) else x
-
-
 @pytest.fixture(autouse=True, scope="session")
 def _pages_read_as_a_person_reads_them():
     """Every text a browser test takes from a page (31 December: "8 Nov 2027" is held together by spaces that don't break, and a test that looks for it, or makes sure of its absence, must see
-    it as anybody would)."""
-    try:
-        from playwright import sync_api
-    except ImportError:
-        yield
-        return
-    before = []
-    for kind, names in ((sync_api.Page, ("inner_text", "text_content", "evaluate", "eval_on_selector_all")), (sync_api.Frame, ("evaluate",)), (sync_api.ElementHandle, ("inner_text", "text_content", "evaluate")),
-                        (sync_api.Locator, ("inner_text", "text_content", "all_inner_texts", "all_text_contents", "evaluate", "evaluate_all"))):
-        for name in names:
-            real = getattr(kind, name)
-            before.append((kind, name, real))
-            setattr(kind, name, functools.wraps(real)(lambda self, *a, _real=real, **k: _as_read(_real(self, *a, **k))))
+    it as anybody would): tools/deepcheck/asread.py, which the checks outside pytest use too."""
+    spec = importlib.util.spec_from_file_location("asread", Path(__file__).parents[1] / "tools" / "deepcheck" / "asread.py")
+    asread = sys.modules.setdefault("asread", importlib.util.module_from_spec(spec))
+    if not hasattr(asread, "patch"):
+        spec.loader.exec_module(asread)
+    undo = asread.patch()
     yield
-    for kind, name, real in before:
-        setattr(kind, name, real)
+    undo()

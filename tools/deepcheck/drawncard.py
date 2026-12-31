@@ -14,6 +14,9 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path[:0] = [str(ROOT), str(ROOT / "tests"), str(ROOT / "tools"), str(ROOT / "tools" / "deepcheck")]
+import asread  # noqa: E402 - every text taken from a page is read as a person reads it
+
+asread.patch()
 
 BAT = re.compile(r"^(.+?)\s+(\d+)\s+(\d+)\s+(\d+|-)\s+(\d+|-)\s*$")
 BOWL = re.compile(r"^(.+?)\s+(\d+(?:\.\d)?)\s+(\d+|-)\s+(\d+)\s+(\d+|-)\s+(\d+\.\d+)\s*$")

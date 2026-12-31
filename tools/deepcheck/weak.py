@@ -24,6 +24,9 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path[:0] = [str(ROOT), str(ROOT / "tests"), str(ROOT / "tools"), str(Path(__file__).resolve().parent)]
+import asread  # noqa: E402 - every text taken from a page is read as a person reads it
+
+asread.patch()
 GB = 1 << 30
 
 

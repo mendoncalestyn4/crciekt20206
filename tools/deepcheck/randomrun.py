@@ -26,6 +26,9 @@ from pathlib import Path
 REPO = Path(os.environ.get("REPO", Path(__file__).resolve().parents[2]))
 HERE = Path(__file__).resolve().parent
 sys.path[:0] = [str(REPO), str(REPO / "tests"), str(HERE)]
+import asread  # noqa: E402 - every text taken from a page is read as a person reads it
+
+asread.patch()
 
 BAD = re.compile(r".{0,40}\b(?:NaN|undefined|Infinity|Couldn't be worked out|Something went wrong|Traceback)\b.{0,40}")
 
