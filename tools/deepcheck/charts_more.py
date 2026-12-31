@@ -307,15 +307,15 @@ def badges_of(t, sec: str) -> Counter:
                 days[side].append(m.date)
         if m.stage == "Final" and (a := award(m)):
             out["Player of the Match in a final", m.id, a[1], ""] += 1
-    runs: Counter = Counter()
+    runs: dict = defaultdict(list)
     bar = BIG[ms[0].kind] if ms else 50
     for m in ms:
         for x in m.listed:
             for b in x.bat:
                 if b.batted:
-                    runs[b.player] = runs[b.player] + 1 if b.runs >= bar else 0
-                    if runs[b.player] == 3:
-                        out[f"Three {bar}s in a row", m.id, b.player, sec] += 1
+                    runs[b.player] = [*runs[b.player], said(b)] if b.runs >= bar else []
+                    if len(runs[b.player]) == 3:
+                        out[f"Three {bar}s in a row", m.id, b.player, ", ".join(runs[b.player])] += 1          # (the three scores, as the page has them since 31 December)
     kept[sec] = Counter({k: v for k, v in out.items() if v > 0})
     return kept[sec]
 

@@ -577,7 +577,7 @@ def tournament(look, got):
     if not ms or not d or got.get("tab") != "Tournament":
         return
     look.eq("nothing is missing", d["missing"], {})
-    glance(look, d, ms, "year" if {m.section for m in ms} <= {"Tests", "ODIs", "T20Is"} else "tournament")          # (a year of series is no tournament)
+    glance(look, d, ms, "year" if "(bilateral series)" in got["event"] or got["event"] in ("Tests", "ODIs", "T20Is") else "tournament")          # (a year of series is no tournament)
 
 
 def glance(look, d: dict, ms: list, word: str) -> None:
