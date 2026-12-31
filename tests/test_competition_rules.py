@@ -88,8 +88,8 @@ def test_world_test_championship_level_teams_split_by_series_won_then_runs_per_w
         dict(match_id="4", series_id="s3", series_length=1, home="C", away="D", winner=""),
     ])
     assert SN._series_won(games) == {"A": 1}
-    innings = pd.DataFrame([dict(match_id="1", team="A", opposition="C", runs=400, wickets=10),
-                            dict(match_id="1", team="C", opposition="A", runs=200, wickets=10)])
+    innings = pd.DataFrame([dict(match_id="1", team="A", opposition="C", runs=400, wickets=10, balls=600),
+                            dict(match_id="1", team="C", opposition="A", runs=200, wickets=10, balls=400)])
     ratio = SN._runs_per_wicket_ratio(Row(innings=innings), games[games.match_id == "1"])
     assert ratio == {"A": 2.0, "C": 0.5}
 

@@ -920,6 +920,8 @@ def _match_rows(m, c, season, series_id_, stage, division, fixes) -> tuple:
         for w, raw in zip(inn.bowling, _bowling_raw(inn, namesakes)):
             if w.wickets:
                 alike.setdefault(w.player, []).append(raw)
+        # (an innings of 0/0 without a ball never began: the two the card has as "not out, 0 off 0" didn't bat, any more than the nine under them; until 31 December each had an innings more)
+        began = bool(inn.balls or inn.total or inn.wickets or any(b.runs or b.balls for b in inn.batting))
         for b, raw in zip(inn.batting, _batting_raw(inn) if not no_ball_bowled(m) else []):
             player = fixes.rename(raw, inn.team)
             # "D Jansen or M Jansen" (the card can't tell them apart) is renamed name by name
@@ -933,9 +935,9 @@ def _match_rows(m, c, season, series_id_, stage, division, fixes) -> tuple:
                 fielder = fixes.rename(fielder, inn.bowling_team)
             B.append(dict(
                 match_id=m.match_id, innings_no=inn.number, team=inn.team, opposition=inn.bowling_team,
-                player=player, position=b.position, did_bat=b.did_bat, runs=b.runs, balls=b.balls,
-                fours=b.fours, sixes=b.sixes, out=b.did_bat and not b.not_out, how_out=b.how_out,
-                dismissal=b.dismissal, bowler=bowler, fielder=fielder if b.fielder else "",
+                player=player, position=b.position, did_bat=b.did_bat and began, runs=b.runs, balls=b.balls,
+                fours=b.fours, sixes=b.sixes, out=b.did_bat and began and not b.not_out, how_out=b.how_out if began else "dnb",
+                dismissal=b.dismissal if began else "", bowler=bowler, fielder=fielder if b.fielder else "",
                 fielder_resolved=resolved if b.fielder else False))
             if b.how_out in ("caught", "stumped") and b.fielder and not SUB_RE.match(b.fielder):
                 # (a catch by a substitute fielder, "c Sub", belongs to no one in the XI)

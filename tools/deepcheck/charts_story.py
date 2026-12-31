@@ -123,7 +123,7 @@ def story(look, got):
             for (_, q), v in points(t, sec).get(m.id, {}).items():
                 tot["points"][m.season][q] += v
             if not m.no_ball():
-                for x in m.inns:
+                for x in m.listed:
                     for b in x.bat:
                         if b.batted:
                             tot["runs"][m.season][b.player] += b.runs
@@ -191,7 +191,7 @@ def milestones(look, got):
         if kind == "multi":
             for m in ms:
                 r, w = Counter(), Counter()
-                for x in m.inns:
+                for x in m.listed:
                     for b in x.bat:
                         r[b.player] += b.runs if b.batted else 0
                     for z in x.bowl:

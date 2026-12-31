@@ -139,7 +139,7 @@ def brings(t, sec: str) -> dict:
         for side in m.teams:
             at, own = nth[side], defaultdict(lambda: [[], 0, 0])
             nth[side] += 1
-            for x in m.inns:
+            for x in m.listed:
                 if x.team == side:
                     for b in x.bat:
                         own[b.player][0].append(b.pos)

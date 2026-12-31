@@ -529,13 +529,14 @@ def xis(career, section: str, team: str, last: int = RECENT) -> list[list[str]]:
     (25 December: after a washed-out match a side's last eleven was nobody at all, and its chance in the next one fell by a third)."""
     from .bygroup import rows_of
     from .records import by_played
+    from .stats import named_eleven
     m = career.matches[(career.matches.section == section) & ((career.matches.home == team) | (career.matches.away == team))]
     ids = list(by_played(career, m.sort_values(["date", "match_id"])).match_id)
     n = last
     while True:
         few = ids[-n:]
         b = rows_of(career, career.batting, "team", team, tuple(few))
-        b = b.sort_values(["innings_no", "position"], kind="stable")
+        b = named_eleven(career, b).sort_values(["innings_no", "position"], kind="stable")
         by = {k: list(dict.fromkeys(g.player))[:11] for k, g in b.groupby("match_id")}
         got = [by[i] for i in few if i in by]
         if len(got) >= last or n >= len(ids):

@@ -58,13 +58,13 @@ def one(look, g, ko):
     look.eq(f"{tag}: the result", (g["result"], g["by"]), (told(m), won_by(m, on)))
     a = award(m)
     look.eq(f"{tag}: the player of the match", g["best"].split(" (")[0], (a[1] if a else m.motm or "").split(" (")[0])
-    bats = [(b.runs, not b.out, b.balls) for i in m.inns for b in i.bat if b.batted]
+    bats = [(b.runs, not b.out, b.balls) for i in m.listed for b in i.bat if b.batted]
     if look.eq(f"{tag}: somebody batted", bool(g["bat"]), bool(bats)) and bats:
         top = max(b[0] for b in bats)
         fast = min(b[2] for b in bats if b[0] == top)
         v = int(g["bat"]["text"].rstrip("*"))
         look.eq(f"{tag}: the highest score", (v, g["bat"]["balls"]), (top, fast))
-        look.eq(f"{tag}: who made it", any(b.player == g["bat"]["player"] and b.runs == top and b.balls == fast and b.out == ("*" not in g["bat"]["text"]) and b.team == g["bat"]["team"] for i in m.inns for b in i.bat), True)
+        look.eq(f"{tag}: who made it", any(b.player == g["bat"]["player"] and b.runs == top and b.balls == fast and b.out == ("*" not in g["bat"]["text"]) and b.team == g["bat"]["team"] for i in m.listed for b in i.bat), True)
     balls = [(w.wkts, -w.runs) for i in m.inns for w in i.bowl if w.wkts]
     if look.eq(f"{tag}: somebody took one", bool(g["ball"]), bool(balls)) and balls:
         k, r = max(balls)
@@ -142,12 +142,12 @@ def night(look, got):
     seen = [one(look, g, ko) for g in n["games"]]
     if g := re.match(r"(\d+) knockout games?\. The best with the bat was (.+?)'s? (\d+)(\*?)(?:, with the ball (.+?)'s? (\d+)/(\d+))?\.", n["tell"]):
         look.eq("how many", int(g[1]), len(ko))
-        look.eq("the highest score of them all", int(g[3]), max(b.runs for m in ko for i in m.inns for b in i.bat if b.batted))
+        look.eq("the highest score of them all", int(g[3]), max(b.runs for m in ko for i in m.listed for b in i.bat if b.batted))
         if g[6]:
             k, r = max((w.wkts, -w.runs) for m in ko for i in m.inns for w in i.bowl)
             look.eq("the best figures of them all", (int(g[6]), int(g[7])), (k, -r))
     else:
-        look.eq("the sentence is there", not any(b.batted for m in ko for i in m.inns for b in i.bat), True)
+        look.eq("the sentence is there", not any(b.batted for m in ko for i in m.listed for b in i.bat), True)
     ours = [(m, on) for m, on in seen if team in m.teams]
     look.eq("their cup in a word", "won the cup" in n["tell"], bool(ours) and ours[-1][0].stage == "Final" and ours[-1][1] == team)
     look.eq("not in it", "weren't in them" in n["tell"], not ours)
@@ -156,16 +156,16 @@ def night(look, got):
 def _points(t, sec: str, season: str, ipl: bool) -> dict:
     """{(player, side): [with the bat, with the ball, matches]} of one competition's season."""
     whole = [m for m in t.matches if m.section == sec and not m.no_ball()]
-    bats, balls = [b for m in whole for i in m.inns for b in i.bat if b.batted], [w for m in whole for i in m.inns for w in i.bowl]
+    bats, balls = [b for m in whole for i in m.listed for b in i.bat if b.batted], [w for m in whole for i in m.inns for w in i.bowl]
     pace = (sum(b.runs for b in bats) / max(1, sum(b.balls for b in bats)), sum(w.runs for w in balls) / max(1, sum(w.balls for w in balls)))
     out = defaultdict(lambda: [0.0, 0.0, 0])
     for m in t.matches:
         if m.section != sec or m.season != season:
             continue
-        for p, s in {(b.player, b.team) for i in m.inns for b in i.bat}:
+        for p, s in {(b.player, b.team) for i in m.listed for b in i.bat}:
             out[p, s][2] += 1
         if ipl:
-            for i in m.inns:
+            for i in m.listed:
                 for b in i.bat:
                     if b.batted:
                         out[b.player, b.team][0] += 2.5 * (b.fours or 0) + 3.5 * (b.sixes or 0)
@@ -175,7 +175,7 @@ def _points(t, sec: str, season: str, ipl: bool) -> dict:
         if m.no_ball():
             continue
         slow = m.kind == "multi"
-        for i in m.inns:
+        for i in m.listed:
             for b in i.bat:
                 if b.batted:
                     out[b.player, b.team][0] += b.runs + (10 if b.runs >= 50 else 0) + (10 if b.runs >= 100 else 0) + (0 if slow else (b.runs - b.balls * pace[0]) / 2)

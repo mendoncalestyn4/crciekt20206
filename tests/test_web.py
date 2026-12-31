@@ -810,6 +810,7 @@ def test_a_saved_picture_is_the_tile_as_it_looks(browser, site, tmp_path, size, 
                 dl.value.save_as(f)
                 seen += 1
                 if (off := unlike(shot, f)) > 0.3:
+                    f.with_name(f"{seen - 1}-page.png").write_bytes(shot)          # (to be looked at beside the saved one)
                     bad.append((path, name, off))
             assert seen > before, f"no chart on {path}: is that still its address?"
     finally:

@@ -438,7 +438,7 @@ def tug(look, got):
         look.eq(f"after {m.id}", (p["won"], p["lost"]), tuple(w))
     r, k = Counter(), Counter()
     for m in ms:
-        for x in m.inns:
+        for x in m.listed:
             for b in x.bat:
                 r[b.player] += b.runs if b.batted else 0
             for z in x.bowl:

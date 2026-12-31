@@ -173,7 +173,7 @@ def recipe(look, got):
         s = r[0]
         n = int(re.search(r"\d+", s)[0]) if re.search(r"\d+", s) else 0
         f = (lambda m: team in firsts(m) and (opening(firsts(m)[team]) or 0) >= n) if s.startswith("An opening") else \
-            (lambda m: any(p.runs >= n for x in m.inns if x.team == team for p in x.bat if p.batted)) if s.startswith("A batter") else \
+            (lambda m: any(p.runs >= n for x in m.listed if x.team == team for p in x.bat if p.batted)) if s.startswith("A batter") else \
             (lambda m: any(w.wkts >= n for x in m.inns if x.opp == team or x.team != team for w in x.bowl)) if s.startswith("A bowler") else \
             (lambda m: team in firsts(m) and firsts(m)[team].runs > par) if s.startswith("A first-innings") else \
             (lambda m: m.other(team) in firsts(m) and firsts(m)[m.other(team)].runs < par) if s.startswith("Keeping") else \
@@ -293,7 +293,7 @@ def seasons(look, got):
             for row, m in zip(r["rows"], mine[::-1]):
                 q = dict(zip(r["cols"], row))
                 look.eq(f"{m.id}", (q["Date"], q["Opponent"], q["Venue"], q["Batted"], q[""]), (f"{m.date.day} {m.date:%b %Y}", m.other(team), m.where(team).capitalize(),
-                                                                  "" if not m.inns else "Batted first" if m.inns[0].team == team else ("Batting second", "Chasing")[m.kind != MULTI] if BEFORE else ("Batted second", "Chased")[m.kind != MULTI],
+                                                                  "–" if not m.inns else "Batted first" if m.inns[0].team == team else ("Batting second", "Chasing")[m.kind != MULTI] if BEFORE else ("Batted second", "Chased")[m.kind != MULTI],
                                                                   {"N": "NR"}.get(m.side(team), m.side(team))))
     if o := tab(look, got, "Series and Tests"):
         b, team, every, mine = o
@@ -386,7 +386,7 @@ def eras(look, got):
             look.eq(f"{e['name']} %", e["win_pct"], per(c["W"], c["W"] + c["L"] + c["D"] + (c["T"] if BEFORE else 0), 100), 0.0501)
             runs, wk = Counter(), Counter()
             for m in g:
-                for x in m.inns:
+                for x in m.listed:
                     for p in x.bat:
                         if p.batted and x.team == team:
                             runs[p.player] += p.runs

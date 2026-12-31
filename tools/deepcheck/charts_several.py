@@ -97,7 +97,7 @@ def two_figures(look, got):
                     if side is None or m.no_ball():
                         continue
                     if k == 0:
-                        hot = any(b.player == q and b.batted and b.runs >= FIFTY[m.kind] for x in m.inns for b in x.bat)
+                        hot = any(b.player == q and b.batted and b.runs >= FIFTY[m.kind] for x in m.listed for b in x.bat)
                     else:
                         hot = any(w.player == q and w.wkts >= HAUL[m.kind] for x in m.inns for w in x.bowl)
                     n += hot
@@ -154,7 +154,7 @@ def patterns(look, got):
             for s in secs:
                 v = [x for x in g if sec(x) == s]
                 # (their first season is the first they were in a side, whether or not they got to bat or bowl)
-                was = {m.season for m in whole.pick(section=s) if any(b.player == who for x in m.inns for b in x.bat) or any(w.player == who for x in m.inns for w in x.bowl)}
+                was = {m.season for m in whole.pick(section=s) if any(b.player == who for x in m.listed for b in x.bat) or any(w.player == who for x in m.inns for w in x.bowl)}
                 first = min(was, key=order[s].index, default=None)
                 if first != order[s][0]:
                     a, b = [x for x in v if season(x) == first], [x for x in v if season(x) != first]
@@ -214,7 +214,7 @@ def rare(look, got):
                 if name == "bat":
                     q = re.match(r"(\d+)\*? \((\d+)\)", r["Score"])
                     k = -(int(q[1]) * 10000 - int(q[2]))
-                    ok = any(b.player == p and b.batted and (b.runs, b.balls) == (int(q[1]), int(q[2])) for x in m.inns for b in x.bat)
+                    ok = any(b.player == p and b.batted and (b.runs, b.balls) == (int(q[1]), int(q[2])) for x in m.listed for b in x.bat)
                 else:
                     a, b_ = map(int, r["Figures"].split("/"))
                     k, ok = -(a * 1000 - b_), any(w.player == p and (w.wkts, w.runs) == (a, b_) for x in m.inns for w in x.bowl)
@@ -243,8 +243,8 @@ def rare(look, got):
             if by_match:
                 for m in t.pick(section=here):
                     if not m.no_ball():
-                        for p in {b.player for x in m.inns for b in x.bat} | {w.player for x in m.inns for w in x.bowl}:
-                            seen[p].append(sum(b.runs for x in m.inns for b in x.bat if b.player == p and b.batted) if q[2] == "runs" else sum(w.wkts for x in m.inns for w in x.bowl if w.player == p))
+                        for p in {b.player for x in m.listed for b in x.bat} | {w.player for x in m.inns for w in x.bowl}:
+                            seen[p].append(sum(b.runs for x in m.listed for b in x.bat if b.player == p and b.batted) if q[2] == "runs" else sum(w.wkts for x in m.inns for w in x.bowl if w.player == p))
             for p in {r["Player"] for r in rows(f["table"])} | set(innings(t)[1] if q[2] == "runs" else spells(t)[1]):
                 s = 0
                 for n, v in enumerate(seen[p] if by_match else (i.runs for i in bats(t, p, here)) if q[2] == "runs" else (x[2] for x in balls_(t, p, here)), start=1):

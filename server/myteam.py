@@ -111,9 +111,9 @@ def banner(career, team: str, cal: dict | None = None, sched: list | None = None
         y, rs = cal["year"], cal["results"]
         label = f"Apr {y} – Mar {y + 1}"
         played = {r["section"] for r in rs}
-        # (in the order competitions have everywhere, Tests, ODIs, T20Is first: by how many games of this season, ODIs stood before Tests here alone, 30 December)
+        # (in the order competitions have everywhere, Tests, ODIs, T20Is first: by how many games of this season, ODIs stood before Tests here alone, 30 December; the ones played this season before the others: the page shows three)
         at = {s: i for i, s in enumerate(in_order(career.matches, [b["section"] for b in bn]))}
-        bn = sorted(bn, key=lambda b: at[b["section"]])
+        bn = sorted(bn, key=lambda b: (b["section"] not in played, at[b["section"]]))
         bn = [dict(b, record=_season_record([r for r in rs if r["section"] == b["section"]]), season=label,
                    position=b["position"] if b["section"] in played else None) for b in bn]
     tiles, caps = [], []

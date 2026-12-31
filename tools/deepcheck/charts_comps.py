@@ -424,7 +424,7 @@ def series(look, got):
             look.eq(f"{a} v {b} not won", q["Not won"], ", ".join(f"{rest[k]} {k}" for k in ("drawn", "tied", "no result") if rest[k]) or "–")
         runs, wk = Counter(), Counter()
         for m in g:
-            for i in m.inns:
+            for i in m.listed:
                 for p in i.bat:
                     if p.batted:
                         runs[p.player] += p.runs
@@ -587,7 +587,7 @@ def glance(look, d: dict, ms: list, word: str) -> None:
         for team, them in played_by(m).items():
             for p in them:
                 played[p, team].add(m.id)
-        for x in m.inns:
+        for x in m.listed:
             for p in x.bat:
                 if p.batted:
                     bat[p.player, x.team].append(p)
@@ -595,7 +595,7 @@ def glance(look, d: dict, ms: list, word: str) -> None:
                 if p.balls:
                     bowl[p.player, p.team].append(p)
         for (team, p), v in whole.items():
-            b = sum(q.runs + 10 * (q.runs >= 50) + 10 * (q.runs >= 100) + (0 if m.kind == "multi" else 0.5) * (q.runs - q.balls * pace[0]) for x in m.inns for q in x.bat if q.batted and q.player == p and x.team == team)
+            b = sum(q.runs + 10 * (q.runs >= 50) + 10 * (q.runs >= 100) + (0 if m.kind == "multi" else 0.5) * (q.runs - q.balls * pace[0]) for x in m.listed for q in x.bat if q.batted and q.player == p and x.team == team)
             z = pts[p, team]
             z[0] += b
             z[1] += v - b

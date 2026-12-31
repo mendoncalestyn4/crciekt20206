@@ -19,7 +19,7 @@ import pandas as pd
 from .bygroup import ANY, of_match, of_matches, of_player, rows_of
 from . import hidden
 from . import realluck as RL
-from .stats import begun_in, KIND, average, counted, often, series_winners
+from .stats import begun, begun_in, KIND, average, counted, often, series_winners
 from .stats import on_day
 
 VENUES = ("home", "away", "neutral")
@@ -781,7 +781,7 @@ def _plan_review(career, match_id: str, team: str, fit_for=None) -> dict | None:
         point("Toss", f"{call}.", f"{team} {'batted' if bf else 'bowled'} first ({'as the plan said' if followed else 'not as the plan said'}) "
                                   f"and {res}.", "✓" if followed and res == "won" else "✗" if followed and res == "lost" else "·", tip)
     # the score to make / keep them to
-    inn = of_match(career, "innings", match_id)
+    inn = begun(of_match(career, "innings", match_id))
     first = inn[inn.innings_no == 1]
     total = int(first.runs.iloc[0]) if len(first) else None
     first_bat = career.batting[(career.batting.match_id == match_id) & (career.batting.innings_no == 1)

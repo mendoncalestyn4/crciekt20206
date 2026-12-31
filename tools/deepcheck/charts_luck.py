@@ -77,7 +77,7 @@ def after_a_hundred(look, got):
     if sec not in t._after:
         ins = defaultdict(list)
         for m in t.pick(section=sec):
-            for i in m.inns:
+            for i in m.listed:
                 for b in i.bat:
                     if b.batted:
                         ins[b.player].append(b)

@@ -26,6 +26,8 @@ def states(c) -> list[dict]:
     from ccstats.stats import KIND
     inns = collections.defaultdict(list)
     for r in c.innings.sort_values(["match_id", "innings_no"], kind="stable").itertuples():
+        if not (r.balls or r.runs or r.wickets):          # (listed on the card, and never began)
+            continue
         inns[r.match_id].append((int(r.innings_no), r.team, int(r.runs), int(r.balls)))
     falls = collections.defaultdict(list)
     for r in c.fow.itertuples():
@@ -216,6 +218,8 @@ def lengths(c, taught) -> tuple[dict, dict]:
     from ccstats import timeleft as TL
     balls, count = collections.Counter(), collections.Counter()
     for r in c.innings.itertuples():
+        if not (r.balls or r.runs or r.wickets):
+            continue
         balls[r.match_id] += int(r.balls)
         count[r.match_id] += 1
     ms = [m for m in c.matches.itertuples() if m.format in ("Test", "First-class")]

@@ -271,7 +271,7 @@ export function RaceChart({ inns, par, mine, first, second }: { inns: Wickets["i
       pts.forEach((o, k) => o.forEach((p) => {
         if (!p.s) return;
         const at = sits(k, p), half = numWide(`${p.y}*`, px) / 2, cx = X(p.x) + (at === "left" ? -half - 14 : at === "right" ? half + 14 : 0), cy = Y(p.y) + (at === "top" ? 18 : at === "bottom" ? -18 : -9);
-        if (cx + half > a - 4 && cx - half < b + 4 && Math.abs(cy - y) < 27) hits += 12;       // (words over words are worse than words over a line)
+        if (cx + half > a - 4 && cx - half < b + 4 && Math.abs(cy - y) < 27) hits += 40;       // (words over words are worse than words over a line)
       }));
       return hits;
     };

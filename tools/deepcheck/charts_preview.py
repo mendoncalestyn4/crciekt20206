@@ -109,7 +109,7 @@ def h2h(look, got):
         for r in (x.get("rows") or [])[:4]:
             bowler, batter = r[0], r[1]
             last = lambda n: re.sub(r" \(.*\)$", "", n).split(" ", 1)[-1]      # noqa: E731
-            n = sum(1 for m in pool for y in m.inns if every or y.team == bats for q in y.bat if q.player == batter and q.out and any(w.player == bowler and w.balls for w in y.bowl)
+            n = sum(1 for m in pool for y in m.listed if every or y.team == bats for q in y.bat if q.player == batter and q.out and any(w.player == bowler and w.balls for w in y.bowl)
                     and re.search(rf"\bb {re.escape(last(bowler)[:1])}", q.how))
             look.eq(f"{bowler} got {batter} out no more often than the cards allow", r[2] <= n, True)
             meet = sum(1 for m in pool for y in m.inns if (every or y.team == bats) and any(q.player == batter and q.batted for q in y.bat) and any(w.player == bowler and w.balls for w in y.bowl))

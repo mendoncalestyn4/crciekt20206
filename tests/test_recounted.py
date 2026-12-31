@@ -13,7 +13,7 @@ sys.path[:0] = [str(ROOT / "tools"), str(ROOT / "tools" / "deepcheck")]
 WEEKLY = bool(os.environ.get("WEEKLY"))
 
 
-@pytest.mark.parametrize("seed", [1, 2, 3] if WEEKLY else [7])
+@pytest.mark.parametrize("seed", [1, 2, 3, 69000] if WEEKLY else [7, 69001])             # (69000 and on: every seventh match given up at half way, so a side never bats)
 def test_every_figure_is_the_scorecards(seed, tmp_path, monkeypatch):
     import counted
     import makecareer as MC

@@ -337,9 +337,12 @@ def test_my_team_format_tiles_add_up_to_the_season_tile(live):
         assert sum(t["record"]["won"] for t in tiles) == sum(r["outcome"] == "W" for r in rs), team
         assert sum(t["record"]["lost"] for t in tiles) == sum(r["outcome"] == "L" for r in rs), team
         assert all(t["season"] == label for t in tiles), team
-        # the competitions played this season come first, so the three tiles shown are this season's
-        played = [t["record"]["played"] for t in tiles]
-        assert played == sorted(played, reverse=True), team
+        # the competitions played this season come first, so the three tiles shown are this season's; then the order they have everywhere (find 480)
+        now = [bool(t["record"]["played"]) for t in tiles]
+        assert now == sorted(now, reverse=True), team
+        for own in (True, False):
+            mine = [t["section"] for t, n in zip(tiles, now) if n == own]
+            assert mine == [s for s in d["sections"] if s in mine], team
         checked += 1
     assert checked == len(teams) >= 5
 

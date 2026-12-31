@@ -9,7 +9,7 @@ import numpy as np
 import pandas as pd
 
 from .keep import ids_key, matches_of, on_career
-from .stats import begun_in, win_pct
+from .stats import begun_in, named_eleven, win_pct
 
 FEW = 20           # innings of a side in these matches before they have a usual of their own; under it the whole competition's
 GROUP = 10         # innings in one of the three groups (fail, do their job, shine) before that group has one
@@ -75,7 +75,10 @@ def men(career, parts: list[tuple[str, list]], team: str, venue: str = "all") ->
     if b.empty:
         return None
     m = career.matches[career.matches.match_id.isin(set(b.match_id))].sort_values(["date", "match_id"])
-    last = m.iloc[-1]
+    full = set(named_eleven(career, b).match_id)
+    if not full:
+        return None
+    last = m[m.match_id.isin(full)].iloc[-1]
     x = b[b.match_id == last.match_id]
     x = x[x.innings_no == x.innings_no.min()].sort_values("position", kind="stable")
     sec = dict(zip(m.match_id, m.section))

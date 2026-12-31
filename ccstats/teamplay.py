@@ -17,9 +17,9 @@ import pandas as pd
 from .stats import begun_in, KIND, a_an, average, bars_for, series_winners, win_pct
 
 GAME_COLUMNS = ["match_id", "date", "section", "event", "season", "format", "kind", "knockout", "stage", "series_id",
-                "team", "opponent", "venue", "outcome", "batted_first", "first_score", "target", "own_first",
+                "team", "opponent", "venue", "outcome", "batted_first", "batted_second", "first_score", "target", "own_first",
                 "margin_runs", "margin_wickets", "close", "super_over"]
-BOOL_COLUMNS = ("knockout", "batted_first", "close", "super_over", "first", "decider", "dead", "complete",
+BOOL_COLUMNS = ("knockout", "batted_first", "batted_second", "close", "super_over", "first", "decider", "dead", "complete",
                 "series_won", "series_lost", "series_drawn")
 
 
@@ -49,7 +49,8 @@ def games(career, ids) -> pd.DataFrame:
 
 def _games(career, ids) -> pd.DataFrame:
     """One row per team per match: who they played, where, the result from their
-    side, whether they batted first, the first-innings score (and the target in a
+    side, whether they batted first or second (neither in a match without a ball bowled:
+    until 31 December both sides of it had "chased"), the first-innings score (and the target in a
     one-innings game), and whether it was a close game (won by under 10 runs or by
     1-2 wickets, or tied).  In a game shortened by rain the first-innings score and
     target are left blank: they weren't made over the full overs, so they don't
@@ -67,7 +68,7 @@ def _games(career, ids) -> pd.DataFrame:
     rows = []
     for r in m.itertuples():
         kind = KIND.get(r.format, "t20")
-        bat1 = first_team.get(r.match_id, r.batted_first or "")
+        bat1 = first_team.get(r.match_id)
         score1 = np.nan if getattr(r, "rain", False) else first_runs.get(r.match_id, np.nan)
         close_runs = bars_for(kind)["close_runs"]  # under 10 runs in a T20, 20 in one-day, 50 in a Test
         close = bool(r.result_type == "tie" or (pd.notna(r.margin_runs) and r.margin_runs < close_runs and not r.innings_win)
@@ -85,7 +86,7 @@ def _games(career, ids) -> pd.DataFrame:
             else:
                 out = "NR"
             rows.append((r.match_id, r.date, r.section, r.event, r.season, r.format, kind, bool(r.knockout), r.stage,
-                         r.series_id, team, opp, venue, out, bat1 == team, score1,
+                         r.series_id, team, opp, venue, out, bat1 == team, bat1 == opp, score1,
                          score1 + 1 if kind != "multi" and pd.notna(score1) else np.nan,
                          own_first.get((r.match_id, team), np.nan), r.margin_runs, r.margin_wickets,
                          close and out in ("W", "L", "T"), r.super_over != ""))
@@ -137,13 +138,13 @@ def bat_first_table(career, ids, venue: str = "all") -> tuple[pd.DataFrame, dict
         g = g[g.venue == venue]
     rows = []
     for team, t in g.groupby("team"):
-        a, b = record(t[t.batted_first]), record(t[~t.batted_first])
+        a, b = record(t[t.batted_first]), record(t[t.batted_second])
         rows.append(dict(team=team, **{f"bf_{k}": v for k, v in a.items()}, **{f"ch_{k}": v for k, v in b.items()}))
     cols = ["team"] + [f"{p}_{k}" for p in ("bf", "ch") for k in ("played", "won", "lost", "drawn", "tied", "no_result",
                                                                   "win_pct", "decided")]
     t = pd.DataFrame(rows, columns=cols)
     first = g[g.batted_first]
-    return t, dict(first=record(first), second=record(g[~g.batted_first]), multi=is_multi(g))
+    return t, dict(first=record(first), second=record(g[g.batted_second]), multi=is_multi(g))
 
 
 # --------------------------------------------------------------------------- #
@@ -198,7 +199,7 @@ def target_buckets(career, ids, team: str = "") -> pd.DataFrame:
         g = g.loc[side.index].assign(chasing=side.chasing.astype(bool), size=side["size"].astype(float))         # (no fourth innings at all: still a yes or a no, not an error)
         edges = MULTI_EDGES
     else:
-        g = g.assign(chasing=~g.batted_first, size=g.first_score)
+        g = g.assign(chasing=g.batted_second, size=g.first_score)
         fmt = g.format.mode().iloc[0]
         edges = TARGET_EDGES.get(fmt, [140, 160, 180, 200])
     if team:
@@ -569,7 +570,7 @@ def score_chances(career, ids, score: int, team: str = "") -> dict:
     band = BAND[kind]
     near = g[(g.first_score - score).abs() <= band]
     first = near[near.batted_first]
-    second = near[~near.batted_first]
+    second = near[near.batted_second]
     if team:
         first, second = first[first.team == team], second[second.team == team]
     a, b = record(first), record(second)

@@ -37,7 +37,7 @@ def told(m) -> str:
 
 def side_did(m, team: str, p: str) -> dict:
     """What a player did in a match: their scores as printed, runs, balls, wickets and runs given."""
-    bats = [b for x in m.inns if x.team == team for b in x.bat if b.batted and b.player == p]
+    bats = [b for x in m.listed if x.team == team for b in x.bat if b.batted and b.player == p]
     balls = [w for x in m.inns for w in x.bowl if w.team == team and w.player == p and w.balls]
     return dict(scores=[f"{b.runs}{'' if b.out else '*'}" for b in bats], runs=sum(b.runs for b in bats), faced=sum(b.balls for b in bats), wkts=sum(w.wkts for w in balls), given=sum(w.runs for w in balls),
                 balls=sum(w.balls for w in balls))

@@ -277,6 +277,7 @@ def report_card_together(career, team: str, sections, ids) -> list[tuple[str, st
 
 def history(career, team: str) -> pd.DataFrame:
     """Every season in every section: record and where they finished."""
+    from .competitions import ordered
     from .keep import by_matches
     from .tables import long_over
     m = career.matches
@@ -284,7 +285,7 @@ def history(career, team: str) -> pd.DataFrame:
     latest = m.groupby("event").season.max()
     has_ko = set(m[m.knockout].event)    # (a competition's honours row reads both: its latest season, and whether
     #                                       it's decided by knockouts)
-    rows = []
+    rows, rank = [], {s: k for k, s in enumerate(ordered(m, mine.section))}
     for (section, season), g in mine.groupby(["section", "season"]):
         # each season's row kept under the exact contents of every match it reads (that section's season and its
         # competitions' seasons) and each competition's latest season: new matches elsewhere leave it as it is
@@ -295,7 +296,8 @@ def history(career, team: str) -> pd.DataFrame:
                                ("ccstats.myteam",), extra=(team, section, str(season),
                                                           tuple((e, str(latest[e]), e in has_ko, long_over(career, m[(m.event == e) & (m.season == season)])) for e in events))))
     return pd.DataFrame(rows, columns=["section", "season", "played", "won", "lost", "drawn", "tied", "no_result",
-                                       "win_pct", "decided", "finish"]).sort_values(["season", "section"], ascending=[False, True])
+                                       "win_pct", "decided", "finish"]).sort_values(
+        ["season", "section"], ascending=[False, True], key=lambda c: c.map(rank) if c.name == "section" else c)          # (each season's in the order competitions have everywhere)
 
 
 def _history_row(career, team: str, g: pd.DataFrame, section, season) -> dict:

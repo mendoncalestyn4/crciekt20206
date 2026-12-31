@@ -693,7 +693,8 @@ def expected_wins(career, ids) -> pd.DataFrame:
     how to win them.  Out of the games one of the two sides won (`decided`): a draw
     was won by nobody, so nobody was due it (counted as a game to win, every draw
     was bad luck for both sides: with 20 of 62 drawn, all six sides of a Sheffield
-    Shield had "won fewer than they deserve", until 30 December)."""
+    Shield had "won fewer than they deserve", until 30 December). In limited overs the runs too are those of the games somebody won: 270 made before the rain
+    came, with no reply, were runs for and none against, and the side was due more wins for them (31 December)."""
     from .teamplay import games, record
     g = games(career, ids)
     if g.empty:
@@ -705,7 +706,8 @@ def expected_wins(career, ids) -> pd.DataFrame:
     for i, side, r, w in zip(*(inn[c].tolist() for c in ("match_id", "team", "runs", "wickets"))):
         made.setdefault(i, []).append((side, r, w))
     for team, t in g.groupby("team"):
-        mine = [x for i in dict.fromkeys(t.match_id.tolist()) for x in made.get(i, ())]
+        those = t if multi else t[t.outcome.isin(("W", "L"))]
+        mine = [x for i in dict.fromkeys(those.match_id.tolist()) for x in made.get(i, ())]
         (rf, wf), (ra, wa) = ([sum(x[k] for x in mine if (x[0] == team) == ours) for k in (1, 2)] for ours in (True, False))
         if multi:
             rf, ra = rf / max(wf, 1), ra / max(wa, 1)

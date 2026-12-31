@@ -314,7 +314,7 @@ def starters(look, got):
         ss = sorted({m.season for m in t.pick(section=sec)}, key=lambda s: min(m.date for m in t.pick(section=sec, season=s)))
         for r in rows(got.get("bat")):
             g = mine(t, r["Player"], sec)
-            s0 = min({m.season for m in t.pick(section=sec) if any(b.player == r["Player"] for x in m.inns for b in x.bat)}, key=ss.index)      # (batting or not)
+            s0 = min({m.season for m in t.pick(section=sec) if any(b.player == r["Player"] for x in m.listed for b in x.bat)}, key=ss.index)      # (batting or not)
             look.eq(f"{r['Player']} didn't start with the career", s0 != ss[0], True)
             a, b = [i for i in g if i.season == s0], [i for i in g if i.season != s0]
             look.eq(f"{r['Player']} first season", r["Inns"], len(a))

@@ -228,8 +228,8 @@ def test_series_situations():
                          result_type="win", result="", tiebreak_winner="", margin_runs=20.0, margin_wickets=np.nan,
                          innings_win=False, super_over="", batted_first="C", player_of_match=""))
     matches = pd.DataFrame(rows)
-    inn = pd.DataFrame([dict(match_id=r["match_id"], innings_no=1, team_innings=1, team=r["batted_first"], runs=200)
-                        for r in rows], columns=["match_id", "innings_no", "team_innings", "team", "runs"])
+    inn = pd.DataFrame([dict(match_id=r["match_id"], innings_no=1, team_innings=1, team=r["batted_first"], runs=200, balls=300, wickets=5)
+                        for r in rows], columns=["match_id", "innings_no", "team_innings", "team", "runs", "balls", "wickets"])
     c = SimpleNamespace(matches=matches, innings=inn)
     s = TP.series_games(c, matches.match_id)
     x = s[s.series_id == "X"].set_index(["no", "team"])

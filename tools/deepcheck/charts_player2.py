@@ -192,7 +192,7 @@ def got_out(t) -> dict:
         for m in t.matches:
             if m.no_ball():
                 continue
-            for x in m.inns:
+            for x in m.listed:
                 for b in x.bat:
                     if b.batted and b.out and not b.how.lower().startswith(("run out", "rtrd", "ret", "timed", "obstruct", "handled")):
                         w = taker(x, b)

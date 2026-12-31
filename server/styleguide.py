@@ -25,7 +25,7 @@ from ccstats import teamplay as TP
 from ccstats.colours import nation_of
 from ccstats.rankings import player_ratings, team_elo
 from ccstats.records import by_played
-from ccstats.stats import begun_in, KIND, Scope, player_tables
+from ccstats.stats import begun, begun_in, KIND, Scope, never_began, player_tables
 from ccstats.winprob import match_report
 from ccstats.stats import FORMAT_WORD, as_word, better_way, counted, longest_run, poss, result_runs, series_winner, win_pct
 from ccstats.bygroup import of_match
@@ -94,8 +94,8 @@ def pick_team(career, mine: list[str]) -> str | None:
 
 
 def score_of(career, match_id: str, team: str) -> str:
-    """'245/6' or '180' (all out) or '310/4d & 120', for one side of a match."""
-    inn = of_match(career, "innings", match_id, team=team).sort_values("innings_no", kind="stable")
+    """'245/6' or '180' (all out) or '310/4d & 120', for one side of a match; '' for one that never batted (until 31 December "0/0", when the card lists its innings)."""
+    inn = begun(of_match(career, "innings", match_id, team=team)).sort_values("innings_no", kind="stable")
     return " & ".join(f"{int(i.runs):,}" + ("" if i.all_out else f"/{int(i.wickets)}") + ("d" if i.declared else "")
                       for i in inn.itertuples())
 
@@ -103,13 +103,13 @@ def score_of(career, match_id: str, team: str) -> str:
 def _innings(g: list | None, team: str) -> list[dict]:
     """One side's innings of a match, in order: runs, wickets, all out, declared (`g`: the match's innings rows)."""
     return [dict(runs=int(i.runs), wkts=int(i.wickets), all_out=bool(i.all_out), declared=bool(i.declared))
-            for i in g or [] if i.team == team]
+            for i in g or [] if i.team == team and not never_began(i)]
 
 
 def _score(g: list | None, team: str) -> str:
     """score_of from a match's innings rows already in hand."""
     return " & ".join(f"{int(i.runs):,}" + ("" if i.all_out else f"/{int(i.wickets)}") + ("d" if i.declared else "")
-                      for i in g or [] if i.team == team)
+                      for i in g or [] if i.team == team and not never_began(i))
 
 
 def results(career, team: str, ids=None) -> list[dict]:
@@ -657,7 +657,7 @@ def bat_first(career, team: str, ids) -> dict:
     if t.empty:
         raise NotYet("No matches for the team here yet.")
     res = career.matches.set_index("match_id").result
-    first, chase = t[t.batted_first], t[~t.batted_first]
+    first, chase = t[t.batted_first], t[t.batted_second]
     rec = lambda x: dict(played=len(x), won=int((x.outcome == "W").sum()), lost=int((x.outcome == "L").sum()), drawn=int((x.outcome == "D").sum()))  # noqa: E731
     out = dict(first=rec(first), chase=rec(chase), multi=TP.is_multi(t))
     if not out["multi"]:

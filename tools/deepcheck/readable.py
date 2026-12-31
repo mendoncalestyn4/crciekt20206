@@ -21,12 +21,12 @@ sys.path[:0] = [str(ROOT), str(ROOT / "tests"), str(ROOT / "tools"), str(Path(__
 WORDS = """() => { const out = [], w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT), kept = new Map();
   const zoom = (e) => { let z = 1; for (let x = e; x; x = x.parentElement) z *= parseFloat(getComputedStyle(x).zoom) || 1; return z; };
   const of = (e) => { if (kept.has(e)) return kept.get(e); let o = 1, hid = false; for (let x = e; x && x.nodeType === 1; x = x.parentElement) { const s = getComputedStyle(x); o *= parseFloat(s.opacity); if (s.visibility === 'hidden' || s.display === 'none') hid = true; }
-    const s = getComputedStyle(e), svg = !!e.closest('svg'), m = e.getScreenCTM && svg ? e.getScreenCTM() : null; const v = hid || o < .02 ? null : { c: svg ? s.fill : s.color, o: o * (svg ? parseFloat(s.fillOpacity) : 1), px: parseFloat(s.fontSize) * (m ? Math.hypot(m.a, m.b) : zoom(e)), b: parseInt(s.fontWeight) || 400,
+    const s = getComputedStyle(e), svg = !!e.closest('svg'), m = e.getScreenCTM && svg ? e.getScreenCTM() : null; const v = hid || o < .02 ? null : { e: svg && s.stroke !== 'none' && parseFloat(s.strokeWidth) >= 2 && (e.getAttribute('paint-order') || s.paintOrder || '').startsWith('stroke') ? s.stroke : '', c: svg ? s.fill : s.color, o: o * (svg ? parseFloat(s.fillOpacity) : 1), px: parseFloat(s.fontSize) * (m ? Math.hypot(m.a, m.b) : zoom(e)), b: parseInt(s.fontWeight) || 400,
       k: (e.closest('[data-chart]') ? 'chart ' : '') + (e.className && e.className.baseVal === undefined ? e.className : e.className && e.className.baseVal || e.tagName) + ' < ' + ((e.parentElement && e.parentElement.className && e.parentElement.className.baseVal === undefined ? e.parentElement.className : '') || '') };
     kept.set(e, v); return v; };
   while (w.nextNode()) { const n = w.currentNode, e = n.parentElement; if (!n.textContent.trim() || !e || e.closest('script, style, option, noscript, details:not([open]) > :not(summary), :disabled')) continue; const v = of(e); if (!v) continue;
     const g = document.createRange(); g.selectNodeContents(n); const q = [...g.getClientRects()].find(r => r.width > 2 && r.height > 4); if (!q) continue;
-    const t = e.closest('.t, .hero, nav, .rail'), h = t && t.querySelector('.tl'); out.push([Math.round(q.left), Math.round(q.top + scrollY), Math.round(q.width), Math.round(q.height), v.c, v.o, v.px, v.b, v.k.slice(0, 70), n.textContent.trim().slice(0, 40), h ? h.textContent.slice(0, 40) : t && t.className || '']); }
+    const t = e.closest('.t, .hero, nav, .rail'), h = t && t.querySelector('.tl'); out.push([Math.round(q.left), Math.round(q.top + scrollY), Math.round(q.width), Math.round(q.height), v.c, v.o, v.px, v.b, v.k.slice(0, 70), n.textContent.trim().slice(0, 40), h ? h.textContent.slice(0, 40) : t && t.className || '', v.e]); }
   return out; }"""
 
 
@@ -65,8 +65,8 @@ def judge(words: list, img, scale: float = 1.0) -> list[dict]:
     """The words of one picture that are hard to read or too small."""
     import numpy as np
     pic, out = np.asarray(img), []
-    for x, y, w, h, c, o, px, bold, kind, text, where in words:
-        own = colour(c)
+    for x, y, w, h, c, o, px, bold, kind, text, where, *edge in words:
+        own, line = colour(c), colour(edge[0]) if edge and edge[0] else None
         cut = pic[max(0, int(y * scale)):int((y + h) * scale), max(0, int(x * scale)):int((x + w) * scale)]
         if own is None or cut.size < 60 or not any(ch.isalnum() for ch in text):
             continue
@@ -74,6 +74,8 @@ def judge(words: list, img, scale: float = 1.0) -> list[dict]:
         a = own[3] * o
         shown = tuple(own[i] * a + ground[i] * (1 - a) for i in range(3))
         r, need = contrast(shown, ground), 3.0 if px >= 24 or px >= 18.66 and bold >= 700 else 4.5
+        if line and line[3] * o > 0.9 and contrast(shown, line) >= need - 0.05:        # (a figure on a drawing with a line of the page's own colour round it stands out by that)
+            r = need
         if r < need - 0.05:
             out.append(dict(what="faint", ratio=round(r, 2), need=need, px=round(px, 1), kind=kind, text=text, where=where, own=[round(v) for v in shown], ground=[round(float(v)) for v in ground], see=round(o, 2)))
         if px < 11.95:

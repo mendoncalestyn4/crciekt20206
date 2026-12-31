@@ -236,6 +236,27 @@ def test_a_page_carried_over_is_the_one_that_opens_whichever_of_your_sides_playe
     assert not again, again[:5]
 
 
+def test_a_season_ends_with_a_match_of_another_competition(kept_dir, season):
+    """Found with the owner's own batches, 31 December: a season without a final is over once the career has gone on long past it (tables.long_over), and that comes with a match of any other
+    competition: the County Championship's title race was carried over as still open. What its pages rest on says so now, and nothing else moves."""
+    from ccstats.tables import LONG
+    m = season.matches
+    last = m.groupby("section").date.max()
+    late = last.idxmax()
+    ended = {s for s in last.index if last.max() - last[s] > LONG}
+    more = _altered(season, "matches", lambda t: t.assign(date=t.date.where(t.date != last[late], last[late] + LONG)))
+    now = more.matches.groupby("section").date.max()
+    over = {s for s in now.index if now.max() - now[s] > LONG}
+    assert over - ended - {late}
+    was, then = PP._section_prints(season), PP._section_prints(more)
+    from ccstats.marks import marked_together
+    beside = {s: set(g) for g in marked_together(season) for s in g}
+    for s in over - ended - {late}:
+        assert was[s] != then[s], s
+    for s in set(was) - {late} - beside[late]:
+        assert was[s] == then[s] or beside[s] & (over - ended), s
+
+
 def test_every_tab_is_carried_over_or_says_why_not():
     """A new tab is worked out again after every match until it's been shown to rest on its own competitions alone (server/pagerests.py says how); nobody forgets one."""
     from server import analyticspage, insightspage, leaderspage, storiespage

@@ -76,7 +76,7 @@ class Worth:
     def totals(self, sec) -> dict:
         out = defaultdict(Player)
         for m in self.ms[sec]:
-            for x in m.inns:
+            for x in m.listed:
                 for b in x.bat:
                     p = out[b.player]
                     p.games.add(m.id)
@@ -97,7 +97,7 @@ class Worth:
         ms, kind = list(self.t.pick(section=sec)), self.kind[sec]
         sides, by = 2 * len(ms), [[0, 0, 0, 0] for _ in range(12)]
         for m in ms:
-            for x in m.inns:
+            for x in m.listed:
                 for b in x.bat:
                     if b.batted and 1 <= b.pos <= 11:
                         q = by[b.pos]
@@ -195,12 +195,12 @@ class Worth:
         ms = list(self.t.pick(section=sec))
         day0, first, ms = min(m.date for m in ms), {}, self.ms[sec]
         for m in ms:
-            for x in m.inns:
+            for x in m.listed:
                 for b in x.bat:
                     first.setdefault(b.player, m.date)
         n, runs, want, seen = 0, 0, 0.0, Counter()
         for m in ms:
-            for x in m.inns:
+            for x in m.listed:
                 for b in x.bat:
                     if b.batted and b.pos <= 7 and (first[b.player] - day0).days > 600:
                         seen[b.player] += 1
@@ -216,7 +216,7 @@ class Worth:
         share, slow_ = self.carried(sec, there), self.beginning(sec)
         day0, late, seen = min((m.date for m in self.t.pick(section=sec)), default=None), set(), set()          # (who came in after the first 600 days)
         for m in self.ms[sec]:
-            for x in m.inns:
+            for x in m.listed:
                 for b in x.bat:
                     if b.player not in seen:
                         seen.add(b.player)
@@ -305,7 +305,7 @@ class Worth:
                 wts = [.5 + .5 * k / (len(h) - 1) for k in range(len(h))] if len(h) > 1 else [.5]
                 out[m.id, team] = (now, sum(a * b for a, b in zip(h, wts)) / sum(wts) if len(h) >= 5 else None)
                 seen[team].append(now)
-            for x in m.inns:
+            for x in m.listed:
                 for b in x.bat:
                     if b.batted:
                         d = did[b.player]

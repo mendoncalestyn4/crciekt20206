@@ -22,7 +22,7 @@ def played(ms, team: str | None = None) -> tuple[dict, dict]:
     """({batter: [(innings, match)]}, {bowler: [(spell, match)]}), first to last, for a side (or everybody)."""
     bat, bowl = defaultdict(list), defaultdict(list)
     for m in by_day(ms):
-        for i in m.inns:
+        for i in m.listed:
             for b in i.bat:
                 if b.batted and team in (None, i.team):
                     bat[b.player].append((b, m))
@@ -178,7 +178,7 @@ def shelves(look, got):
     secs = got.get("ticked") or [got.get("section")]
     if not d or not player or len(secs) != 1 or d.get("own") is None:
         return
-    v = [(b, m, i.team) for m in look.t.pick(section=secs[0]) for i in m.inns for b in i.bat if b.batted and b.player == player]
+    v = [(b, m, i.team) for m in look.t.pick(section=secs[0]) for i in m.listed for b in i.bat if b.batted and b.player == player]
     own = per(sum(b.runs for b, *_ in v), sum(b.out for b, *_ in v))
     look.eq("their own average", d["own"], own)
     low = CP.mean(CP.usual(look.t, secs[0], "24", CP.SEASON, lambda q: q.runs, lambda q: q.out, 10)(i) for i in CP.innings(look.t)[1].get(player, []) if i.section == secs[0])
@@ -212,7 +212,8 @@ def results(look, got):
             want = [*want[:-1], (r, want[-1][1], k, want[-1][3] + 1)] if want and want[-1][0] == r else [*want, (r, k, k, 1)]
     if runs:
         least = min(r["n"] for r in runs)
-        look.eq("every run of results as long as those shown", sorted((r["o"], r["start"], r["end"]) for r in runs), sorted(w for w in want if w[2] - w[1] + 1 >= least and w[0] in {r["o"] for r in runs}))
+        look.eq("every run of results as long as those shown", sorted((r["o"], r["start"], r["end"]) for r in runs), sorted(w[:3] for w in want if w[3] >= least and w[0] in {r["o"] for r in runs}))
+        look.eq("every run's length", {(r["o"], r["start"]): r["n"] for r in runs}, {(w[0], w[1]): w[3] for w in want if w[3] >= least and w[0] in {r["o"] for r in runs}})
 
 
 @check("Style maps: the families", "pages", "/api/analytics")

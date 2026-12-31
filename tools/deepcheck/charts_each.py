@@ -198,7 +198,7 @@ def series_to_pick(look, got):
     if look.path != "/api/player" or not f or not f.get("series"):
         return
     t, p, sid = look.t, got["player"], {}
-    ms = [m for m in t.matches if any(p == b.player for x in m.inns for b in x.bat) or any(p == w.player for x in m.inns for w in x.bowl)]
+    ms = [m for m in t.matches if any(p == b.player for x in m.listed for b in x.bat) or any(p == w.player for x in m.inns for w in x.bowl)]
     c = t.career.matches
     sid = dict(zip(c.match_id.astype(str), c.series_id.fillna("")))
     by = Counter(sid[m.id] for m in ms if sid[m.id])

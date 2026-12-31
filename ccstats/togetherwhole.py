@@ -51,7 +51,7 @@ def score_chances(career, ids, share: float, usual: dict, team: str = "") -> dic
     if g.empty:
         return dict(band=0, n=0)
     near = g[(g.first_score / g.section.map(usual) * 100 - share).abs() <= NEAR]
-    a, b = near[near.batted_first], near[~near.batted_first]
+    a, b = near[near.batted_first], near[near.batted_second]
     if team:
         a, b = a[a.team == team], b[b.team == team]
     return dict(band=NEAR, kind="several", low=share - NEAR, high=share + NEAR, batting_first=TP.record(a), bowling_first=TP.record(b), matches=int(near.match_id.nunique()))

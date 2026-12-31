@@ -27,7 +27,7 @@ from . import racelook as RL
 from . import styleguide as SG
 from .cache import kept
 from .teampage import fmt, table
-from ccstats.stats import begun_in, counted, kind_of, num, series_score, signed_num
+from ccstats.stats import begun, begun_in, counted, kind_of, num, series_score, signed_num
 from ccstats.stats import on_day
 
 LIMITED_NOTE = (" Net run rate: runs scored per over minus runs conceded per over; a side bowled out counts as having used "
@@ -171,7 +171,7 @@ def _parts():
 
 def _score(inn, mid, team) -> str:
     parts = [f"{r.runs:,}" if r.all_out else f"{r.runs:,}/{r.wickets}{'d' if r.declared else ''}"
-             for r in inn[(inn.match_id == mid) & (inn.team == team)].sort_values("innings_no", kind="stable").itertuples()]
+             for r in begun(inn[(inn.match_id == mid) & (inn.team == team)]).sort_values("innings_no", kind="stable").itertuples()]
     return " & ".join(parts) or "–"
 
 

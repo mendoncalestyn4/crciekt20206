@@ -111,7 +111,9 @@ export function Story({ kicker, headline, report, size = 46, scores, comp }: {
 }
 
 const ORD = ["1st", "2nd", "3rd", "4th"];
-const sc_ = (c: Card) => score(c.runs, c.wickets, c.all_out, c.declared);
+/** An innings the card lists though not a ball of it was bowled (the side never got to bat). */
+const never = (c: Card) => !c.balls && !c.runs && !c.wickets;
+const sc_ = (c: Card) => (never(c) ? "did not bat" : score(c.runs, c.wickets, c.all_out, c.declared));
 const isTest = (m: Match) => m.cards.length > 2 || ["Tests", "First-class"].includes(m.section);
 
 /** Which innings each card is: in a Test each team's 1st or 2nd (as on TV), in a one-day game the match's. */
@@ -127,6 +129,7 @@ const which = (m: Match) => {
  *  one each in a Test), the result, and the player of the match's story beside it. */
 export function MatchSummary({ m, open = false }: { m: Match; open?: boolean }) {
   const top = isTest(m) ? 1 : 3, n = nth(m), inBalls = m.section === "The Hundred";          // (the Hundred counts balls: 100, not 16.4 overs)
+  const washed = m.cards.length > 0 && m.cards.every(never);
   const topBat = (c: Card) => c.bat.filter((x) => x.did_bat).sort((a, b) => b.runs - a.runs || a.balls - b.balls).slice(0, top);
   const topBowl = (c: Card) => [...c.bowl].sort((a, b) => b.wickets - a.wickets || a.runs - b.runs).slice(0, top);
   return (
@@ -135,19 +138,21 @@ export function MatchSummary({ m, open = false }: { m: Match; open?: boolean }) 
       <div className="sub2">{open ? <MatchLink id={m.id}>{which(m)} · {m.home} v {m.away} · {dayY(m.date)}</MatchLink>
         : <>{which(m)} · {m.home} v {m.away} · {dayY(m.date)}</>}</div>
       <div className="msgrid"><div>
-        {m.cards.map((c, i) => { const bt = topBat(c), bw = topBowl(c); return (
+        {/* (washed out before a ball: both sides, whoever the card lists, and no empty rows for batters and bowlers there were none of) */}
+        {washed && [m.home, m.away].map((t) => <div className="inn" key={t}><div className="band"><span style={{ width: HEAD, height: HEAD, display: "grid", placeItems: "center" }}><Logo team={t} size={HEAD} fallback /></span><span className="tm">{t}</span></div></div>)}
+        {!washed && m.cards.map((c, i) => { const bt = topBat(c), bw = topBowl(c); return (
           <div className="inn" key={c.innings_no}>
             <div className="band"><span style={{ width: HEAD, height: HEAD, display: "grid", placeItems: "center" }}><Logo team={c.team} size={HEAD} fallback /></span>
               <span className="tm">{c.team}</span>
-              <span className="which">{ORD[(n[i] ?? 1) - 1]} innings</span><span className="tot">{sc_(c)}<small>{inBalls ? plural(c.balls, "ball") : `${c.overs} ov`}</small></span></div>
-            <div className="ppl">{Array.from({ length: top }, (_, k) => (
+              <span className="which">{ORD[(n[i] ?? 1) - 1]} innings</span><span className="tot">{never(c) ? <small>did not bat</small> : sc_(c)}<small>{never(c) ? "" : inBalls ? plural(c.balls, "ball") : `${c.overs} ov`}</small></span></div>
+            {!never(c) && <div className="ppl">{Array.from({ length: top }, (_, k) => (
               <Fragment key={k}>
                 <div className="p">{bt[k] && <><span className="nmx" {...opens(bt[k].player)}>{bt[k].player}</span><span className="v">{bt[k].runs}{bt[k].out ? "" : "*"}</span><span className="b">{bt[k].balls}</span></>}</div>
                 <div className="p">{bw[k] && <><span className="nmx" {...opens(bw[k].player)}>{bw[k].player}</span><span className="v">{bw[k].wickets}/{bw[k].runs}</span><span className="b">{inBalls ? bw[k].balls : overs(bw[k].balls)}</span></>}</div>
-              </Fragment>))}</div>
+              </Fragment>))}</div>}
           </div>); })}
         <div className="resline">{m.result}</div>
-        <div className="note" style={{ textAlign: "center", marginTop: 2 }}>{top === 1
+        <div className="note" style={{ textAlign: "center", marginTop: 2 }}>{washed ? "Not a ball was bowled" : top === 1
           ? "The top batter (runs, balls) and bowler (wickets/runs, overs) in each innings"
           : "The top three batters (runs, balls) and bowlers (wickets/runs, overs) in each innings"}</div>
       </div>
@@ -155,7 +160,7 @@ export function MatchSummary({ m, open = false }: { m: Match; open?: boolean }) 
         <div className="pomx"><div className="kick">Player of the match</div><div style={{ marginTop: 12 }}><PomCard pom={m.pom} /></div>
           <div className="rule" /><div className="hl" style={{ fontSize: 34, marginTop: 0 }}><KeepScores text={m.pom.headline} /></div>
           <div className="deck"><T>{m.pom.report}</T></div></div>
-      ) : <div className="pomx"><div className="kick">Player of the match</div><Missing why="The scorecard names no player of the match." /></div>}
+      ) : <div className="pomx"><div className="kick">Player of the match</div><Missing why={washed ? "Nobody: not a ball was bowled." : "The scorecard names no player of the match."} /></div>}
       </div></div>
   );
 }
@@ -222,7 +227,7 @@ export function Scorecard({ m, mine = [], lines }: { m: Match; mine?: string[]; 
                 <td className="r"><span className="tn dimn">{thou(x.balls)}</span></td><td className="r"><span className="tn dimn">{x.fours}</span></td>
                 <td className="r"><span className="tn dimn">{x.sixes}</span></td><td className="r"><span className="tn dimn">{f0((x.runs / Math.max(x.balls, 1)) * 100)}</span></td></tr>))}
               <tr><td><span className="pn" style={{ fontSize: ts(21) }}>Total</span><div className="how">{c.length ?? `${c.overs} over${String(c.overs) === "1" ? "" : "s"}`} · {c.extras_text ?? `extras ${c.extras}`}</div></td>
-                <td className="r" colSpan={5}><Num v={sc_(c)} px={34} /></td></tr></tbody></table>
+                <td className="r" colSpan={5}><Num v={never(c) ? "–" : sc_(c)} px={34} /></td></tr></tbody></table>
           {dnb.length > 0 && <div className="note">Did not bat: {dnb.join(", ")}{dnb.includes(pom) ? " (🏆 the player of the match)" : ""}</div>}
           {/* (each fall kept whole: "5-74 (+19)" never turns its line at the hyphen) */}
           <div className="note">Fall of wickets (the stand in brackets): {falls.length ? falls.map((x, k) => <span key={x}><span style={{ whiteSpace: "nowrap" }}>{x}{k < falls.length - 1 ? "," : ""}</span>{" "}</span>) : "none"}</div>

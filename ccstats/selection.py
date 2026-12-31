@@ -13,7 +13,7 @@ from __future__ import annotations
 import pandas as pd
 
 from .bygroup import rows_of
-from .stats import KIND, often, on_usual
+from .stats import KIND, named_eleven, often, on_usual
 
 GOOD_RUNS = {"multi": 50, "one": 50, "t20": 40}
 GOOD_WKTS = {"multi": 5, "one": 4, "t20": 4}
@@ -25,7 +25,7 @@ def _xis(career, ids, team: str) -> list[tuple[str, pd.Timestamp, set]]:
     """The team's XI in each of these matches, in the order played: (match_id, date, players)."""
     ids = ids if isinstance(ids, (pd.Series, tuple, frozenset)) else tuple(ids)
     m = pd.concat([rows_of(career, career.matches, side, team, ids) for side in ("home", "away")]).sort_values(["date", "match_id"])
-    bat, by = rows_of(career, career.batting, "team", team, ids), {}
+    bat, by = named_eleven(career, rows_of(career, career.batting, "team", team, ids)), {}
     for mid, p in zip(bat.match_id.tolist(), bat.player.tolist()):
         by.setdefault(mid, set()).add(p)
     return [(mid, d, by[mid]) for mid, d in zip(m.match_id, m.date) if mid in by]

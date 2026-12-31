@@ -28,10 +28,10 @@ def pick(t, ms: list, team: str = "", every: list | None = None) -> list[tuple[s
     multi, ids = kind == "multi", {m.id for m in ms}
     bat, ball, games, at = defaultdict(list), defaultdict(list), defaultdict(set), defaultdict(list)
     # (the usual pace and economy are everybody's there, not only of this side's games)
-    all_bat = [b for m in every or ms for i in m.inns for b in i.bat if b.batted]
+    all_bat = [b for m in every or ms for i in m.listed for b in i.bat if b.batted]
     all_ball = [w for m in every or ms for i in m.inns for w in i.bowl if w.balls]
     for m in by_day(ms):
-        for i in m.inns:
+        for i in m.listed:
             for k, b in enumerate(i.bat, start=1):
                 if not team or i.team == team:
                     games[b.player].add(m.id)
@@ -127,11 +127,11 @@ def beside(ms: list, team: str) -> dict:
     for games in by.values():
         kinds = Counter(m.kind for m in games)
         limited = kinds.most_common(1)[0][0] != "multi"
-        bat = [b for m in games for i in m.inns for b in i.bat if b.batted]
+        bat = [b for m in games for i in m.listed for b in i.bat if b.batted]
         ball = [w for m in games for i in m.inns for w in i.bowl if w.balls]
         runs, outs, balls = sum(b.runs for b in bat), max(sum(b.out for b in bat), 1), max(sum(b.balls or 0 for b in bat), 1)
         for m in games:
-            for i in m.inns:
+            for i in m.listed:
                 for b in i.bat:
                     if b.batted and (not team or i.team == team):
                         d = made[b.player]

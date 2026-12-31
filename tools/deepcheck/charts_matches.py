@@ -33,8 +33,8 @@ def card(look, got):
     if m.no_ball():
         return
     cards = got["match"]["cards"]
-    look.eq("innings", [c["team"] for c in cards], [x.team for x in m.inns])
-    for c, x in zip(cards, m.inns):
+    look.eq("innings", [c["team"] for c in cards], [x.team for x in m.card])
+    for c, x in zip(cards, m.card):
         who = f"innings {x.no} "
         look.eq(who + "total", (c["runs"], c["wickets"], c["balls"], c["all_out"]), (x.runs, x.wkts, x.balls, x.all_out))
         look.eq(who + "as said", c["total_text"].split(" ")[0].rstrip("d"), score(x))
@@ -64,12 +64,12 @@ def card(look, got):
         last = [s for s in rows if s["unbroken"]]
         if last:
             look.eq(f"innings {x.no} the last stand", (last[0]["start"], last[0]["end"]), (at[-1], x.runs))
-    top = sorted(((b.runs, not b.out, b.player) for x in m.inns for b in x.bat if b.batted), reverse=True)
+    top = sorted(((b.runs, not b.out, b.player) for x in m.listed for b in x.bat if b.batted), reverse=True)
     if got.get("top_scores"):
         look.eq("the top scores", [int(r["score"].rstrip("*")) for r in got["top_scores"]], sorted((int(r["score"].rstrip("*")) for r in got["top_scores"]), reverse=True))
         look.eq("the top score", int(got["top_scores"][0]["score"].rstrip("*")), top[0][0])
         for r in got["top_scores"]:
-            look.eq(f"top score {r['player']}", any(b.player == r["player"] and f"{b.runs}{'' if b.out else '*'}" == r["score"] and b.balls == r["balls"] for x in m.inns for b in x.bat), True)
+            look.eq(f"top score {r['player']}", any(b.player == r["player"] and f"{b.runs}{'' if b.out else '*'}" == r["score"] and b.balls == r["balls"] for x in m.listed for b in x.bat), True)
     for r in got.get("best_bowling") or []:
         a, b = map(int, r["figures"].split("/"))
         look.eq(f"best bowling {r['player']}", any(w.player == r["player"] and (w.wkts, w.runs) == (a, b) for x in m.inns for w in x.bowl) or
@@ -97,7 +97,7 @@ def chapters(look, got):
         look.eq(f"{x['title']} after", x["after"], p[x["b"]]["v"], 0.051)
         gone = p[x["b"]]["v"] - p[x["a"]]["v"]
         look.eq(f"{x['title']} whose", x["side"], 1 if gone > 0.5 else 2 if gone < -0.5 else 0) if abs(abs(gone) - 0.5) > 0.06 else None
-        i = m.inns[x["no"] - 1]
+        i = m.card[x["no"] - 1]
         look.eq(f"{x['title']} batting", x["batting"], i.team)
         # the numbers in its words: a score or a stand of that innings
         s = re.match(r"(\d+)(?:/(\d+)| all out)", x["words"])
@@ -123,7 +123,7 @@ def race(look, got):
     if m is None or m.right or not w or not w.get("innings"):
         return
     for i in w["innings"]:
-        x = m.inns[i["innings_no"] - 1]
+        x = m.card[i["innings_no"] - 1]
         at = [0, *(s for _, s in x.falls)]
         look.eq(f"innings {x.no}", (i["team"], i["total"].replace("d", "").split(" ")[0]), (x.team, score(x)))
         for s in i["steps"]:

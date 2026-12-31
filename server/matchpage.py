@@ -20,7 +20,7 @@ from ccstats import whobatted as WB
 from ccstats import teamreport as TR
 from ccstats import winprob as W
 from ccstats.competitions import shown_name, with_stage
-from ccstats.stats import begun_in, KIND, counted, ordinal, poss
+from ccstats.stats import begun, begun_in, KIND, counted, ordinal, poss
 from ccstats.competitions import ordered as in_order, section_rank
 
 from . import styleguide as SG
@@ -141,7 +141,7 @@ def _lead(career, row, kind: str) -> str:
     if kind != "multi":
         return ""
     from ccstats import bigpicture as BP
-    inn = of_match(career, "innings", row.match_id)
+    inn = begun(of_match(career, "innings", row.match_id))              # (a side that never batted gives nobody a lead)
     a, b = inn[inn.innings_no == 1], inn[inn.innings_no == 2]
     if a.empty or b.empty or a.team.iloc[0] == b.team.iloc[0] or a.runs.iloc[0] == b.runs.iloc[0]:
         return ""

@@ -48,7 +48,7 @@ class Inn:
 
 class Match:
     __slots__ = ("id", "date", "section", "season", "event", "stage", "knockout", "neutral", "format", "kind", "home", "away", "how", "winner", "tiebreak", "margin", "by", "innings_win", "motm", "inns",
-                 "order", "right", "card", "level", "venue", "super", "result", "rain", "_sides")
+                 "order", "right", "card", "level", "venue", "super", "result", "rain", "card", "listed", "_sides")
 
     def side(self, team: str) -> str:
         """W, L, D, T or N for this side."""
@@ -221,6 +221,19 @@ def read(home, name: str = "", career=None) -> Truth:
         if m.no_ball():             # (abandoned without a ball: by the official rule nobody played it, whoever the card names)
             for n in m.inns:
                 n.bat = []
+        m.card = m.inns             # (every innings the card lists, for the match's own page; what is counted is the innings that began: one of 0/0 without a ball is nobody's)
+        m.listed = list(m.card)     # (and who played: a side with no innings on the card at all is known by its bowlers, who come after everybody else, the one with the most balls last)
+        for team in [] if m.no_ball() else sorted(teams - {n.team for n in m.card}):
+            bowled = Counter()
+            for n in m.card:
+                for w in n.bowl:
+                    bowled[w.player] += w.balls
+            if bowled:
+                z = Inn()
+                z.match, z.no, z.nth, z.team, z.opp, z.runs, z.wkts, z.balls, z.all_out, z.declared, z.extras, z.parts, z.bowl, z.falls, z.last = m, 0, 0, team, next(iter(teams - {team}), ""), 0, 0, 0, False, False, 0, {}, [], [], False
+                z.bat = [Bat(player=p, pos=max(1, 12 - len(bowled) + k), how="", runs=0, balls=0, fours=0, sixes=0, batted=False, out=False, team=team, opp=z.opp, inn=z) for k, p in enumerate(sorted(bowled, key=lambda p: (bowled[p], p)))]
+                m.listed.append(z)
+        m.inns = [n for n in m.inns if n.balls or n.runs or n.wkts]
         out.append(m)
     return Truth(out, c)
 
@@ -234,8 +247,8 @@ def played_by(m: Match) -> dict[str, set]:
     out: dict = defaultdict(set)
     if m.no_ball():
         return out
-    batted = {x.team for x in m.inns}
-    for x in m.inns:
+    batted = {x.team for x in m.listed}
+    for x in m.listed:
         out[x.team] |= {b.player for b in x.bat}
         if x.opp not in batted:
             out[x.opp] |= {w.player for w in x.bowl}

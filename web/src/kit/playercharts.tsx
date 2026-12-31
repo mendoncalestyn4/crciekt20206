@@ -32,6 +32,13 @@ function placed(at: number[], widths: number[], from: number, to: number): { x: 
 
 /** Chart 11: every innings as a building, oldest first, as tall as the runs made: fifties lit in gold (a hundred
  *  brighter, with a star), the three tallest named, the seasons as the streets underneath. */
+/** The sky's own colour at a height (0 its top, 1 the ground), as its three stops have it: the words on it are dark where the light comes up. */
+const SKY = [[0, 27, 47, 99], [0.62, 90, 111, 163], [1, 242, 201, 138]] as const;
+const skyAt = (f: number): string => {
+  const b = SKY.findIndex((s) => s[0] >= f), hi = SKY[b < 0 ? 2 : Math.max(1, b)]!, lo = SKY[b < 0 ? 1 : Math.max(0, b - 1)]!, k = Math.min(1, Math.max(0, (f - lo[0]) / (hi[0] - lo[0])));
+  return `#${([1, 2, 3] as const).map((i) => rnd(lo[i] + (hi[i] - lo[i]) * k).toString(16).padStart(2, "0")).join("")}`;
+};
+
 export function Skyline({ f }: { f: FormT }) {
   const t = useTheme();
   const [box, w] = useWidth();
@@ -68,7 +75,7 @@ export function Skyline({ f }: { f: FormT }) {
         { type: "rect", z: -20, silent: true, shape: { x: 0, y: 0, width: Math.max(w, 300), height: base + 1, r: [16, 16, 0, 0] }, style: { fill: { ...down(["#1b2f63", "#f2c98a"]), colorStops: [{ offset: 0, color: "#1b2f63" }, { offset: 0.62, color: "#5a6fa3" }, { offset: 1, color: "#f2c98a" }] } } },
         ...marks.filter((m) => sy(m) > 14).flatMap((m) => [
           { type: "line", z: -10, silent: true, shape: { x1: left, y1: sy(m), x2: w - 6, y2: sy(m) }, style: { stroke: "#fff", lineWidth: 1.5, lineDash: [4, 8], opacity: 0.5 } },
-          { type: "text", z: -10, silent: true, style: { text: String(m), x: left - 9, y: sy(m), textAlign: "right", textVerticalAlign: "middle", fill: "#fff", font: `700 ${px}px '${NUMF}'` } }]),
+          { type: "text", z: -10, silent: true, style: { text: String(m), x: left - 9, y: sy(m), textAlign: "right", textVerticalAlign: "middle", fill: inkOn(skyAt(sy(m) / base)), font: `700 ${px}px '${NUMF}'` } }]),
         ...streets.flatMap((s, k) => [
           ...(k ? [{ type: "line", silent: true, shape: { x1: left + s.a * slot, y1: base + 2, x2: left + s.a * slot, y2: base + 14 }, style: { stroke: t.dim, lineWidth: 1.5 } }] : []),
           ...(wide(s.s, small, 600) + 6 <= (s.b - s.a + 1) * slot ? [{ type: "text", silent: true, style: { text: s.s, x: (left + s.a * slot + left + (s.b + 1) * slot) / 2, y: base + 27, textAlign: "center", textVerticalAlign: "middle", fill: t.dim, font: `${under_.fontWeight} ${small}px Inter` } }] : [])]),

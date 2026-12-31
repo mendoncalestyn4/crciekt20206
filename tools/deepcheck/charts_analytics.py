@@ -179,6 +179,8 @@ def luck(look, got):
             c = Counter(m.side(side) for m in mine)
             f, a = [0, 0], [0, 0]
             for m in mine:
+                if not multi and not (BEFORE or m.how == "win"):        # (runs in a game nobody won say nothing of who was due it: an innings before the rain has no reply)
+                    continue
                 for x in m.inns:
                     box = f if x.team == side else a
                     box[0], box[1] = box[0] + x.runs, box[1] + x.wkts
@@ -291,7 +293,7 @@ def leans(look, got):
         for m in t.pick(section=secs, team=r["Team"]):
             if m.no_ball() or r["Player"] not in sides(m).get(r["Team"], ()) or team_in(m, r["Player"]) != r["Team"]:
                 continue
-            hot = any(b.player == r["Player"] and b.batted and b.runs >= FIFTY[m.kind] for x in m.inns for b in x.bat) or any(
+            hot = any(b.player == r["Player"] and b.batted and b.runs >= FIFTY[m.kind] for x in m.listed for b in x.bat) or any(
                 w.player == r["Player"] and w.wkts >= HAUL[m.kind] for x in m.inns for w in x.bowl)
             (yes if hot else no)[m.section][m.side(r["Team"])] += 1
         c = lambda x: x["W"] + x["L"] + x["D"]      # noqa: E731

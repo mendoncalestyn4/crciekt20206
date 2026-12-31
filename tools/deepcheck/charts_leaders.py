@@ -39,7 +39,7 @@ def lists(games) -> dict:
         if m.no_ball():
             continue
         both = defaultdict(lambda: [0, 0, None])
-        for x in m.inns:
+        for x in m.listed:
             for b in x.bat:
                 if b.batted:
                     out["Highest individual scores"].append((b.runs, b.player, x.team, m, not b.out))
@@ -219,7 +219,7 @@ def hall(look, got):
         for r in got["bars"]["rows"]:
             m = t.by_id[r["id"]]
             p = r["player"].split(" v ")[0]
-            bat = sum(b.runs for x in m.inns for b in x.bat if b.player == p and b.batted)
+            bat = sum(b.runs for x in m.listed for b in x.bat if b.player == p and b.batted)
             w = [z for x in m.inns for z in x.bowl if z.player == p and z.balls]
             q = re.match(r"([\d,]+)\*? runs? & (\d+)/(\d+)", r["text"])
             if q:
@@ -242,7 +242,7 @@ def leaders(look, got):
                     played[p] += 1
                 if m.no_ball():
                     continue
-                for x in m.inns:
+                for x in m.listed:
                     for q in x.bat:
                         if x.team == team and q.batted:
                             r[q.player] += q.runs

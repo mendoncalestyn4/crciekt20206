@@ -80,7 +80,9 @@ export function Throne({ t }: { t: ThroneT }) {
     pins = [...pins.slice(0, top), { n: `${a.n}–${z.n}`, key: a.n, id: null, title: bars.filter((b) => b.n >= a.n && b.n <= z.n).map((b) => `${b.n}. ${b.tip}`).join("\n"), x0: a.x, x1: z.x + z.w, big: `${a.value} to ${z.value}`, more: `${z.n - a.n + 1} reigns, none over ${most.long}`, now: z.i === last }, ...pins.slice(end + 1)];
   }
   const row = stack(pins), rows = pins.length ? Math.max(...row) + 1 : 0, now = bars[last]!, over = Math.max(0, ...pins.map((p, i) => (row[i] ? 0 : at(p) + roomOf(p))));
-  const cx = Math.min(W - 30, Math.max(now.x + now.w / 2, Math.min(over + 34, now.x + now.w - 30))), H = Math.max(now.say ? 50 : 12, rows * PIN + 12);
+  const cx = Math.min(W - 30, Math.max(now.x + now.w / 2, Math.min(over + 34, now.x + now.w - 30)));
+  // (no room beside the words for the crown, on a last reign that is short: the words go one row up, 31 December)
+  const up = now.say > 0 && over > cx - 29 ? 1 : 0, H = Math.max(now.say ? 50 : 12, (rows + up) * PIN + 12);
   // the scale: years, or months when the whole of it is shorter than two years
   const months = to - from < 730 * DAY, ticks: [number, string][] = [], a = new Date(from), z = new Date(to);
   if (months) for (let y = a.getUTCFullYear(), m = a.getUTCMonth() + 1; Date.UTC(y, m, 1) <= +z; m++) ticks.push([Date.UTC(y, m, 1), MONTH[m % 12]!]);

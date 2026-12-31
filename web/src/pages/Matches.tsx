@@ -151,7 +151,7 @@ export function MatchView() {
             {d.excitement ? <><ExcitementMeter ex={d.excitement} what={ONE_OF[d.section] ?? "game here"} />
               <div className="note">The whole match counts. The finish, twists and turns (how far the win chance moved, wicket by wicket, and how often there was a new favourite) and a comeback
                 can add 9 between them, any one of them most of it; the stakes add up to 1, big moments up to ½ and a shock result up to ½. Nothing is over 10.</div>{d.excitement.lines && <Explain {...d.excitement.lines} />}</>
-              : <Missing why="Too few matches in this competition to rate yet." />}
+              : <Missing why={d.match.cards.every((c) => !c.balls && !c.runs && !c.wickets) ? "Not rated: not a ball was bowled." : "Too few matches in this competition to rate yet."} />}
             {!d.match.pom && <div className="deck" style={{ marginTop: 12 }}><T>{d.report}</T></div>}
           </Tile>
           <Tile span={5} title="📝 Your notes on this match" note={<p>Your own words about this match, kept with the career (and in its backups). Only you write here; nothing on the site changes it.</p>}><NoteBox mid={d.id} note={d.note} /></Tile>

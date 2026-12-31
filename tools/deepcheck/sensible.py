@@ -32,7 +32,7 @@ class Facts:
         self.countries = defaultdict(set)
         self.bowled = defaultdict(list)
         for m in t.matches:
-            for i in m.inns:
+            for i in m.listed:
                 for b in i.bat:
                     self.last[b.player] = max(self.last.get(b.player, m.date), m.date)
                     self.sides[m.section, i.team][b.player].append(m)

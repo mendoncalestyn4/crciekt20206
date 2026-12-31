@@ -13,7 +13,7 @@ import pandas as pd
 from . import points as PT
 from . import records as RC
 from .players import innings, kind_of_ids, spells
-from .stats import begun_in, average, counted, bars_for, counts_fielding, kind_of, rest_said, series_score
+from .stats import begun, begun_in, average, counted, bars_for, counts_fielding, kind_of, rest_said, series_score
 from .bygroup import of_match
 
 # --------------------------------------------------------------------------- #
@@ -600,7 +600,7 @@ def after_match(career, team: str, match_id: str | None = None) -> dict:
         out["series"] = dict(won=w_, lost=l_, rest=rest_said(there), played=len(sg), length=length, opponent=out["opponent"])
     # first-innings lead in a multi-day game
     if kind == "multi":
-        inn = of_match(career, "innings", mid)
+        inn = begun(of_match(career, "innings", mid))              # (a side that never batted gives nobody a lead)
         f = inn[inn.team_innings == 1].groupby("team").runs.sum()
         if team in f.index and out["opponent"] in f.index:
             out["lead"] = int(f[team] - f[out["opponent"]])

@@ -183,7 +183,7 @@ def sides(look, got):
     if m is None:
         return
     bat, bowl = defaultdict(list), defaultdict(list)
-    for x in m.inns:
+    for x in m.listed:
         for b in x.bat:
             if b.batted:
                 bat[b.player, x.team] += [f"{runs_text(b)} ({b.balls})"] if b.balls or b.runs else []
@@ -226,7 +226,7 @@ def their_men(look, got):
     bat, bowl = played([m for m in ids if here and m.date <= max(x.date for x in here)], opp)          # (their points are the season's, their last five innings whenever they were)
     for x in d.get("men") or []:
         i, w = bat[x["player"]], bowl[x["player"]]
-        look.eq(f"{x['player']}: matches", x["matches"], len({m.id for z in (i, w) for _, m in z if m in here} | {m.id for m in here for y in m.inns for q in y.bat if y.team == opp and q.player == x["player"]}))
+        look.eq(f"{x['player']}: matches", x["matches"], len({m.id for z in (i, w) for _, m in z if m in here} | {m.id for m in here for y in m.listed for q in y.bat if y.team == opp and q.player == x["player"]}))
         look.eq(f"{x['player']}: the last innings", [z["text"] for z in x["innings"]], [f"{runs_text(z)} ({z.balls})" for z, _ in i[-len(x["innings"]):]] if x["innings"] else [])
         look.eq(f"{x['player']}: the last spells", [z["text"] for z in x["spells"]], [f"{z.wkts}/{z.runs}" for z, _ in w[-len(x["spells"]):]] if x["spells"] else [])
         look.eq(f"{x['player']}: the points add up", round(x["points"]), round(x["batting"] + x["bowling"]), by=1.01)
@@ -320,7 +320,7 @@ def plan(look, got):
         met = next((m for m in ids if m.id == f["last_id"]), None)
         after = [m for m in by_day(ids) if met and (m.date, m.id) > (met.date, met.id)]
         for x in f.get("new") or []:
-            on = lambda m: any(z.player == x["player"] for y in m.inns for z in (y.bat if y.team == opp else y.bowl))      # noqa: E731, B023
+            on = lambda m: any(z.player == x["player"] for y in m.listed for z in (y.bat if y.team == opp else y.bowl))      # noqa: E731, B023
             look.eq(f"{x['player']}: how many of them", x["games"] <= x["of"] <= max(f["games"], 1), True)
             look.eq(f"{x['player']}: in the side since", x["games"], sum(on(m) for m in (after[-f["games"]:] or by_day(ids)[-f["games"]:])))
     lt = b.get("last_time") or {}

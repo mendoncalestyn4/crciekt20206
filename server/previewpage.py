@@ -158,6 +158,7 @@ def page(career, q: dict, mine_all: list[str], mine_order: list[str], sched: lis
     out.update(opp=opp, opp_opts=[dict(team=t, label=opp_label(t)) for t in opp_opts])
     if opp not in fmt_teams:
         by_sec = group[(group.home == opp) | (group.away == opp)].section.value_counts()
+        by_sec = by_sec[in_order(career.matches, by_sec.index)]
         if pick == INTL and len(by_sec) and fmt_pick != "All":
             out["none"] = (f"{opp} haven't played {ONE.get(fmt_pick, fmt_pick)} in this career yet. They have played "
                            + ", ".join(f"{n} {s}" for s, n in by_sec.items()) + ": switch the format to see them.")
@@ -750,13 +751,13 @@ def _team_talk(career, ids, opp: str, pv: dict) -> dict | None:
     ws = ws[ws.stands >= 2]
     if bat.empty and bowl.empty and ws.empty:
         return None
+    tot, totw = float(bat.runs.sum()), float(bowl.wickets.sum())
+    now = SP.theirs(career, ids, opp)                       # (in form for them two seasons ago and another side's since: nobody to get early)
+    bat, bowl = bat[bat.player.isin(now)], bowl[bowl.player.isin(now)]
     when = career.matches.set_index("match_id").date
     b = career.batting[career.batting.match_id.isin(set(ids)) & (career.batting.team == opp) & career.batting.did_bat & career.batting.player.isin(set(bat.head(6).player))]
     b = b.assign(when=b.match_id.map(when)).sort_values(["when", "match_id", "innings_no"], kind="stable")
     last = {p: " ".join(f"{int(r.runs)}{'' if r.out else '*'}" for r in g.tail(5).itertuples()) for p, g in b.groupby("player")}
-    tot, totw = float(bat.runs.sum()), float(bowl.wickets.sum())
-    now = SP.theirs(career, ids, opp)                       # (in form for them two seasons ago and another side's since: nobody to get early)
-    bat, bowl = bat[bat.player.isin(now)], bowl[bowl.player.isin(now)]
     batters = [dict(player=r.player, runs=int(r.runs), said=last.get(r.player, ""), note=f"{counted(r.innings, 'innings', 'innings')} · {averaging(r.average)} · strike rate {fmt(r.strike_rate, 1)} · best {r.best}")
                for r in bat.head(6).itertuples()]
     bowlers = [dict(player=r.player, wickets=int(r.wickets), said=f"{fmt(r.economy, 1)} an over, {counted(r.innings, 'innings', 'innings')}", note=f"economy {fmt(r.economy, 2)} · {averaging(r.average, bat=False)}")

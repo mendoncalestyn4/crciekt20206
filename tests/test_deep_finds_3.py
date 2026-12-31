@@ -237,7 +237,7 @@ def test_a_tie_for_the_most_is_said_of_each():
 
 def test_a_run_of_one_isnt_a_run():
     rs = [dict(date="2027-10-18"), dict(date="2027-10-20")]
-    assert SG.run_said(rs, dict(start=0, end=0)) == "one win, 18 Oct 2027" and SG.run_said(rs, dict(start=0, end=1)) == "2 in a row, 18 Oct 2027 to 20 Oct 2027"
+    assert SG.run_said(rs, dict(start=0, end=0, n=1)) == "one win, 18 Oct 2027" and SG.run_said(rs, dict(start=0, end=1, n=2)) == "2 in a row, 18 Oct 2027 to 20 Oct 2027"
 
 
 def test_what_wins_games_names_two_different_things():

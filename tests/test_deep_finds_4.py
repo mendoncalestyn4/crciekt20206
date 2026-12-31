@@ -601,3 +601,23 @@ def test_every_list_of_competitions_has_the_agreed_order():
                 b.inns(f"m{n}", no, t, o, [(f"{t} P{q}", 25, 30, True) for q in range(1, 11)])
     c = b.career()
     assert [t["section"] for t in MY.banner(c, "India", SG.calendar(c, "India"))["tiles"]] == ["Tests", "ODIs", "T20Is"]
+
+
+def test_runs_before_the_rain_are_nobodys_luck():
+    """270 made before the rain, with no reply, were runs for and none against: the side was "due" more wins than it could have won (31 December, a career full of matches given up at half way)."""
+    from ccstats import players as PL
+    b = Book()
+
+    def one(mid, day, home, away, a, z, rain=False):
+        b.match(mid, day, home, away, section="ODIs", fmt="ODI", winner="" if rain else home if a > z else away, result="no result" if rain else "win", rain=rain)
+        b.inns(mid, 1, home, away, [(f"{home} {q}", a // 5, 30, True) for q in range(5)])
+        if not rain:
+            b.inns(mid, 2, away, home, [(f"{away} {q}", z // 5, 30, True) for q in range(5)])
+    for i in range(6):
+        one(f"m{i}", f"2027-05-{i + 1:02d}", "India", "England", 250 if i % 2 else 200, 225)
+    dry = PL.expected_wins(b.career(), {f"m{i}" for i in range(6)}).set_index("team")
+    for i in range(3):
+        one(f"r{i}", f"2027-06-{i + 1:02d}", "India", "England", 300, 0, rain=True)
+    wet = PL.expected_wins(b.career(), {r["match_id"] for r in b.m}).set_index("team")
+    assert dry.expected.to_dict() == wet.expected.to_dict() and dry.won.to_dict() == wet.won.to_dict()
+    assert wet.expected.sum() == pytest.approx(6)

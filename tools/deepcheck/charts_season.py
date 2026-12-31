@@ -74,7 +74,7 @@ def done(look, got):
         look.eq(f"{r[0]} {r[2]} result", r[4], f"{top} won the series" if top else "Series drawn")
         runs, wk = Counter(), Counter()
         for m in g:
-            for x in m.inns:
+            for x in m.listed:
                 for p in x.bat:
                     runs[p.player] += p.runs if p.batted else 0
                 for z in x.bowl:
@@ -175,7 +175,7 @@ def the_year(look, got):
             continue
         runs, wk = Counter(), Counter()
         for m in t.pick(section=sec, season=s):
-            for x in m.inns:
+            for x in m.listed:
                 for b in x.bat:
                     runs[b.player] += b.runs if b.batted else 0
                 for z in x.bowl:

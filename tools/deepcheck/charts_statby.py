@@ -274,7 +274,7 @@ def in_sides(t, got, season: str | None, count: bool = False):
     for m in matches_in(t, g, got["ticked"]):
         if count and m.no_ball():                    # (a game without a ball isn't one they've played)
             continue
-        for x in m.inns:
+        for x in m.listed:
             if where and m.where(x.team) not in where or nos and x.no not in nos or got["picked_teams"] and x.team not in got["picked_teams"] or got["picked_opps"] and x.opp not in got["picked_opps"]:
                 continue
             res = got["result"]

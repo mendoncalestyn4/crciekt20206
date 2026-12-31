@@ -23,7 +23,7 @@ def both_ways(career, groups: list, team: str) -> list[dict]:
     for section, ids, every in groups:
         g = TP.games(career, ids)
         t = g[g.team == team]
-        a, b = TP.record(t[t.batted_first]), TP.record(t[~t.batted_first])
+        a, b = TP.record(t[t.batted_first]), TP.record(t[t.batted_second])
         if not a["decided"] and not b["decided"]:
             continue
         e = TP.games(career, every)

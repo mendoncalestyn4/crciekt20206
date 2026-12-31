@@ -34,14 +34,15 @@ def then_now(look, got):
         bats, balls, games = defaultdict(int), defaultdict(int), defaultdict(set)
         f, a, big, best = [0, 0], [0, 0], [0, 0, 0], []
         for m in ms:
+            for p in m.played_by(team):
+                games[p].add(m.id)
             for i in m.inns:
                 v = f if i.team == team else a
                 v[0] += i.runs
                 v[1] += i.wkts
                 if i.team == team:
                     best.append(i.runs)
-                    for b in i.bat if not m.no_ball() else ():           # (nobody plays in a game abandoned without a ball)
-                        games[b.player].add(m.id)
+                    for b in i.bat:
                         if b.batted:
                             bats[b.player] += b.runs
                             big[0] += b.runs >= 100
@@ -148,7 +149,7 @@ def the_rest(look, got):
                     look.eq(f"{e['name']} {r['season']} rating", r["rating"], dict(tab)[team], by=0.5 + 1e-6)
                 runs, wk = Counter(), Counter()
                 for m in ms:
-                    for i in m.inns:
+                    for i in m.listed:
                         for x in i.bat:
                             if i.team == team and x.batted:
                                 runs[x.player] += x.runs
@@ -293,7 +294,7 @@ def awards(look, got):
             n[a[1]] += 1
             big[a[1]]["k"] += m.knockout
             big[a[1]]["f"] += m.stage == "Final"
-        for p in {b.player for i in m.inns for b in i.bat} if not m.no_ball() else ():       # (a match without a ball has no player of the match)
+        for p in {b.player for i in m.listed for b in i.bat} if not m.no_ball() else ():       # (a match without a ball has no player of the match)
             games[p] += 1
     for r in (got.get("big") or {}).get("rows") or []:
         look.eq(f"{r[0]} in the big games", (int(r[2]), int(r[3])), (big[r[0]]["k"], big[r[0]]["f"]))
@@ -351,7 +352,7 @@ def one_event(look, got):
         for g in groups.values():
             tot = defaultdict(lambda: [0, 0, 0, 0, 0, 0, 0])
             for m in g:
-                for i in m.inns:
+                for i in m.listed:
                     for b in i.bat:
                         if b.batted:
                             v = tot[b.player]
@@ -388,7 +389,7 @@ def halves(look, got):
             half[m.id, s] = k < len(g) - len(g) // 2
     first: dict = {}                     # (a player's first season here: only of those who came in after the career's first one)
     for m in ms:
-        for i in m.inns:
+        for i in m.listed:
             for b in i.bat:
                 first.setdefault(b.player, m.season)
             for w in i.bowl:                 # (a side washed out before it batted is only known by its bowlers)
@@ -396,7 +397,7 @@ def halves(look, got):
     one, a0, a1 = {}, defaultdict(lambda: [0, 0, 0]), defaultdict(lambda: [0, 0, 0])
     w0, w1 = defaultdict(lambda: [0, 0, set()]), defaultdict(lambda: [0, 0, set()])
     for m in ms:
-        for i in m.inns:
+        for i in m.listed:
             for b in i.bat:
                 if b.batted:
                     k = half.get((m.id, i.team)) if tab == "Early and late" else first[b.player] == m.season
@@ -437,7 +438,7 @@ def the_year(look, got):
     def sums(games):
         runs, wk, n = Counter(), Counter(), defaultdict(set)
         for m in games:
-            for i in m.inns:
+            for i in m.listed:
                 for b in i.bat:
                     n[b.player, i.team].add(m.id)
                     if b.batted:
@@ -461,7 +462,7 @@ def the_year(look, got):
         for r in (f.get("xi") or {}).get("rows") or []:
             p, s, why = r[2], r[3], r[4]
             if q := re.match(r"([\d,]+) runs? at ([\d.]+) in (\d+) inns", why):
-                ins = [b for m in g for i in m.inns if i.team == s for b in i.bat if b.player == p and b.batted]
+                ins = [b for m in g for i in m.listed if i.team == s for b in i.bat if b.player == p and b.batted]
                 look.eq(f"eleven of the year {f['format']} {p}", (int(num(q[1])), int(q[3])), (sum(b.runs for b in ins), len(ins)))
                 look.text(f"eleven of the year {f['format']} {p} average", q[2], per(sum(b.runs for b in ins), max(sum(bool(b.out) for b in ins), 1)), 1)
 
@@ -474,7 +475,7 @@ def miles(look, got):
     runs, wk, tons, n = Counter(), Counter(), Counter(), defaultdict(set)
     for m in (look.t.of or look.t).matches:
         if m.section in secs and not m.no_ball():           # (abandoned without a ball: nobody played it)
-            for i in m.inns:
+            for i in m.listed:
                 for b in i.bat:
                     n[b.player].add(m.id)
                     if b.batted:

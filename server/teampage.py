@@ -221,6 +221,7 @@ def head(career, section: str, season: str, team: str, venue: str) -> dict:
     section = named(section)
     if team in todo or team not in every:
         played = m[(m.home == team) | (m.away == team)].section.value_counts()
+        played = played[in_order(m, played.index)]
         return dict(none=f"{team} haven't played in {section}{when} yet. Their record here fills in after their first game"
                     + (". In this career they have played: " + ", ".join(f"{s} ({n})" for s, n in played.items()) + "."
                        if len(played) else "."), elsewhere=list(played.index[:4]))
@@ -1049,11 +1050,12 @@ def results_tab(career, section, season, team, venue) -> dict:
         if venue != "all":
             tm = tm[tm.venue == venue]
         res = tm.sort_values("date", ascending=False, kind="stable")
-        bf = games_all[games_all.team == team].set_index("match_id").batted_first
+        own = games_all[games_all.team == team]
+        turn = {**dict.fromkeys(own.match_id[own.batted_first], "Batted first"), **dict.fromkeys(own.match_id[own.batted_second], second)}
         stage = bool(res.stage.astype(bool).any())
         cols = ["Date", "Opponent", "Venue"] + (["Stage"] if stage else []) + ["Batted", "Result", ""]
         rows = [[on_day(r.date), r.opponent, say(r.venue)] + ([r.stage] if stage else [])
-                + ["Batted first" if bf.get(r.match_id, False) else second, r.result, r.outcome] for r in res.itertuples()]
+                + [turn.get(r.match_id, "–"), r.result, r.outcome] for r in res.itertuples()]
         return table(cols, rows, links=list(res.match_id))
     P("results", results)
     return P.out

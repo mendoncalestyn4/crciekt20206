@@ -48,7 +48,7 @@ def _sides(career, ids, team: str) -> tuple:
     """(a side's own record batting first and batting second, everybody's, multi-day or not)."""
     g = TP.games(career, ids)
     t = g[g.team == team]
-    return (TP.record(t[t.batted_first]), TP.record(t[~t.batted_first])), (TP.record(g[g.batted_first]), TP.record(g[~g.batted_first])), TP.is_multi(g)
+    return (TP.record(t[t.batted_first]), TP.record(t[t.batted_second])), (TP.record(g[g.batted_first]), TP.record(g[g.batted_second])), TP.is_multi(g)
 
 
 # --------------------------------------------------------------------------- 80A · win the toss: bat or bowl?

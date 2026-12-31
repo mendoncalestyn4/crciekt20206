@@ -362,7 +362,7 @@ def c21(look, got):
     for m in ms:
         if m.no_ball():
             continue
-        for x in m.inns:
+        for x in m.listed:
             for p in x.bat:
                 if x.team == team and p.batted:
                     bat[p.player].append((p, m))
@@ -489,7 +489,7 @@ def c36(look, got):
                 played[p] += 1
             if m.no_ball():
                 continue
-            for x in m.inns:
+            for x in m.listed:
                 for p in x.bat:
                     if x.team == team and p.batted:
                         r_[p.player] += p.runs

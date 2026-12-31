@@ -72,7 +72,9 @@ def match_values(career, ids=None) -> pd.DataFrame:
     ids = pd.Index(m.match_id)
     inn = begun_in(career)[begun_in(career).match_id.isin(ids)]
     tot = inn.groupby("match_id").agg(runs_m=("runs", "sum"), wkts_m=("wickets", "sum"), balls_m=("balls", "sum"))
-    side = inn.groupby(["match_id", "team"]).agg(runs_own=("runs", "sum"), lost=("wickets", "sum")).reset_index()
+    # (both sides of every match a ball was bowled in: one whose own innings never began, the rain having come first, still bowled, and until 31 December its bowlers' wickets counted for nothing)
+    both = pd.MultiIndex.from_tuples([(i, t) for i, h, a in zip(m.match_id, m.home, m.away) if i in tot.index for t in (h, a)], names=["match_id", "team"])
+    side = inn.groupby(["match_id", "team"]).agg(runs_own=("runs", "sum"), lost=("wickets", "sum")).reindex(both, fill_value=0).reset_index()
     side = side.merge(tot, on="match_id")
     side["took"] = side.wkts_m - side.lost   # the wickets the other side lost
     side["runs_avg"] = side.runs_m / 2
@@ -336,14 +338,19 @@ def marked_together(career, sums: _Sums | None = None) -> list[tuple[str, ...]]:
 def section_prints(career) -> dict[str, str]:
     """{competition: a fingerprint of everything a page or a sum takes from it}: every match there exactly as read (keep.match_prints) and what each of its
     players is in a side for (it goes by the rest of their cricket too: ccstats/whatfor.py), and which of its matches taught the win chances (keep.learnt_there); and
-    the same of the competitions its series are marked with (one with few series is marked against the others of its kind: marked_together)."""
+    the same of the competitions its series are marked with (one with few series is marked against the others of its kind: marked_together). And whether the career has gone on
+    long past its last match (tables.long_over): its season is over then, and that comes with a match of any other competition (31 December, on the owner's own batches: a County
+    Championship's title race was carried over as still open)."""
     from . import keep as KEEP
+    from .tables import LONG
     from .whatfor import job_prints
 
     def make():
         import hashlib
-        jobs = job_prints(career)
-        own = {s: (s, KEEP.set_print(career, ids), jobs.get(s, ""), KEEP.learnt_there(career, s)) for s, ids in career.matches.groupby("section").match_id}
+        jobs, m = job_prints(career), career.matches
+        over = {by: dict(m.date.max() - m.groupby(by).date.max() > LONG) for by in ("section", "event")}
+        ended = {s: (bool(over["section"][s]), sorted((e, bool(over["event"][e])) for e in set(ev))) for s, ev in m.groupby("section").event}
+        own = {s: (s, KEEP.set_print(career, ids), jobs.get(s, ""), KEEP.learnt_there(career, s), ended[s]) for s, ids in m.groupby("section").match_id}
         return {s: hashlib.sha1(repr((s, [own[x] for x in g])).encode()).hexdigest() for g in marked_together(career) for s in g}
     return KEEP.on_career(career, ("section_prints",), make)
 

@@ -479,7 +479,13 @@ def in_that_order(look, got):
         elif isinstance(x, list) and x:
             if all(isinstance(q, str) for q in x):
                 said(p, x)
-            elif all(isinstance(q, dict) for q in x) and not any({"id", "match_id", "date", "day", "ids", "when", "runs"} & set(q) for q in x):
+            elif all(isinstance(q, dict) for q in x) and not any({"id", "match_id", "date", "day", "ids", "when", "runs", "end"} & set(q) for q in x):
+                if p.endswith("/banner/tiles"):            # (three are seen: this season's own first)
+                    x = [q for q in x if q["record"]["played"]]
+                if p.endswith("/history"):                 # (by season, and within each in that order)
+                    for s in dict.fromkeys(q.get("season") for q in x):
+                        said(f"{p} {s}", [q.get("section") for q in x if q.get("season") == s])
+                    x = []
                 for k in ("section", "label", "name", "competition", "format"):
                     said(f"{p} by {k}", [q.get(k) for q in x])
             for v in x:

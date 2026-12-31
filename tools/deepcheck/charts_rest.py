@@ -218,9 +218,9 @@ def everybody(look, got):
     for m in t.matches:
         if m.no_ball():                          # (abandoned without a ball: by the official rule nobody played it)
             continue
-        for x in {(b.player, i.team) for i in m.inns for b in i.bat} | {(w.player, w.team) for i in m.inns for w in i.bowl}:
+        for x in {(b.player, i.team) for i in m.listed for b in i.bat} | {(w.player, w.team) for i in m.inns for w in i.bowl}:
             teams[x[0]].add(x[1])
-        for p in {b.player for i in m.inns for b in i.bat} | {w.player for i in m.inns for w in i.bowl}:
+        for p in {b.player for i in m.listed for b in i.bat} | {w.player for i in m.inns for w in i.bowl}:
             games[p] += 1
             secs[p].add(m.section)
     look.eq("everybody, once", sorted(r["player"] for r in got["players"]), sorted(games))
@@ -233,7 +233,7 @@ def everybody(look, got):
         look.eq(f"{s['team']}: the latest", (s["section"], s["season"]), (last.section, last.season))
         bats, balls = defaultdict(list), defaultdict(list)
         for m in ms:
-            for i in m.inns:
+            for i in m.listed:
                 for b in i.bat:
                     if i.team == s["team"]:
                         bats[b.player].append((m.id, b))
@@ -269,7 +269,7 @@ def squad(look, got):
     def figures(ms) -> dict:
         out = defaultdict(lambda: [set(), 0, 0])
         for m in ms:
-            for i in m.inns if not m.no_ball() else ():          # (nobody plays in a game abandoned without a ball)
+            for i in m.listed if not m.no_ball() else ():          # (nobody plays in a game abandoned without a ball)
                 for x in i.bat:
                     if i.team == team:
                         out[x.player][0].add(m.id)
@@ -472,7 +472,7 @@ def excitement(t, section: str) -> dict:
                 back = 0.0 if k is None else ys[0] if k == 0 else ys[k - 1] + (ys[k] - ys[k - 1]) * (low - xs[k - 1]) / (xs[k] - xs[k - 1])
         if v and m.kind == "multi" and len(m.inns) == 4 and m.how == "win" and m.inns[1].team == m.inns[2].team == m.winner and won[m.id] in ("W", "L"):
             back = 1.0                                               # (won after following on)
-        big = [any((b.runs or 0) >= 100 for i in m.inns for b in i.bat if b.batted), any(w.wkts >= HAUL[kind] for i in m.inns for w in i.bowl),
+        big = [any((b.runs or 0) >= 100 for i in m.listed for b in i.bat if b.batted), any(w.wkts >= HAUL[kind] for i in m.inns for w in i.bowl),
                kind != "multi" and len(m.inns) == 2 and min(i.runs for i in m.inns) >= {"t20": 180, "one": 320}[kind] if kind != "multi" else False,
                m.how == "win" and chased(m) and m.inns[-1].team == m.winner and to_win(m) - 1 >= {"t20": 200, "one": 320, "multi": 300}[kind]]
         show = min(1.0, sum(big) / 2)
@@ -625,11 +625,11 @@ def handbook(look, got):
         began, start = {}, min(m.date for m in ms)
         ins, usual = [], defaultdict(lambda: [0, 0])
         for m in ms:
-            for i in m.inns:
+            for i in m.listed:
                 for b in i.bat:
                     began.setdefault(b.player, m.date)
         for m in ms:
-            for i in m.inns:
+            for i in m.listed:
                 for b in i.bat:
                     if b.batted:
                         ins.append((m, i, b))

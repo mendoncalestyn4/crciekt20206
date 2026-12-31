@@ -24,7 +24,7 @@ def totals(ms) -> tuple[Counter, dict]:
     """Everybody's runs, and wickets with what they cost, in these matches."""
     runs, w = Counter(), defaultdict(lambda: [0, 0])
     for m in ms:
-        for x in m.inns:
+        for x in m.listed:
             for b in x.bat:
                 runs[b.player] += b.runs if b.batted else 0
             for z in x.bowl:
@@ -124,7 +124,7 @@ def inducted(look, got):
                 continue
             a = award(m)
             mine = defaultdict(lambda: [0, 0])
-            for x in m.inns:
+            for x in m.listed:
                 for b in x.bat:
                     mine[b.player][0] += b.runs if b.batted else 0
                 for z in x.bowl:
@@ -154,7 +154,7 @@ def inducted(look, got):
             if g:
                 look.eq(f"{k} {pat[-8:]}", int(g[1].replace(",", "")), h[i])
         ms = [m for m in t.pick(section=k[0]) if team_in(m, k[1])]
-        best = sorted(((b.runs, not b.out) for m in ms for z in m.inns for b in z.bat if b.player == k[1] and b.batted), reverse=True)[:3]
+        best = sorted(((b.runs, not b.out) for m in ms for z in m.listed for b in z.bat if b.player == k[1] and b.batted), reverse=True)[:3]
         spells = sorted(((-z.wkts, z.runs) for m in ms for y in m.inns for z in y.bowl if z.player == k[1] and z.balls))[:2]
         said = [y["what"].split(" v ")[0] for y in x["moments"]]
         look.eq(f"{k} plaque", sorted(said), sorted([f"{a}{'*' if b else ''}" for a, b in best if a] + [f"{-a}/{b}" for a, b in spells if a]))
@@ -227,7 +227,7 @@ def rivalries(look, got):
     if c.get("runs"):
         look.eq("most runs between them", [r["runs"] for r in c["runs"]["rows"]], sorted(runs_.values(), reverse=True)[:len(c["runs"]["rows"])])
         for r in c["runs"]["rows"]:
-            v = [z for m in g for x in m.inns for z in x.bat if z.player == r["player"] and z.batted]
+            v = [z for m in g for x in m.listed for z in x.bat if z.player == r["player"] and z.batted]
             q = re.match(r"(\d+) innings · (?:average (\S+)|never out)", r["note"])
             look.eq(f"{r['player']} runs between them", (r["runs"], int(q[1])), (sum(z.runs for z in v), len(v)))
             look.text(f"{r['player']} average between them", q[2] or "–", per(sum(z.runs for z in v), sum(z.out for z in v)), 1)
@@ -297,7 +297,7 @@ def badges_of(t, sec: str) -> Counter:
     met, days = set(), defaultdict(list)
     for m in ms:
         for side in m.teams:
-            here = {b.player for x in m.inns if x.team == side for b in x.bat} | {w.player for x in m.inns if x.opp == side for w in x.bowl}
+            here = {b.player for x in m.listed if x.team == side for b in x.bat} | {w.player for x in m.inns if x.opp == side for w in x.bowl}
             for p in here - {q for s, q in met if s == side}:
                 met.add((side, p))
                 v = [i for i in bat.get((m.id, p), []) if i.runs >= 100 and i.team == side]
@@ -310,7 +310,7 @@ def badges_of(t, sec: str) -> Counter:
     runs: Counter = Counter()
     bar = BIG[ms[0].kind] if ms else 50
     for m in ms:
-        for x in m.inns:
+        for x in m.listed:
             for b in x.bat:
                 if b.batted:
                     runs[b.player] = runs[b.player] + 1 if b.runs >= bar else 0
@@ -389,7 +389,7 @@ def elevens(t, team: str, sec: str) -> list:
     """[(match, everybody on the side's batting list)] in the order played; a match the side's list isn't on the card of is left out."""
     out = []
     for m in sorted(t.pick(section=sec, team=team), key=lambda m: (m.date, m.id)):
-        xi = {b.player for x in m.inns if x.team == team for b in x.bat}
+        xi = {b.player for x in m.card if x.team == team for b in x.bat}
         if xi and not m.no_ball():          # (nobody plays in a match without a ball)
             out.append((m, xi))
     return out
@@ -398,7 +398,7 @@ def elevens(t, team: str, sec: str) -> list:
 def did_in(m, team: str) -> tuple[dict, dict, dict]:
     """({player: their best innings}, {player: wickets in the match}, {player: every innings batted}) for a side's players in a match; the wickets only of those who bowled."""
     best, w, each = {}, {}, defaultdict(list)
-    for x in m.inns:
+    for x in m.listed:
         for b in x.bat:
             if x.team == team:
                 best[b.player] = max(best.get(b.player, 0), b.runs if b.batted else 0)
@@ -546,7 +546,7 @@ def handbook(look, got):
     said = lambda k, a, n: look.eq(f"{k}: out of", r[k]["n"], n) and (r[k]["need"] or look.eq(f"{k}: the share", f" {per(a, n, 100):.0f}%" in r[k]["say"] or abs(per(a, n, 100) % 1 - 0.5) < 1e-6, True))      # noqa: E731
     least, big = {"t20": 4, "one": 4, "multi": 5}[kind], {"t20": 50, "one": 100, "multi": 150}[kind]
     hauls = {(m.id, x.opp): m.winner == x.opp for m in done for x in m.inns for w in x.bowl if w.balls and w.wkts >= least}
-    tons = {(m.id, x.team): m.winner == x.team for m in done for x in m.inns for b in x.bat if b.batted and b.runs >= big}
+    tons = {(m.id, x.team): m.winner == x.team for m in done for x in m.listed for b in x.bat if b.batted and b.runs >= big}
     said("haul", sum(hauls.values()), len(hauls))
     said("big", sum(tons.values()), len(tons))
     won = [m for m in ms if m.how == "win"]
@@ -593,7 +593,7 @@ def jobs_done(ms) -> tuple[dict, Counter]:
     for m in ms:
         for side in m.teams:
             played[side] += 1
-        for x in m.inns:
+        for x in m.listed:
             for b in x.bat:
                 job = next((j for j, at in JOBS if b.pos in at), None)
                 if b.batted and job:

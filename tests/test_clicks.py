@@ -48,5 +48,6 @@ def test_every_pick_is_one_the_page_takes(tmp_path):
     # (what can't be tried by itself: a name that has to be given, or one that this small career has a single choice for)
     fine = {("/api/player_filtered", "name"), ("/api/player_filtered", "series"), ("/api/player_part", "name"), ("/api/player_part", "part"), ("/api/compare", "like"), ("/api/rankings", "players"),
             ("/api/preview", "cur"), ("/api/competition", "series"), ("/api/competition", "extra"), ("/api/planner", "event"), ("/api/review", "points"), ("/api/review", "wcomp"), ("/api/honours", "comp"),
-            ("/api/fixtures", "section"), ("/api/fixtures", "season"), ("/api/xray", "section")}
+            ("/api/fixtures", "section"), ("/api/fixtures", "season"), ("/api/xray", "section"),
+            ("/api/competition", "games")}               # (the games of a league: a box that is shut once its knockouts are on the cards, and every league of this career has them)
     assert not idle - fine, idle - fine

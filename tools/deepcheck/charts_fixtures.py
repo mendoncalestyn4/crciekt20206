@@ -180,7 +180,7 @@ def goals(look, got):
             tot: Counter = Counter()
             ids = {m.id for m in here}
             for m in here:
-                for x in m.inns:
+                for x in m.listed:
                     for b in x.bat if bat else x.bowl:
                         tot[b.player] += (b.runs or 0) if bat else (b.wkts or 0)
             if q := re.match(r"(?:(Top|Level at the top|\d+\w\w)) with ([\d,]+|no )", text):
@@ -249,7 +249,7 @@ def milestones(look, got):
         target = next(s for s in steps[what] if s > now)
         look.eq(f"{p}, {fmt} {what}", (nxt, needs), (f"{target:,} {what}", f"{target - now:,}"))
         lately = {m.id for m in sorted(ms, key=lambda m: (m.order, m.date, m.id))[-5:]}
-        look.eq(f"{p}: in the side lately", any(b.player == p for m in ms if m.id in lately for x in m.inns for b in x.bat), True)
+        look.eq(f"{p}: in the side lately", any(b.player == p for m in ms if m.id in lately for x in m.listed for b in x.bat), True)
         a = ahead(look, team)
         up = [r for r in a[1] if r.format == fmt] if a else []
         if not up:

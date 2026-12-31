@@ -59,7 +59,7 @@ def awards(look, got):
     kinds = Counter()
     for r, m in zip(a["rows"], mine):
         side = team_in(m, p)
-        b = [x for i in m.inns for x in i.bat if x.player == p and x.batted and i.team == side]
+        b = [x for i in m.listed for x in i.bat if x.player == p and x.batted and i.team == side]
         w = [x for i in m.inns for x in i.bowl if x.player == p and x.balls and i.opp == side]
         runs, wk = sum(x.runs for x in b), sum(x.wkts for x in w)
         look.eq(f"{r['id']} against", r["opp"], m.other(side))
@@ -114,7 +114,7 @@ def halves(t, sec: str) -> dict:
         t._bat_half = {}
     if sec not in t._bat_half:
         ms = [m for m in t.pick(section=sec) if not m.no_ball()]
-        bats = {m.id: [(x.team, b) for x in m.inns for b in x.bat if b.batted] for m in ms}
+        bats = {m.id: [(x.team, b) for x in m.listed for b in x.bat if b.batted] for m in ms}
         pace = sum(b.runs for v in bats.values() for _, b in v) / max(1, sum(b.balls for v in bats.values() for _, b in v))
         out = {}
         for m in ms:

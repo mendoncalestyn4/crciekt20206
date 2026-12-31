@@ -227,9 +227,9 @@ def before_them(look, got):
                 continue
             for r in (tb or {}).get("rows") or []:
                 p = r[0]
-                bt = [x for m in g for i in m.inns if i.team == him for x in i.bat if x.player == p and x.batted]
+                bt = [x for m in g for i in m.listed if i.team == him for x in i.bat if x.player == p and x.batted]
                 bw = [w for m in g for i in m.inns for w in i.bowl if w.team == him and w.player == p and w.balls]
-                n = len({m.id for m in g for i in m.inns if (i.team == him and any(x.player == p for x in i.bat)) or any(w.team == him and w.player == p for w in i.bowl)})
+                n = len({m.id for m in g for i in m.listed if (i.team == him and any(x.player == p for x in i.bat)) or any(w.team == him and w.player == p for w in i.bowl)})
                 look.eq(f"{p} {v} matches", int(num(r[1])), n)
                 runs, outs, faced = sum(x.runs for x in bt), sum(bool(x.out) for x in bt), sum(x.balls for x in bt)
                 wk, given, sent = sum(w.wkts for w in bw), sum(w.runs for w in bw), sum(w.balls for w in bw)
@@ -309,7 +309,7 @@ def boom(look, got):
     tb, sec = got["boom_table"], got["ticked"][0]
     ins = defaultdict(list)
     for m in look.t.pick(section=sec):
-        for i in m.inns:
+        for i in m.listed:
             for x in i.bat:
                 if x.batted:
                     ins[x.player].append(x)

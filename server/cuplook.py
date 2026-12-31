@@ -7,7 +7,7 @@ import pandas as pd
 
 from ccstats import matchstory as MS
 from ccstats import tables as T
-from ccstats.stats import begun_in, counted
+from ccstats.stats import begun_in, counted, poss
 
 from . import styleguide as SG
 from .cache import kept
@@ -136,7 +136,7 @@ def night(career, ticked: list[str], team: str, season_ids: set | None, want: st
     mine = [g for g in games if team in [t["team"] for t in g["teams"]]]
     top = max((g["bat"] for g in games if g["bat"]), key=lambda b: int(b["text"].rstrip("*")), default=None)
     most = max((g["ball"] for g in games if g["ball"]), key=lambda b: (int(b["text"].split("/")[0]), -int(b["text"].split("/")[1])), default=None)
-    tell = (f"{counted(len(games), 'knockout game')}." + (f" The best with the bat was {top['player']}'s {top['text']}" if top else "") + ((f", with the ball {most['player']}'s {most['text']}." if top else f" The best with the ball was {most['player']}'s {most['text']}.") if most else "." if top else ""))
+    tell = (f"{counted(len(games), 'knockout game')}." + (f" The best with the bat was {poss(top['player'])} {top['text']}" if top else "") + ((f", with the ball {poss(most['player'])} {most['text']}." if top else f" The best with the ball was {poss(most['player'])} {most['text']}.") if most else "." if top else ""))
     if mine:
         x = mine[-1]
         out, fin = x["through"], x["stage"] == "Final"

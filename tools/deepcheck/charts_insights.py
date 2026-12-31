@@ -451,7 +451,7 @@ def lucky(look, got):
             look.eq("who won them", [(p["player"], len(p["matches"])) for p in w["players"]], sorted(by.items(), key=lambda x: (-x[1], x[0])))
         for r in rows(got.get("leans")):
             g = [m for m in t.pick(section=sec, team=r["Team"]) if r["Player"] in sides(m).get(r["Team"], ()) and team_in(m, r["Player"]) == r["Team"]]
-            fired = {m.id for m in g for x in m.inns for b in x.bat if b.player == r["Player"] and b.batted and b.runs >= FIFTY[kind]} | {m.id for m in g for x in m.inns for z in x.bowl
+            fired = {m.id for m in g for x in m.listed for b in x.bat if b.player == r["Player"] and b.batted and b.runs >= FIFTY[kind]} | {m.id for m in g for x in m.inns for z in x.bowl
                                                                                                                                            if z.player == r["Player"] and z.wkts >= HAUL[kind]}
             look.eq(f"{r['Player']} fired", (r["Mat"], r["Fired"]), (len(g), len(fired)))
             pc = lambda v: (lambda c: per(c["W"], c["W"] + c["L"] + c["D"], 100))(Counter(m.side(r["Team"]) for m in v))      # noqa: E731, B023

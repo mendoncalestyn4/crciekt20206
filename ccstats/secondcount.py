@@ -179,6 +179,10 @@ def parse(text: str) -> dict:
             after_last.append(l.strip())
         i += 1
     card["result"] = after_last[0] if after_last else ""
+    for x in card["innings"]:           # (nobody batted in an innings that never began, whoever stands there as "not out, 0 off 0")
+        if not (x["balls"] or x["total"] or x["wkts"]) and not any(b["runs"] or b["balls"] for b in x["bat"]):
+            for b in x["bat"]:
+                b.update(how="", batted=False, out=False)
     return card
 
 

@@ -22,6 +22,7 @@ import argparse
 import json
 import os
 import random
+import re
 import time
 from dataclasses import dataclass, field
 from datetime import date, datetime, timedelta
@@ -37,6 +38,7 @@ EDGE_SEEDS = range(67000, 68000)         # (careers whose series and seasons lie
 EDGE = False
 LONG_SEEDS = range(66900, 67000)         # (careers where nearly everybody has the longest name a card has room for, some of the widest letters, a few the shortest: deep check 48)
 LONG = False
+HALF_SEEDS = range(69000, 70000)         # (careers where every seventh match is given up after its first innings, so one side never bats: 31 December)
 
 
 def edge(rnd: random.Random, y: int, d: date, back: int) -> date:
@@ -931,9 +933,41 @@ def make(seed: int, out: Path, years: int = 3, scale: float = 1.0, beyond: bool 
         os.utime(f[1], (when_saved, when_saved))
     mine = [rnd.choice(countries), rnd.choice([c for c in comps if FORMATS[c.fmt].multi is False]).teams[0],
             rnd.choice([c for c in comps if FORMATS[c.fmt].multi]).teams[0]]
+    if seed in HALF_SEEDS:
+        given_up(out, 7)
     info = dict(seed=seed, games=len(facts), my_teams=mine, facts=facts, countries=countries,
                 comps=[c.title for c in comps])
     return info
+
+
+def given_up(folder: Path, every: int) -> int:
+    """Every `every`-th match of a folder ended after its first innings: the other side's never began. Two in three times the card lists it all the same, 0/0 in 0 overs with its two openers
+    "not out" (the way the game prints it); else it isn't on the card at all, and only that side's bowlers are known. How many."""
+    n = 0
+    for k, f in enumerate(sorted(folder.glob("*.txt")), start=1):
+        s = f.read_text(encoding="utf-8", errors="replace")
+        heads = [m.start() for m in re.finditer(r"^.+ (?:- )?(?:1st |2nd )?Innings +R +B", s, re.M)]
+        if k % every or len(heads) < 2 or "Super" in s:
+            continue
+        one, two, multi = s[:heads[1]], s[heads[1]:heads[2] if len(heads) > 2 else len(s)], len(heads) > 2
+        names = []
+        for line in two.splitlines()[2:]:
+            if line.startswith("-----"):
+                break
+            if got := re.match(r"^(\S+(?: \S+)*)", line):
+                names.append(got[1])
+        if len(names) < 11:
+            continue
+        n += 1
+        body = ""
+        if n % 3:
+            rows = [f"{x:<16}{'not out':<26}0    0    -   -" if i < 2 else f"{x:<16}" for i, x in enumerate(names[:11])]
+            body = "\n".join([two.splitlines()[0], DASH, *rows, DASH, "Extras:                                   0", "TOTAL: (0 wkts, 0 overs)                  0", "", STARS, "",
+                              "                O      M     R      W     Econ", DASH, DASH, "Fall of Wickets:", "", "", "", ""])
+        when = f.stat().st_mtime
+        f.write_text(one + body + "\n".join([STARS, "Match drawn" if multi else "Match abandoned", STARS, ""]), encoding="utf-8")
+        os.utime(f, (when, when))
+    return n
 
 
 def knockouts(rnd: random.Random, g: dict) -> list[dict]:

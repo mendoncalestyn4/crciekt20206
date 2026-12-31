@@ -57,7 +57,7 @@ export function WhereStood({ t }: { t: LeagueDays }) {
       <div className="wst-r head_"><span>match day</span><span className="wst-c">{days.map((i) => <small key={i} title={dayY(t.days[i]!)}>{i + 1}</small>)}</span><span>{t.done ? "finished" : "now"}</span></div>
       {t.teams.map((x) => <div key={x.team} className={`wst-r${x.mine ? " mine_" : ""}`}><span className="wst-t"><Disc team={x.team} px={38} /><b className="pn">{narrow ? ab(x.team) : x.team}</b></span>
         <span className="wst-c">{days.map((i) => { const p = x.places[i]; if (p == null) return <i key={i} className="none_" title={`${x.team}: hadn't played by ${day(t.days[i]!)}`} />; const s = shade(p);
-          return <i key={i} className={s.g ? `go_${s.a > 0.6 ? " dark_" : ""}` : ""} style={{ ["--a" as string]: s.a }} title={`${x.team}: ${ord(p)} after match day ${i + 1} (${day(t.days[i]!)}), ${plural(x.points[i] ?? 0, t.counts)}`}><b>{p}</b></i>; })}</span>
+          return <i key={i} className={s.g ? `go_${s.a >= 0.61 ? " dark_" : ""}` : ""} style={{ ["--a" as string]: s.a }} title={`${x.team}: ${ord(p)} after match day ${i + 1} (${day(t.days[i]!)}), ${plural(x.points[i] ?? 0, t.counts)}`}><b>{p}</b></i>; })}</span>
         <span className="wst-e"><b className={`nm${t.places && x.places[n - 1]! <= t.places ? " in_" : ""}`}>{ord(x.places[n - 1]!)}</b>{!narrow && <small>{`${pts(x.points[n - 1]!)} ${t.counts === "point" ? (x.points[n - 1] === 1 ? "pt" : "pts") : x.points[n - 1] === 1 ? "win" : "wins"}`}</small>}</span></div>)}</div>
   );
 }

@@ -76,6 +76,88 @@ def test_a_game_without_a_ball_says_so(nobody):
     assert not any(i["steps"] for i in d["wickets"]["innings"]) and d["wickets"]["best"] == ""
 
 
+def as_printed(team: str, xi: list[str]) -> list[str]:
+    """The same with its two openers as the game prints them when they had walked out: "not out", 0 off 0."""
+    out = unbegun(team, xi)
+    for k, p in enumerate(xi[:2]):
+        out[2 + k] = f"{p:<16}{'not out':<26}" + "   0    0    0   0"
+    return out
+
+
+@pytest.fixture(scope="module")
+def cut_short():
+    """Gujarat batted and the rain came, twice on the card: Kolkata's innings listed with its openers "not out 0", and not on the card at all."""
+    lines = CARD.read_text(encoding="utf-8").splitlines()
+    head = lines[:lines.index(SEP, 30)]
+    listed = "\n".join([*head, SEP, SEP, "", *as_printed("Kolkata Knight Riders", XI), "Match abandoned", SEP, ""])
+    absent = "\n".join([*head, SEP, SEP, "", "Match abandoned", SEP, ""])
+    return listed, absent
+
+
+def test_two_openers_who_never_faced_a_ball_had_no_innings(cut_short):
+    """Every batter's innings and "not out" counted the two of a side that never got to bat (31 December; the site's own second count did too)."""
+    from ccstats import secondcount as SC
+    c = Career.build("Rain", [("rain.txt", cut_short[0].encode())])
+    b = c.batting[c.batting.team == "Kolkata Knight Riders"]
+    assert len(b) == 11 and not b.did_bat.any() and not b.out.any() and set(b.how_out) == {"dnb"}
+    theirs = [i for i in SC.parse(cut_short[0])["innings"] if i["team"] == "Kolkata Knight Riders"]
+    assert len(theirs) == 1 and len(theirs[0]["bat"]) == 11 and not any(x["batted"] or x["out"] for x in theirs[0]["bat"])
+
+
+def test_a_side_that_never_batted_still_bowled(cut_short):
+    """Its bowlers' wickets counted nowhere in the marks when its own innings never began (31 December: 8 shown for 11 on the cards)."""
+    from ccstats import marks as MK
+    whole = CARD.read_text(encoding="utf-8")
+    c = Career.build("Drawn", [("rain.txt", cut_short[0].encode()), (CARD.name, whole.replace("16 May 2026", "17 May 2026").encode())])
+    c.matches["result_type"] = c.matches.result_type.replace("no result", "draw")          # (a draw is marked; a match without a result isn't)
+    w = c.bowling[(c.bowling.team == "Kolkata Knight Riders") & (c.bowling.wickets > 0)]
+    v = MK.match_values(c).set_index(["match_id", "player"])
+    assert w.match_id.nunique() == 2 and all((v.bowl if "bowl" in v else v.bowling).get((r.match_id, r.player), 0) > 0 for r in w.itertuples())
+
+
+@pytest.mark.parametrize("how", [0, 1], ids=["its innings listed", "no innings on the card"])
+def test_a_side_that_never_batted_has_no_score_and_nobody_a_lead(cut_short, how):
+    """"0/0" stood as its score in the results, the meetings and the competition's table (31 December)."""
+    from ccstats import preview as PV
+    from server import comppage as CP
+    from server import styleguide as SG
+    c = Career.build("Rain", [("rain.txt", cut_short[how].encode())])
+    mid, k, g = c.matches.match_id.iloc[0], "Kolkata Knight Riders", "Gujarat Titans"
+    assert SG.score_of(c, mid, k) == "" != SG.score_of(c, mid, g) and PV._score_text(c, mid, k) == "–" == CP._score(c.innings, mid, k)
+    assert SG.results(c, k)[0]["us"] == "" == SG.results(c, g)[0]["them"]
+
+
+def test_only_the_bowlers_of_a_side_are_not_its_eleven(cut_short):
+    """A side with no innings on the card is known by its bowlers: its "last eleven" was those five or six, and everybody else was "left out" after the match before and "back" after
+    this one (31 December, a career with every seventh match given up at half way)."""
+    from ccstats import deepbat as DB
+    from ccstats import selection as SL
+    from ccstats import worth as W
+    whole = CARD.read_text(encoding="utf-8")
+    c = Career.build("Rain", [(CARD.name, whole.replace("16 May 2026", "10 May 2026").encode()), ("rain.txt", cut_short[1].encode())])
+    k, m = "Kolkata Knight Riders", c.matches.sort_values("date")
+    first, rained = m.match_id
+    assert 0 < len(c.batting[(c.batting.match_id == rained) & (c.batting.team == k)]) < 11
+    sec = m.section.iloc[0]
+    xi = W.xis(c, sec, k)
+    assert [len(x) for x in xi] == [11]
+    assert [x[0] for x in SL._xis(c, m.match_id, k)] == [first]
+    d = DB.men(c, [(sec, list(m.match_id))], k)
+    assert d["match"].match_id == first and len(d["men"]) == 11
+
+
+def test_nobody_batted_first_or_chased_in_a_match_without_a_ball(nobody, one_side):
+    """Both sides had "chased" in a washed-out match, and it stood in their records batting first and chasing (31 December)."""
+    from ccstats import teamplay as TP
+    from server import teampage as TE
+    g = TP.games(nobody, nobody.matches.match_id)
+    assert len(g) == 2 and not g.batted_first.any() and not g.batted_second.any()
+    t = TE.results_tab(nobody, nobody.matches.section.iloc[0], "All seasons", "Gujarat Titans", "all")["results"]
+    assert t["rows"][0][t["cols"].index("Batted")] == "–"
+    g = TP.games(one_side, one_side.matches.match_id).set_index("team")
+    assert g.batted_first["Gujarat Titans"] and g.batted_second["Kolkata Knight Riders"] and g.batted_first.sum() == g.batted_second.sum() == 1
+
+
 def test_what_counted_most_reads_as_the_meter_does(one_side):
     """The meter said "+0.25" for a part under one point, the line under it "0.2 of the 0.3"."""
     from pathlib import Path as P

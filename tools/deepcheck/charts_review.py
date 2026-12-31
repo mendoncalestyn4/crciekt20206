@@ -23,7 +23,7 @@ def star(b) -> str:
 
 def lines_of(ms, team=None):
     """(every innings batted, every spell bowled) in these matches, one side's or everybody's: [(line, match)]."""
-    bat = [(b, m) for m in ms if not m.no_ball() for x in m.inns if team in (None, x.team) for b in x.bat if b.batted]
+    bat = [(b, m) for m in ms if not m.no_ball() for x in m.listed if team in (None, x.team) for b in x.bat if b.batted]
     ball = [(w, m) for m in ms if not m.no_ball() for x in m.inns for w in x.bowl if w.balls and team in (None, w.team)]
     return bat, ball
 

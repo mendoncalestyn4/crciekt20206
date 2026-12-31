@@ -6,6 +6,7 @@ from __future__ import annotations
 from collections import Counter, defaultdict
 
 from charts import check, per
+from charts_ahead import theirs
 from charts_close import side_of
 from charts_players import WAY
 
@@ -19,7 +20,7 @@ def near(look, what, shown, v):
 
 
 def _batted(m, team=None):
-    return [(i, p) for i in m.inns if team in (None, i.team) for p in i.bat if p.batted and p.pos <= 11]
+    return [(i, p) for i in m.listed if team in (None, i.team) for p in i.bat if p.batted and p.pos <= 11]
 
 
 def blend(secs, ms, team, whole, part):
@@ -44,7 +45,7 @@ def way(p) -> str:
 
 
 def _ways(ms, team):
-    return Counter(way(p) for m in ms for i in m.inns if team in (None, i.team) for p in i.bat if p.batted and p.out)
+    return Counter(way(p) for m in ms for i in m.listed if team in (None, i.team) for p in i.bat if p.batted and p.out)
 
 
 def _eleven(ms, team, t):
@@ -83,7 +84,7 @@ def about(look, got):
         look.eq("the last eleven", [(r["place"], r["player"]) for r in d["rows"]], order)
         look.eq("of which match", d["id"], m.id)
         for r in d["rows"]:
-            mine = [(m, i, p) for m in ms for i in m.inns if i.team == opp for p in i.bat if p.player == r["player"] and p.batted and p.out]
+            mine = [(m, i, p) for m in ms for i in m.listed if i.team == opp for p in i.bat if p.player == r["player"] and p.batted and p.out]
             c = Counter(way(p) for _, _, p in mine)
             look.eq(f"{r['player']}: every way out", ({k: v for k, v in r["ways"].items() if v}, r["outs"]), (dict(c), len(mine)))
             if len(mine) < 4:
@@ -101,7 +102,7 @@ def about(look, got):
     if d:
         def runs(x, t, a=1, z=11):
             return sum(p.runs for q in x for _, p in _batted(q, t) if a <= p.pos <= z)
-        whole = runs(ms, opp)
+        whole, now = runs(ms, opp), theirs(look.t, ms, opp)
         look.eq("runs off the bat", d["runs"], whole)
         for r in d["rows"]:
             a, z = PARTS[r["part"]]
@@ -113,7 +114,7 @@ def about(look, got):
                 for _, p in _batted(q, opp):
                     if a <= p.pos <= z:
                         by[p.player] += p.runs
-            look.eq(f"{r['part']}: who made the most", [q["runs"] for q in r["who"]], sorted((v for v in by.values() if v), reverse=True)[:3])
+            look.eq(f"{r['part']}: who made the most", [q["runs"] for q in r["who"]], sorted((v for p, v in by.items() if v and p in now), reverse=True)[:3])          # (of those still theirs)
             for q in r["who"]:
                 look.eq(f"{r['part']}: {q['player']}", q["runs"], by[q["player"]])
 
@@ -144,7 +145,7 @@ def plan(look, got):
         mine = [q for q in ms if me and any(i.team != me and any(w.balls for w in i.bowl) for i in q.inns) and me in q.teams]
         if mine:
             late = max(mine, key=lambda q: (q.date, q.id))
-            ours = {p.player for i in late.inns if i.team == me for p in i.bat} or {w.player for i in late.inns if i.team != me for w in i.bowl}
+            ours = {p.player for i in late.listed if i.team == me for p in i.bat} or {w.player for i in late.inns if i.team != me for w in i.bowl}
             from charts_ahead import theirs
             ours &= theirs(look.t, ms, me)
         for r in d["rows"]:

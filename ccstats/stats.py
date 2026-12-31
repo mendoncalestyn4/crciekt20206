@@ -980,6 +980,23 @@ def begun_in(career) -> pd.DataFrame:
     return i if len(own) == len(i) else own
 
 
+_NAMED: dict = {}
+
+
+def named_eleven(career, rows: pd.DataFrame) -> pd.DataFrame:
+    """The batting lines (`match_id`, `team`) of sides whose card names their eleven. A side that never batted has no innings on the card at all when the match was given up after the other's: only
+    its bowlers are known (ccstats/loader.py gives them lines at the foot of the order), and they aren't its eleven: whatever asks who played last time takes the match before (31 December: a side's
+    "last eleven" was six bowlers, and the five who hadn't bowled had all been "left out")."""
+    i = career.innings
+    kept = _NAMED.get(id(i))
+    if kept is None or kept[0]() is not i:
+        for k in [k for k, v in list(_NAMED.items()) if v[0]() is None]:
+            _NAMED.pop(k, None)
+        kept = _NAMED[id(i)] = (weakref.ref(i), frozenset(zip(i.match_id.tolist(), i.team.tolist())))
+    ok = [x in kept[1] for x in zip(rows.match_id.tolist(), rows.team.tolist())]
+    return rows if all(ok) else rows[np.array(ok, dtype=bool)]
+
+
 def a_day(text):
     """A date given from outside the site (an address, a file) as a plain day, or None when it's no day a career can have:
     "NaN" is read as a date by pandas, and one with a time zone can't be set beside any of the matches' (25 December)."""

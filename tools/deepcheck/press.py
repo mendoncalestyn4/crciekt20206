@@ -127,7 +127,7 @@ class Press(Visit):
             if hit:
                 self.found("a link to nothing", said[max(0, hit.start() - 60): hit.end() + 60].replace("\n", " "), href=href[:200])
             one = unquote(urlsplit(href).path).rsplit("/", 1)[-1]
-            if one in self.ids and not all(t in said for t in self.ids[one]):
+            if one in self.ids and not all(t.lower() in said.lower() for t in self.ids[one]):        # (a heading in capitals names them too)
                 self.found("a match page without its sides", f"{self.ids[one]}", href=href[:200])
             for x in self.heard:
                 self.found("browser", x, href=href[:200])

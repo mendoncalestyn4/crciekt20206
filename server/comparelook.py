@@ -94,7 +94,7 @@ def careers(career, secs, ids, chosen: list[str], disc: str, where: str, whole: 
         for k, (name, sub) in ROUNDS.items():
             got = r["rounds"][k]
             have = {p: v[0] for p, v in got.items() if v}
-            won = CL.owners(have, dec, not up) if len(have) > 1 else []
+            won = CL.owners(have, dec, not up) if len(have) > 1 and (side == "bowl" or len(have) == len(each)) else []       # (no wicket in it is the worst of it; never out in it may be the best)
             if len(won) == 1:
                 score[won[0]] += 1
             when = lambda v: f"since {v[1]}" if k == "now" else str(v[1]) if v[1] == v[2] else f"{v[1]} to {v[2]}"   # noqa: E731

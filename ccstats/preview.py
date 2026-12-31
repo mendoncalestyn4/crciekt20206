@@ -9,13 +9,13 @@ import pandas as pd
 
 from . import teamplay as TP
 from .players import kind_of_ids
-from .stats import begun_in, ordinal, series_score
+from .stats import begun, begun_in, ordinal, series_score
 from .bygroup import of_match
 from .stats import on_day
 
 
 def _score_text(career, mid: str, team: str) -> str:
-    inn = of_match(career, "innings", mid, team=team).sort_values("innings_no", kind="stable")
+    inn = begun(of_match(career, "innings", mid, team=team)).sort_values("innings_no", kind="stable")
     parts = [f"{r.runs:,}" if r.all_out else f"{r.runs:,}/{r.wickets}{'d' if r.declared else ''}" for r in inn.itertuples()]
     return " & ".join(parts) or "–"
 
@@ -49,8 +49,8 @@ def _meetings(career, ids, mine: str, opp: str) -> dict:
     me = g[g.team == mine]
     rec = TP.record(me)
     how = dict(bat_first_wins={mine: int(((me.outcome == "W") & me.batted_first).sum()),
-                               opp: int(((me.outcome == "L") & ~me.batted_first).sum())},
-               chasing_wins={mine: int(((me.outcome == "W") & ~me.batted_first).sum()),
+                               opp: int(((me.outcome == "L") & me.batted_second).sum())},
+               chasing_wins={mine: int(((me.outcome == "W") & me.batted_second).sum()),
                              opp: int(((me.outcome == "L") & me.batted_first).sum())})
     inn = begun_in(career)[begun_in(career).match_id.isin(games.match_id)]
     first_inns = inn[inn.team_innings == 1].groupby("team").runs.mean()
@@ -274,7 +274,7 @@ def chase_extremes(career, ids, team: str) -> dict:
     multi = TP.is_multi(g)
     inn = begun_in(career)[begun_in(career).match_id.isin(t.match_id)]
     whole = t.first_score.notna()  # games shortened by rain don't set chasing or defending marks
-    chase = t[~t.batted_first & (t.outcome == "W") & whole]
+    chase = t[t.batted_second & (t.outcome == "W") & whole]
     defend = t[t.batted_first & (t.outcome == "W") & whole]
     best_chase = low_defend = None
     if not multi:
@@ -288,7 +288,7 @@ def chase_extremes(career, ids, team: str) -> dict:
             if len(d):
                 r = d.sort_values("runs", kind="stable").iloc[0]
                 low_defend = (int(r.runs), int(r.wickets), r.match_id, r.opposition, bool(r.all_out))
-    return dict(first=TP.record(t[t.batted_first]), second=TP.record(t[~t.batted_first]), multi=multi,
+    return dict(first=TP.record(t[t.batted_first]), second=TP.record(t[t.batted_second]), multi=multi,
                 best_chase=best_chase, low_defend=low_defend)
 
 

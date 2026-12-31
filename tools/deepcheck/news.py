@@ -66,7 +66,7 @@ class Had:
         for m in ms:
             took, made, there = defaultdict(int), defaultdict(list), defaultdict(set)
             conceded = defaultdict(list)
-            for x in m.inns:
+            for x in m.listed:
                 for b in x.bat:
                     there[b.player].add(b.team)
                     if b.batted:
@@ -79,7 +79,7 @@ class Had:
             ours = {p for p, s in there.items() if s & set(self.mine)} if m.id in just else set()
             sec, job = m.section, self.jobs(m.section)
             for p in there:
-                bats = [b for x in m.inns for b in x.bat if b.player == p]
+                bats = [b for x in m.listed for b in x.bat if b.player == p]
                 if bats:
                     games[sec, p] += 1
                 if bats and p in ours and games[sec, p] in GAMES:
@@ -101,7 +101,7 @@ class Had:
                     if len(old) >= 5 and top > max(old) and (job.get(p) != "bowl" or top >= A_SCORE[m.kind]):
                         out["best", m.id, p, "bat"] = f"{p} makes {top}, a career best in {SAID.get(m.format, m.format + 's')} (was {max(old)})."
                 best[m.format, p] += [(m.date, b.runs) for b in v]
-                inns[sec, p] += [(m.id, b.runs, bool(b.out), x.no) for x in m.inns for b in x.bat if b.player == p and b.batted]
+                inns[sec, p] += [(m.id, b.runs, bool(b.out), x.no) for x in m.listed for b in x.bat if b.player == p and b.batted]
             for p, n in took.items():
                 was = wk[sec, p]
                 wk[sec, p] += n
@@ -118,7 +118,7 @@ class Had:
         now = [m for m in ms if m.id in just]
         for sec in {m.section for m in now}:
             kind, job = self.kind[sec], self.jobs(sec)
-            for p in {b.player for m in now if m.section == sec for x in m.inns for b in x.bat if b.team in self.mine} | {w.player for m in now if m.section == sec for x in m.inns for w in x.bowl if w.team in self.mine}:
+            for p in {b.player for m in now if m.section == sec for x in m.listed for b in x.bat if b.team in self.mine} | {w.player for m in now if m.section == sec for x in m.inns for w in x.bowl if w.team in self.mine}:
                 v = inns[sec, p]
                 if v and v[-1][0] in just and job.get(p) != "bowl":
                     n = tail([r >= HOT[kind][0] for _, r, _, _ in v])
@@ -251,7 +251,7 @@ def inbox(home, mine, note, count: Counter, seed) -> None:
             note("the same message twice", str(len(ids) - len(set(ids))), f"seed {seed}")
         runs, wk = Counter(), Counter()
         for m in t.matches:
-            for x in m.inns:
+            for x in m.listed:
                 for b in x.bat:
                     if b.batted:
                         runs[m.section, b.player] += b.runs

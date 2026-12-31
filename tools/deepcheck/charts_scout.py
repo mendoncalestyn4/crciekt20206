@@ -62,7 +62,7 @@ def sheet(t, sec: str) -> dict:
     for m in ms:
         if m.no_ball():
             continue
-        for x in m.inns:
+        for x in m.listed:
             for q in x.bat:
                 if q.batted:
                     d = b[q.player]

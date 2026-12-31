@@ -232,7 +232,7 @@ def rounds(look, got):
             look.eq(f"{name} {p} when", r["when"][k], "") if val is None else look.eq(f"{name} {p} when", r["when"][k], f"since {y0}" if name == "now" else str(y0) if y0 == y1 else f"{y0} to {y1}")
             shown.append(number(r["shown"][k]))
         best = (max if up else min)([v for v in shown if v is not None], default=None)
-        w = [None not in shown and v == best for v in shown]              # (nobody has the best of it while one of them has nothing to compare)
+        w = [(None not in shown or disc != "Batting" and sum(v is not None for v in shown) > 1) and v == best for v in shown]              # (a bowler without a wicket in it is behind; a batter never out in it can't be placed)
         w = [False] * len(w) if all(w) else w
         look.eq(f"{name} won", r["won"], w)
         if sum(w) == 1:
