@@ -165,8 +165,16 @@ def _next_step(v: float, steps: list[int]) -> int | None:
     return next((s for s in steps if s > v), None)
 
 
+def _still(career, sections) -> frozenset:
+    """Everybody still playing in any of these competitions, by its own matches (stillplaying.py): nobody who stopped eight years ago "needs 10 more"."""
+    from .stillplaying import playing
+    m = career.matches
+    return frozenset().union(*(playing(career, s, "", frozenset(m.match_id[m.section == s])) for s in sections))
+
+
 def milestone_watch(career, ids) -> pd.DataFrame:
-    """Players close to a round number in these matches: runs and hundreds (batters), wickets (bowlers), matches."""
+    """Players close to a round number in these matches: runs and hundreds (batters), wickets (bowlers), matches. Only those still playing (until 31 December somebody 10 short when they
+    stopped stood in the list for ever)."""
     from . import whatfor as WF
     m = career.matches[career.matches.match_id.isin(ids)]
     b = career.batting[career.batting.match_id.isin(ids)]
@@ -179,9 +187,9 @@ def milestone_watch(career, ids) -> pd.DataFrame:
     tallies = {"runs": of(b[b.did_bat].groupby("player").runs.sum(), bat), "wickets": of(w.groupby("player").wickets.sum(), bowl),
                "matches": b.groupby("player").match_id.nunique(),
                "hundreds": of(b[b.runs >= 100].groupby("player").size(), bat)}
-    rows = []
+    rows, on = [], _still(career, secs)
     for what, t in tallies.items():
-        for player, v in t.items():
+        for player, v in t[t.index.isin(on)].items():
             nxt = _next_step(v, STEPS[what])
             if nxt is None:
                 continue
@@ -1098,7 +1106,7 @@ def bowling_pairs(career, ids, team: str = "", min_innings: int = 3) -> pd.DataF
 def record_watch(career, section: str) -> pd.DataFrame:
     """Records that could fall soon in a section: the all-time career runs and
     wickets (players within 15%), and this season's runs and wickets (players
-    within 25% while the season is on)."""
+    within 25% while the season is on). Only players still playing chase one."""
     from .extras import season_in_progress
     m = career.matches[career.matches.section == section]
     ids = m.match_id
@@ -1109,8 +1117,8 @@ def record_watch(career, section: str) -> pd.DataFrame:
         if len(t) < 2:
             continue
         t = t.sort_values(ascending=False, kind="stable")
-        holder, best = t.index[0], t.iloc[0]
-        for p, v in t.iloc[1:6].items():
+        holder, best, rest = t.index[0], t.iloc[0], t.iloc[1:]
+        for p, v in rest[rest.index.isin(_still(career, [section]))].head(5).items():
             if best and v >= best * 0.85:
                 rows.append(dict(record=what, holder=holder, record_value=int(best), chaser=p, now=int(v),
                                  needed=int(best - v + 1)))

@@ -107,7 +107,7 @@ def same_point(career, team: str, section: str) -> dict:
         return {}
     now_s = seasons[-1]
     g = TP.games(career, m[(m.section == section) & m.season.isin(seasons[-2:])].match_id)
-    g = g[g.team == team]
+    g = in_played_order(career, g[g.team == team])
     now = g[g.season == now_s]
     n = len(now)
     out = dict(season=now_s, n=n, now=TP.record(now), last_season=None, then=None)
@@ -205,6 +205,25 @@ def _grade(diff_pct: float) -> str:
     return "E"
 
 
+def _results_line(career, mine: pd.DataFrame) -> tuple[str, str, str]:
+    """The card's Results: the share won of the games with a result (none yet: no grade, never an E for a washout)."""
+    rec = TP.record(mine)
+    wp = rec["win_pct"]
+    if not np.isfinite(wp):
+        return "Results", "–", f"{TP.wdl(rec)}, no game with a result yet"
+    return "Results", "A" if wp >= 70 else "B" if wp >= 55 else "C" if wp >= 45 else "D" if wp >= 30 else "E", f"{TP.wdl(rec)} ({wp:.0f}% of games with a result)"
+
+
+def _form_line(career, mine: pd.DataFrame) -> tuple[str, str, str]:
+    """The card's Form: how many of the last five they won, by the share of them (one win from the only one so far was a D: one of five), a match without a result left out."""
+    last = in_played_order(career, mine[mine.outcome != "NR"]).tail(5)
+    n, w = len(last), int((last.outcome == "W").sum())
+    if not n:
+        return "Form", "–", "no game with a result yet"
+    share = w / n * 5
+    return "Form", "A" if share >= 4 else "B" if share >= 3 else "C" if share >= 2 else "D" if share >= 1 else "E", f"won {so_many(w, n)}"
+
+
 def report_card(career, team: str, section: str, season: str) -> list[tuple[str, str, str]]:
     """(subject, grade, why) for the season so far, each against the average team here."""
     m = career.matches
@@ -216,10 +235,7 @@ def report_card(career, team: str, section: str, season: str) -> list[tuple[str,
     avg = tt.mean(numeric_only=True)
     out = []
     tg = TP.games(career, ids)
-    rec = TP.record(tg[tg.team == team])
-    wp = rec["win_pct"] if np.isfinite(rec["win_pct"]) else 0.0
-    g = "A" if wp >= 70 else "B" if wp >= 55 else "C" if wp >= 45 else "D" if wp >= 30 else "E"
-    out.append(("Results", g, f"{TP.wdl(rec)} ({wp:.0f}% of games with a result)"))
+    out.append(_results_line(career, tg[tg.team == team]))
     d = (me.rpw_for - avg.rpw_for) / avg.rpw_for * 100 if avg.rpw_for else np.nan
     one = lambda v: f"{v:.1f}" if np.isfinite(v) else "–"   # noqa: E731  (no wickets yet: nothing to divide by)
     out.append(("Batting", _grade(d), f"{one(me.rpw_for)} runs per wicket, average team {one(avg.rpw_for)}"
@@ -235,9 +251,7 @@ def report_card(career, team: str, section: str, season: str) -> list[tuple[str,
     if team in cpm.index and cpm.mean() and counts_fielding(career):   # (no fielding on the new site)
         d = (cpm[team] - cpm.mean()) / cpm.mean() * 100
         out.append(("Fielding", _grade(d), f"{cpm[team]:.1f} catches a game, average team {cpm.mean():.1f}"))
-    last5 = in_played_order(career, tg[tg.team == team]).tail(5)
-    w5 = int((last5.outcome == "W").sum())
-    out.append(("Form", {5: "A", 4: "A", 3: "B", 2: "C", 1: "D"}.get(w5, "E"), f"won {so_many(w5, len(last5))}"))
+    out.append(_form_line(career, tg[tg.team == team]))
     return out
 
 
@@ -261,17 +275,13 @@ def report_card_together(career, team: str, sections, ids) -> list[tuple[str, st
         return []
     tg = TP.games(career, ids)
     tg = tg[tg.team == team]
-    rec = TP.record(tg)
-    wp = rec["win_pct"] if np.isfinite(rec["win_pct"]) else 0.0
-    out = [("Results", "A" if wp >= 70 else "B" if wp >= 55 else "C" if wp >= 45 else "D" if wp >= 30 else "E", f"{TP.wdl(rec)} ({wp:.0f}% of games with a result)")]
+    out = [_results_line(career, tg)]
     said = lambda v, good, bad: "level with the average team" if abs(v) < 0.5 else f"{abs(v):.0f}% {good if v > 0 else bad} than the average team"   # noqa: E731
     for what, key, good, bad in (("Batting", "bat", "more runs a wicket", "fewer runs a wicket"), ("Bowling", "bowl", "fewer runs a wicket given away", "more runs a wicket given away")):
         if tot[key + "_n"]:
             v = tot[key] / tot[key + "_n"]
             out.append((what, _grade(v), said(v, good, bad) + ", each format against its own"))
-    last5 = in_played_order(career, tg).tail(5)
-    w5 = int((last5.outcome == "W").sum())
-    out.append(("Form", {5: "A", 4: "A", 3: "B", 2: "C", 1: "D"}.get(w5, "E"), f"won {so_many(w5, len(last5))}"))
+    out.append(_form_line(career, tg))
     return out
 
 

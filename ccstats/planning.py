@@ -200,16 +200,16 @@ def conditions(career, host: str, fmt: str, min_games: int = 3) -> dict | None:
         inn = begun_in(career)[begun_in(career).match_id.isin(ids)]
         wk = inn.wickets.sum()
         multi = TP.is_multi(g) if len(g) else False
-        return dict(games=len(ids), first=float(first.first_score.mean()) if len(first) else np.nan,
+        return dict(games=len(ids), won_first=rec["won"], won_second=rec["lost"], first=float(first.first_score.mean()) if len(first) else np.nan,
                     bat_first_win=rec["win_pct"], runs_per_wicket=float(inn.runs.sum() / wk) if wk else np.nan,
                     draws=float((first.outcome == "D").mean() * 100) if multi and len(first) else np.nan, multi=multi)
     return dict(host=host, format=fmt, there=stats(there.match_id), everywhere=stats(allg.match_id))
 
 
 # --------------------------------------------------------------------------- 8 · who travels well
-def travellers(career, team: str, fmt: str, host: str | None = None, min_inns: int = 3, min_balls: int = 120) -> dict:
+def travellers(career, team: str, fmt: str, host: str | None = None, min_inns: int = 5, min_balls: int = 120) -> dict:
     """The side's players at home and away in this format (or, with host, in that country against everywhere
-    else): batting average and bowling average in each, and the difference. Only players with enough of both."""
+    else): batting average and bowling average in each, and the difference. Only players with enough of both (five innings each: under that nothing is said of anybody)."""
     m = career.matches
     mine = m[(m.format == fmt) & ((m.home == team) | (m.away == team))]
     if host and host != team:
@@ -255,6 +255,8 @@ def series_history(career, team: str, opp: str, fmt: str) -> dict:
     m = career.matches
     x = m[(m.format == fmt) & (((m.home == team) & (m.away == opp)) | ((m.home == opp) & (m.away == team)))]
     rows = []
+    mine = m[(m.format == fmt) & ((m.home == team) | (m.away == team))]
+    last = mine.date.max()
     for sid, g in x.groupby(x.series_id.where(x.series_id != "", x.match_id), sort=False):
         g = g.sort_values("date", kind="stable")
         w, lo, d = series_score(g, team)
@@ -262,7 +264,9 @@ def series_history(career, team: str, opp: str, fmt: str) -> dict:
         venue = "neutral" if first.neutral else ("home" if first.home == team else "away")
         length = int(pd.to_numeric(g.series_length, errors="coerce").max()) if \
             pd.to_numeric(g.series_length, errors="coerce").notna().any() else len(g)
-        result = ("under way" if len(g) < length and max(w, lo) <= length // 2 else
+        # (one short of a card is under way only while the side has played nothing else in the format since: a series of years ago with a card missing stayed "under way")
+        on = g.date.max() == last and set(mine[mine.date == last].match_id) <= set(g.match_id)
+        result = ("under way" if on and len(g) < length and max(w, lo) <= length // 2 else
                   "won" if w > lo else "lost" if lo > w else "drawn")
         score = f"{w}–{lo}" + (f" ({rest_said(g)})" if d else "")
         rows.append(dict(series_id=sid, start=first.date, season=first.season, venue=venue, games=len(g), won=w,
@@ -391,7 +395,8 @@ def check(career, fixtures: list[dict], tracked: pd.DataFrame, team: str) -> lis
       another time (it was put in the wrong month): move it there
     - a date before a match of the series that was already played (it's ignored)
     - a series put at the other venue (home / away) from what its scorecards show
-    Each: dict(kind, series, text, fix) where fix is None or {"month": "YYYY-MM"} / {"venue": "home"} /
+    - a series put in with more matches than its scorecards say it has ("2nd ODI of 3")
+    Each: dict(kind, series, text, fix) where fix is None or {"month": "YYYY-MM"} / {"venue": "home"} / {"n": 3} /
     {"delete": True} / {"clear_dates": True}."""
     items = FX.schedule_items(fixtures, team)
     out = []
@@ -459,6 +464,9 @@ def check(career, fixtures: list[dict], tracked: pd.DataFrame, team: str) -> lis
                                 text=f"{it['series']}: you gave match {int(r['no'])} the date {on_day(r['date'])}, "
                                      f"but match {int(played.no.max())} was only played on {on_day(last)}. That date is "
                                      "ignored: clear it, or put the right one in.", fix={"clear_dates": True}))
+        if len(played) and len(rows) < it["n"]:
+            out.append(dict(kind="length", series=it["series"], fix={"n": len(rows)},
+                            text=f"{it['series']} is down as {it['n']} matches, but its scorecards say {'it was the only one' if len(rows) == 1 else f'the series has {len(rows)}'}: make it {len(rows)}?"))
         if rows.venue_fixed.astype(str).eq("True").any():
             real = rows.venue.iloc[0]
             out.append(dict(kind="venue", series=it["series"],
@@ -477,7 +485,7 @@ def apply_fix(fixtures: list[dict], team: str, series: str, fix: dict) -> list[d
     month = fix.get("month", it["month"])
     venue = fix.get("venue", it["venue"])
     dates = [] if fix.get("clear_dates") or "month" in fix else it.get("dates", [])
-    new = FX.make_series(team, it["opponent"], it["format"], it["n"], venue, month, dates=dates)
+    new = FX.make_series(team, it["opponent"], it["format"], int(fix.get("n", it["n"])), venue, month, dates=dates)
     return FX.replace_item(fixtures, team, series, new)
 
 
@@ -490,7 +498,8 @@ def suggested_goals(career, tracked: pd.DataFrame, team: str, goals: list[dict])
     if tracked is None or tracked.empty:
         return out
     for s in FX.series_groups(tracked, team):
-        if s["state"] in ("to come", "under way") and ("series", team, s["series"]) not in have:
+        open_ = s["lost"] - s["left"] < s["won"] <= s["lost"] + s["left"]          # (nothing to aim at in a series already won, or past winning)
+        if s["state"] in ("to come", "under way") and open_ and ("series", team, s["series"]) not in have:
             out.append(dict(kind="series", team=team, series=s["series"]))
     if team in FX.NATIONS and ("wtc", team, "") not in have:
         mine = tracked[(tracked.team == team) & (tracked.format == "Test") & tracked.status.isin(["next", "to come"])]

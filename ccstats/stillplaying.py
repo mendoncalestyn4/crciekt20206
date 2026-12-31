@@ -23,7 +23,7 @@ GAP = 120            # days the side may have been seen after them (the last few
 
 def seen(career, among: frozenset | None = None) -> pd.DataFrame:
     """Every player's last match (of the ones in `among`, or all): date, team, and the date their team was last seen in
-    anything (`side`)."""
+    any of the same (`side`)."""
     from .keep import on_career
 
     def make():
@@ -31,9 +31,9 @@ def seen(career, among: frozenset | None = None) -> pd.DataFrame:
         b = career.batting[["match_id", "player", "team"]].drop_duplicates()
         b = b.assign(date=pd.to_datetime(b.match_id.map(when)))         # (dates with nobody in it too: a career of nothing but washouts had no planner, 25 December)
         b = b[b.date.notna()].sort_values(["date", "match_id"], kind="stable")
-        sides = b.groupby("team").date.max()
-        if among is not None:
+        if among is not None:           # (the side's last match among them too: nothing here rests on any other, so a page about them alone may be carried over new ones)
             b = b[b.match_id.isin(among)]
+        sides = b.groupby("team").date.max()
         last = b.groupby("player").tail(1).set_index("player")[["date", "team"]]
         return last.assign(side=pd.to_datetime(last.team.map(sides.to_dict())))
     return on_career(career, ("last_seen", among), make)

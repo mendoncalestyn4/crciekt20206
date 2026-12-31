@@ -563,7 +563,7 @@ def _average(career, goal: dict, tracked=None) -> dict:
         shown = f"{avg:.2f}" if np.isfinite(avg) else "no average yet (never out)"
         text = f"Averaging {shown} from {n} innings ({counted(runs, 'run')})"
         enough = n >= MIN_INNINGS
-        good = np.isfinite(avg) and avg >= target
+        good = runs >= target * max(outs, 1) and runs > 0          # (never out in five innings with more runs than that is no missed goal: as if out once)
         done = (avg / target if np.isfinite(avg) and target else (1.0 if runs and not outs else 0.0))
     else:
         b = of_player(career, "bowling", p, ids)

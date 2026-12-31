@@ -91,18 +91,19 @@ def match_plan(career, ids, me, opp, where_note, mu, cur) -> dict:
         t = MP.toss(career, ids, me, opp)
         res = {}
         for v, x in t.items():
-            call = {"bat": "Bat first", "bowl": "Bowl first", "either": "Either: no clear edge"}[x["call"]]
+            call = "Too early to say" if x["early"] else {"bat": "Bat first", "bowl": "Bowl first", "either": "Either: no clear edge"}[x["call"]]
             both = lambda r: (f"batting first {_rec(r['first'])}, {second} {_rec(r['second'])}." if r["first"]["played"] or r["second"]["played"] else "no games yet.")   # noqa: E731
             # (nobody has played there: said once, not three times over: 30 December)
             lines = ([f"{me} {_own(v)}: {both(x['mine'])}", f"{opp} {_own(MP.FLIP[v])}: {both(x['theirs'])}"]
                      if any(x[w][k]["played"] for w in ("mine", "theirs") for k in ("first", "second")) or x["ground"]["played"] else [])
             lines = [*lines, (f"Every side {_ground(v, me, opp)}: batting first won {x['ground']['first_won']} of {x['ground']['played']} "
-                      f"({x['ground']['pct']:.0f}%)." if x["ground"]["played"] else f"No games {_ground(v, me, opp)} yet.")]
+                      f"({x['ground']['pct']:.0f}%)" + (f", {second} won {x['ground']['second_won']} of {x['ground']['played']} ({x['ground']['second_won'] / x['ground']['played'] * 100:.0f}%)" if multi else "") + "."
+                      if x["ground"]["played"] else f"No games {_ground(v, me, opp)} yet.")]
             res[WHERE[v]] = dict(call=call, kind=x["call"], lean=x["lean"], lines=lines,
                                  few=x["games"] < 10)
         return dict(venues=res, note=(
-            "Each record is settled toward 50% (5 games' worth added) so a few games can't decide it; draws count as games "
-            f"not won. The call leans on three things: your record batting first against {second} at this kind of ground (at home, away or neutral, "
+            f"Each record is settled (5 games' worth of the usual added) so a few games can't decide it{'; draws are left out, as neither way won them' if multi else ''}. "
+            f"The call leans on three things: your record batting first against {second} at this kind of ground (at home, away or neutral, "
             f"against everybody), theirs (your home is an away game for them, and batting first means they bat second), and how often batting first wins there. Bat or bowl first once "
             f"the lean is {MP.CALL_EDGE:.0f} points or more; otherwise either."))
     part("toss", toss)

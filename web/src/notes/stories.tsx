@@ -19,7 +19,7 @@ export const WHAT: Record<string, ReactNode> = {
     their average here. ▲: those five are in the best tenth of what their own innings give, ▼ in the worst tenth. Hottest first.</>,
   formBowl: <>Bowlers with 6+ innings: their last 5 figures, wickets per innings over those 5 against their own, and their economy over those 5.
     ▲ / ▼: those five are in the best or the worst tenth of what their own innings give. Hottest first.</>,
-  miles: <>Players close to their next round number in every season of this competition: runs and wickets (within 12%), matches (within 10%) or
+  miles: <>Players still playing who are close to their next round number in every season of this competition: runs and wickets (within 12%), matches (within 10%) or
     one hundred away. Closest first.</>,
   records: <>Records that could fall soon: the career runs and wickets records (anyone within 15% of the holder) and, while a season is going, the
     season records (within 25%).</>,

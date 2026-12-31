@@ -186,7 +186,7 @@ def test_who_is_struggling(monkeypatch):
     flagged = {f["player"]: f for f in SC.struggling(c, "India", "Tests")}
     # one bad series (even 1/10) is not enough; a 5 between two poor ones breaks the run of two, not the three
     assert set(flagged) == {"Poor3", "Poor2"}
-    assert flagged["Poor3"]["why"] == "poor for three series running: 5/10, 3/10, 4/10 (latest first)"
+    assert flagged["Poor3"]["why"] == "poor over their last three series together: 5/10, 3/10, 4/10 (latest first)"
     assert flagged["Poor2"]["why"] == "poor for two series running: 3/10, 4/10 (latest first)"
     # as of the series before: Poor3 had two poor ones running (3, 4); Mixed had 6 then 3
     assert {f["player"] for f in SC.struggling(c, "India", "Tests", at=1)} == {"Poor3"}

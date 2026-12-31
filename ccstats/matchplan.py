@@ -19,7 +19,7 @@ import pandas as pd
 from .bygroup import ANY, of_match, of_matches, of_player, rows_of
 from . import hidden
 from . import realluck as RL
-from .stats import begun, begun_in, KIND, average, counted, named_eleven, often, series_winners
+from .stats import FEW_WAYS, begun, begun_in, KIND, average, counted, named_eleven, often, series_winners
 from .stats import on_day
 
 VENUES = ("home", "away", "neutral")
@@ -82,22 +82,32 @@ def hosted(m: pd.DataFrame, me: str, opp: str, venue: str) -> pd.DataFrame:
     return m[~m.neutral.astype(bool) & (m.home == host)]
 
 
-def _settled(won: int, n: int) -> float:
-    return (won + SETTLE_GAMES * 0.5) / (n + SETTLE_GAMES) * 100
+def _settled(won: int, lost: int, usual: float = 0.5) -> float:
+    """The share won of the games one side won, with SETTLE_GAMES games at the usual share added."""
+    return (won + SETTLE_GAMES * usual) / (won + lost + SETTLE_GAMES) * 100
 
 
-def _rec(g: pd.DataFrame, team: str, first: bool) -> dict:
-    x = g[((g.batted_first == team) == first) & (g.result_type != "tie")]           # (a tie is neither won nor lost, as in every win percentage)
-    won = int((x.winner == team).sum())
-    return dict(played=len(x), won=won, pct=won / len(x) * 100 if len(x) else None, settled=_settled(won, len(x)))
+def _both(g: pd.DataFrame, team: str) -> tuple[dict, dict]:
+    """(a side's record batting first, and batting second) in these games: each settled toward its own share won there, so that what's left between them is what batting first or second
+    made of it. (Until 31 December both went toward 50% with the draws as games not won: a Test side that had batted second in all of its ten there, 3 won, 2 lost and 5 drawn, was
+    told to bat first by that alone.)"""
+    x = g[g.result_type != "tie"]           # (a tie is neither won nor lost, as in every win percentage)
+    won, gone = x.winner == team, ~x.winner.fillna("").isin(["", team])
+    usual = won.sum() / max(won.sum() + gone.sum(), 1) if (won | gone).any() else 0.5
+    out = []
+    for at in (x.batted_first == team, x.batted_first != team):
+        n, w, lost = int(at.sum()), int((won & at).sum()), int((gone & at).sum())
+        out.append(dict(played=n, won=w, pct=w / n * 100 if n else None, settled=_settled(w, lost, usual)))
+    return out[0], out[1]
 
 
 # --------------------------------------------------------------------------- the toss
 def toss(career, ids, me: str, opp: str) -> dict:
     """For each venue: bat or bowl first, from this format at this kind of venue for both teams. Your record batting
     first and second there, theirs at the same ground (your home is their away), and how often the side batting first
-    wins at such grounds, each settled toward 50% so a few games can't decide it; the call is made once the lean is
-    more than CALL_EDGE points. Draws count as games not won."""
+    wins at such grounds, each settled so a few games can't decide it (`_both`); the call is made once the lean is
+    CALL_EDGE points or more, and from FEW_WAYS games on (`early` before that). Out of the games one of the two sides won: a draw
+    was won by neither way of doing it. (With every draw a game batting first hadn't won, "bowl first" was the call at nearly every Test ground until 31 December.)"""
     m = _played(career.matches[career.matches.match_id.isin(set(ids))])
     out = {}
     for v in VENUES:
@@ -107,16 +117,18 @@ def toss(career, ids, me: str, opp: str) -> dict:
         theirs = theirs[venue_from(theirs, opp) == FLIP[v]]
         ground = hosted(m, me, opp, v)
         ground = ground[ground.result_type != "tie"]
-        a1, a2 = _rec(mine, me, True), _rec(mine, me, False)
-        b1, b2 = _rec(theirs, opp, True), _rec(theirs, opp, False)
+        (a1, a2), (b1, b2) = _both(mine, me), _both(theirs, opp)
         bf = int((ground.winner == ground.batted_first).sum())
-        g_pct = _settled(bf, len(ground))
+        second = int((~ground.winner.fillna("").isin([""]) & (ground.winner != ground.batted_first)).sum())
+        g_pct = _settled(bf, second)
         # batting first means they bat second: good for you when you win more batting first and they win less chasing
         lean = (a1["settled"] - a2["settled"]) / 2 + (b1["settled"] - b2["settled"]) / 2 + (g_pct - 50)
-        call = "bat" if lean >= CALL_EDGE else "bowl" if lean <= -CALL_EDGE else "either"
-        out[v] = dict(call=call, lean=round(float(lean), 1), mine=dict(first=a1, second=a2), theirs=dict(first=b1, second=b2),
-                      ground=dict(played=len(ground), first_won=bf, pct=bf / len(ground) * 100 if len(ground) else None),
-                      games=len(mine) + len(theirs) + len(ground))
+        games = len({*mine.match_id, *theirs.match_id, *ground.match_id})
+        early = games < FEW_WAYS
+        call = "either" if early else "bat" if lean >= CALL_EDGE else "bowl" if lean <= -CALL_EDGE else "either"
+        out[v] = dict(call=call, early=early, lean=round(float(lean), 1), mine=dict(first=a1, second=a2), theirs=dict(first=b1, second=b2),
+                      ground=dict(played=len(ground), first_won=bf, second_won=second, pct=bf / len(ground) * 100 if len(ground) else None),
+                      games=games)
     return out
 
 
@@ -766,7 +778,7 @@ def _plan_review(career, match_id: str, team: str, fit_for=None) -> dict | None:
     t = toss(then, ids, team, opp)[venue]
     bf = r.batted_first == team
     if t["call"] == "either":
-        point("Toss", "Either way: no clear edge.", f"{team} {'batted' if bf else 'bowled'} first and {res}.", "·")
+        point("Toss", "Too early to say." if t["early"] else "Either way: no clear edge.", f"{team} {'batted' if bf else 'bowled'} first and {res}.", "·")
     else:
         followed = (t["call"] == "bat") == bf
         call = "Bat first" if t["call"] == "bat" else "Bowl first"

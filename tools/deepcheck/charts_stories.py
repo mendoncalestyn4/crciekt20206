@@ -383,7 +383,14 @@ def impact(look, got):
                 for p in ps:
                     first.setdefault(p, m)
         c = Counter(m.season for m in first.values())
-        latest = {p for m in t.pick(section=sec, season=max(seasons)) for ps in sides(m).values() for p in ps}
+        seen, side = {}, {}          # (the day each player, with the side they were in then, and each side was last here)
+        for m in t.pick(section=sec):
+            for tm, ps in sides(m).items():
+                side[tm] = m.date if ps else side.get(tm, m.date)
+                for p in ps:
+                    seen[p] = (m.date, tm)
+        end = max(m.date for m in t.pick(section=sec))
+        latest = {p for p, (day, tm) in seen.items() if (end - day).days <= 365 or (end - day).days <= 730 and (side[tm] - day).days <= 120}
         for r in rows(there(look, got, "classes")):
             s = str(r["Class"]).split(" ")[0]
             if s in c:

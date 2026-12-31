@@ -226,3 +226,117 @@ def test_nothing_is_said_of_a_bowler_from_under_five_innings():
     c = b.career()
     got = bowling_plan(c, c.matches.match_id, "India").set_index("player").tags
     assert got["Often"].startswith("Top-order hunter · Cheap") and got["Seldom"] == got["Third"] == "Too early to say"
+
+
+def _five(career_of, scores, target):
+    """How a batting-average goal reads after these innings (runs, out)."""
+    from ccstats import goals as GL
+    b = Book()
+    for i, (runs, out) in enumerate(scores):
+        b.match(f"m{i}", f"2027-0{5 + i // 4}-{10 + i % 4:02d}", "India", "England", section="ODIs", fmt="ODI", level="International", winner="India")
+        b.inns(f"m{i}", 1, "India", "England", [("A Batter", runs, runs, out), ("B Batter", 20, 20, True)], extras=0, balls=300)
+        b.inns(f"m{i}", 2, "England", "India", [("C Batter", 10, 20, True)], extras=0, balls=100)
+    return GL._average(b.career(), dict(kind="average", player="A Batter", format="ODI", season="2027", what="batting", target=target))
+
+
+def test_an_average_goal_of_a_batter_never_out():
+    """Five innings, never out, 250 runs: the goal of averaging 50 isn't missed for want of an average. As if out once."""
+    assert _five(None, [(50, False)] * 5, 50)["status"] in ("done", "on course", "on track")
+    assert _five(None, [(5, False)] * 5, 50)["status"] not in ("done", "on course", "on track")
+    assert _five(None, [(50, True)] * 5, 50)["status"] in ("done", "on course", "on track")
+    assert _five(None, [(49, True)] * 5, 50)["status"] not in ("done", "on course", "on track")
+
+
+def test_nobody_who_stopped_years_ago_is_near_a_milestone():
+    """995 T20I runs made by 2020 and never seen since: they don't "need 5 more"; and nobody who stopped is chasing the record."""
+    from ccstats import players as PL
+    b = Book()
+    days = [f"{y}-0{mo}-10" for y in (2019, 2020) for mo in range(1, 8)] + [f"{y}-0{mo}-10" for y in (2026, 2027) for mo in range(1, 8)]
+    for i, day in enumerate(days):
+        old = i < 14
+        b.match(f"m{i}", day, "India", "England", section="T20Is", fmt="T20I", level="International", winner="India")
+        b.inns(f"m{i}", 1, "India", "England", [("Old Hand", 71, 50, True) if old else ("New Hand", 70, 50, True), ("Stand In", 10, 10, True)], extras=0, balls=120)
+        b.inns(f"m{i}", 2, "England", "India", [("Other Hand", 72, 50, True), ("Second Hand", 10, 20, True)], extras=0, balls=120)
+    c = b.career()
+    mw = PL.milestone_watch(c, c.matches.match_id)
+    assert "New Hand" in set(mw.player[mw.what == "runs"]) and "Old Hand" not in set(mw.player), mw          # (980 and 994 of 1,000)
+    rw = PL.record_watch(c, "T20Is")
+    assert "Old Hand" not in set(rw.chaser)
+
+
+def _tests_there(won_first, won_second, drawn, me="India", every_second=False):
+    """India's home Tests against England: how many the side batting first won, the side batting second, and the draws."""
+    b, k = Book(), 0
+    for what, n in (("first", won_first), ("second", won_second), ("drawn", drawn)):
+        for _ in range(n):
+            home_first = not every_second
+            one, two = ("India", "England") if home_first else ("England", "India")
+            w = {"first": one, "second": two, "drawn": ""}[what]
+            b.match(f"m{k}", str((pd.Timestamp("2027-01-05") + pd.Timedelta(days=9 * k)).date()), "India", "England", section="Tests", fmt="Test", level="International", winner=w,
+                    result="win" if w else "draw")
+            for no, (a, z) in enumerate(((one, two), (two, one), (one, two), (two, one)), 1):
+                b.inns(f"m{k}", no, a, z, [("A " + a, 100, 200, True), ("B " + a, 90, 200, True)], balls=600)
+            k += 1
+    return b.career()
+
+
+def test_the_plans_toss_call_is_out_of_the_games_somebody_won():
+    """Ten Tests there, three won by each way and four drawn: no edge. (Every draw was a game batting first hadn't won: "Bowl first".) A side that has batted second in all of its games
+    there isn't told to bat first by that alone; and from under five games nothing is said."""
+    from ccstats import matchplan as MP
+    ids = lambda c: list(c.matches.match_id)      # noqa: E731
+    c = _tests_there(3, 3, 14)
+    t = MP.toss(c, ids(c), "India", "England")["home"]
+    assert t["call"] == "either" and not t["early"] and abs(t["lean"]) < 0.05 and (t["ground"]["first_won"], t["ground"]["second_won"], t["ground"]["played"]) == (3, 3, 20)
+    c = _tests_there(5, 5, 10, every_second=True)
+    t = MP.toss(c, ids(c), "India", "England")["home"]
+    assert t["mine"]["first"]["played"] == 0 and t["mine"]["second"]["played"] == 20 and t["call"] == "either" and abs(t["lean"]) < 0.05
+    c = _tests_there(9, 1, 5)
+    assert MP.toss(c, ids(c), "India", "England")["home"]["call"] == "bat"
+    c = _tests_there(1, 9, 5)
+    assert MP.toss(c, ids(c), "India", "England")["home"]["call"] == "bowl"
+    c = _tests_there(4, 0, 0)
+    t = MP.toss(c, ids(c), "India", "England")["home"]
+    assert t["early"] and t["call"] == "either"
+
+
+def test_a_series_of_years_ago_with_a_card_missing_is_over():
+    """The history with an opponent on Fixtures said "under way" of any series one card short, however long ago: only while the side has played nothing else
+    in the format since. And no goal is offered for a series already won, or that can't be won any more."""
+    from ccstats import planning as P
+    b = Book()
+    for i, d in enumerate(("2027-01-01", "2027-01-04")):          # (1–1, and the third's card never came)
+        b.match(f"A{i}", d, "India", "England", section="ODIs", fmt="ODI", winner=("India", "England")[i], series="S1", no=i + 1, length=3, season="2026/27")
+    c = b.career()
+    assert P.series_history(c, "India", "England", "ODI")["rows"][0]["result"] == "under way"
+    b.match("B0", "2029-01-01", "India", "Pakistan", section="ODIs", fmt="ODI", winner="India", series="S2", no=1, length=3, season="2028/29")
+    h = P.series_history(b.career(), "India", "England", "ODI")
+    assert h["rows"][0]["result"] == "drawn" and h["drawn"] == 1
+    from ccstats import fixtures as F
+    won = Book()
+    for i in range(2):
+        won.match(f"W{i}", f"2027-01-0{i + 1}", "India", "England", section="ODIs", fmt="ODI", winner="India", series="S1", no=i + 1, length=3, season="2026/27")
+    c = won.career()
+    tr = F.track(c, F.make_series("India", "England", "ODI", 3, "home", month="2027-01"), auto=("India",))
+    s = [x for x in F.series_groups(tr, "India") if x["opponent"] == "England"][0]
+    assert (s["won"], s["left"], s["state"]) == (2, 1, "under way")
+    assert not [g for g in P.suggested_goals(c, tr, "India", []) if g["kind"] == "series"]
+
+
+def test_the_report_card_after_one_match_and_after_none_with_a_result():
+    """My team's grades: won the only match so far was "Form: D" (one win of five); a season of one washout "Results: E, 0% of games with a result"."""
+    from ccstats import myteam as MT
+    b = Book()
+    b.match("A1", "2027-01-01", "India", "England", section="ODIs", fmt="ODI", winner="India", series="S1", no=1, season="2026/27")
+    b.inns("A1", 1, "India", "England", [("I One", 90, 80, True)], balls=300)
+    b.inns("A1", 2, "England", "India", [("E One", 50, 80, True)], balls=300)
+    c = b.career()
+    card = {s: (g, why) for s, g, why in MT.report_card(c, "India", "ODIs", "2026/27")}
+    assert card["Form"] == ("A", "won the only one so far") and card["Results"][0] == "A"
+    assert {s: g for s, g, _ in MT.report_card(c, "England", "ODIs", "2026/27")}["Form"] == "E"
+    assert {s: (g, w) for s, g, w in MT.report_card_together(c, "India", ["ODIs"], ["A1"])}["Form"] == ("A", "won the only one so far")
+    b.match("A2", "2027-01-03", "India", "England", section="ODIs", fmt="ODI", result="nr", series="S1", no=2, season="2026/27")
+    import pandas as pd
+    tg = pd.DataFrame(dict(match_id=["A2"], outcome=["NR"], date=[pd.Timestamp("2027-01-03")]))
+    assert MT._results_line(b.career(), tg) == ("Results", "–", "0–0 (1 NR), no game with a result yet")
+    assert MT._form_line(b.career(), tg) == ("Form", "–", "no game with a result yet")

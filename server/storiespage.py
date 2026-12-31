@@ -615,7 +615,7 @@ def _debuts(career, ticked, mine) -> dict:
     t["note"] = (f"Every player here by the season of their first match in {where}. "
                  + ("Whoever was first seen in a competition's opening season was already playing when your career began, not in a class. " if several else
                     "The first season in the career is everyone already playing when your career began, not a class. ")
-                 + "Still playing: a match here in the last year. "
+                 + "Still playing: a match here in the last year (or in the last two, for a side not seen here since). "
                  f"Best marks: the highest average mark out of 10 over {DB.MARKS_FROM} or more series (or "
                  "tournaments). Lit: a class with one of your players still playing.")
     still = [dict(season=r["season"], players=[dict(player=p, team=r["teams"].get(p, ""), mine=r["teams"].get(p) in mine_s)

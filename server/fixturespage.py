@@ -12,6 +12,7 @@ them into what the page shows, and changes the schedule, goals and notes in the 
 from __future__ import annotations
 
 import datetime as dt
+import json
 import time
 
 import numpy as np
@@ -27,7 +28,7 @@ from ccstats import whatfor as WF
 from ccstats import ahead as AH
 from ccstats import winprob as WP
 from ccstats.competitions import ordered as in_order
-from ccstats.teamplay import records
+from ccstats.teamplay import records, wdl
 
 from . import round9 as R9
 from . import seasonboards as SB
@@ -35,7 +36,7 @@ from . import styleguide as SG
 from .cache import kept
 from .sent import Refused, whole
 from .teampage import fmt, table
-from ccstats.stats import a_an, a_day, counted, games_of, poss
+from ccstats.stats import FEW_WAYS, SLIGHT, a_an, a_day, counted, games_of, luck_size, poss
 from ccstats.stats import elo_move
 from ccstats.stats import num, went_to
 from ccstats.stats import on_day
@@ -151,7 +152,6 @@ def _preview_link(career, team: str, opp: str, fmt_: str, venue: str) -> dict:
 
 
 def _tracked(career, sched: list[dict], team: str) -> pd.DataFrame:
-    import json
     sig = json.dumps(sched, sort_keys=True, default=str)
     return kept(career, ("fx-track", team, sig), lambda: FX.tracked(career, sched, (team,)))
 
@@ -227,7 +227,7 @@ def _schedule(career, team, tracked, mine_rows, sched, notes, scheduled_any, ctx
     sm = FX.summary(tracked, team)
     rec, nx = sm["record"], sm["next"]
     out["kpis"] = [["Played", f"{sm['played']} of {sm['total']}"],
-                   ["Won–lost", f"{rec['W']}–{rec['D']}–{rec['L']}" if rec["D"] else f"{rec['W']}–{rec['L']}"],
+                   ["Won–drawn–lost" if rec["D"] else "Won–lost", wdl(dict(won=rec["W"], drawn=rec["D"], lost=rec["L"], tied=rec["T"], no_result=rec["NR"]))],
                    ["To come", f"{sm['to_come']}"],
                    ["Next", f"v {nx['opponent']}" if nx is not None and nx["opponent"] else
                     (_stage(nx) or nx["series"].replace(FX.AUTO, "").split(" · ")[0]) if nx is not None else "–"]]
@@ -465,8 +465,8 @@ def _series(career, team, tracked, notes, saved_fc, goals, asked="") -> dict:
     for s in live:
         o = FX.series_outlook(career, team, s)
         lead = ("level" if s["won"] == s["lost"] else f"{team} lead" if s["won"] > s["lost"] else f"{s['opponent']} lead")
-        out["live"].append(dict(series=s["series"], opponent=s["opponent"], lead=f"{lead} {s['won']}–{s['lost']}"
-                                + (f" ({s['drawn']} drawn)" if s["drawn"] else ""), left=o["left"],
+        out["live"].append(dict(series=s["series"], opponent=s["opponent"], lead=f"{lead} {max(s['won'], s['lost'])}–{min(s['won'], s['lost'])}"
+                                + (f" ({', '.join(even)})" if (even := [f"{s[k]} {word}" for k, word in (("drawn", "drawn"), ("tied", "tied"), ("no_result", "no result")) if s[k]]) else ""), left=o["left"],
                                 need=o["need"].capitalize(), odds=_odds(o), scorelines=_scorelines(o),
                                 extras=_extras(career, team, s, notes, goals), momentum=_momentum(career, team, s), scenes=_scenes(career, team, s)))
     out["tournaments"] = []
@@ -497,7 +497,7 @@ def _series(career, team, tracked, notes, saved_fc, goals, asked="") -> dict:
         out["coming"].append(dict(
             series=s["series"], opponent=s["opponent"], format=s["format"], odds=_odds(o), scorelines=_scorelines(o),
             form={team: fh["form"][team], s["opponent"]: fh["form"][s["opponent"]]},
-            h2h=(f"head to head {h['won']}–{h['lost']}" + (f" ({h['drawn']} drawn)" if h["drawn"] else "")) if h["played"]
+            h2h=f"head to head {wdl(h)}" if h["played"]
             else "never met in this format", watch=watch, battles=FX.key_battle(career, team, s["opponent"], s["format"]),
             pick=good, think=doubt, nobody=not good and not doubt and (not pb.empty or not pw_.empty),
             extras=_extras(career, team, s, notes, goals), preview=_preview_link(career, team, s["opponent"], s["format"], s["venue"])))
@@ -617,10 +617,14 @@ def _extras(career, team, s, notes, goals) -> dict:
                 rows_.append(["Drawn", fmt(th["draws"], 0) + "%", fmt(ev["draws"], 0) + "%"])
             out["conditions_title"] = f"🌍 {games} in {host} (their home games) against everywhere"
             out["conditions"] = table(["", f"In {host}", "Everywhere"], rows_, num=[1, 2])
-            bf = th["bat_first_win"]
-            if np.isfinite(bf):
-                out["toss"] = (("Bat first if you win the toss: " if bf >= 55 else "Chase if you win the toss: " if bf <= 45
-                                else "Toss matters little: ") + f"batting first wins {bf:.0f}% there.")
+            # (the two ways beside each other, as everywhere: from five won games on, and by more than luck makes. Until 31 December a Test ground with 30% won batting first, 30% batting second and
+            #  the rest drawn said "Chase if you win the toss", and one game more either way of three decided it)
+            w, lo = th["won_first"], th["won_second"]
+            if w + lo:
+                sure = w + lo >= FEW_WAYS and luck_size(w, w + lo, lo, w + lo) >= SLIGHT
+                other = "bowling first" if th["multi"] else "chasing"
+                out["toss"] = ((f"{'Bat first' if w > lo else other.replace('ing', '').capitalize() if th['multi'] else 'Chase'} if you win the toss: " if sure else "Toss matters little: " if w + lo >= FEW_WAYS else "Too early to say for the toss: ")
+                               + f"batting first has won {counted(w, 'game')} there, {other} {lo:,}.")
         else:
             out["conditions_none"] = f"Not enough {games} in {host} yet to say what conditions are like."
     if s["venue"] == "away":
@@ -903,6 +907,15 @@ def apply(career, settings, team: str, action: str, b: dict) -> tuple[dict, str]
     msg = ""
     hist = list(getattr(settings, "fixture_changes", None) or [])
 
+    def record_rows(what: str):
+        """A change that can touch any row: what it took away and what it put in, row by row, so undoing it leaves alone whatever was added since. (Until 31 December the whole schedule as it
+        was before came back, and a series added after the table was saved went with it.)"""
+        plain = lambda r: tuple(sorted((k, str(v)) for k, v in r.items()))   # noqa: E731
+        after = [r for r in settings.fixtures if r.get("team") == team]
+        was, now = {plain(r) for r in before}, {plain(r) for r in after}
+        record(what, [], [r for r in before if plain(r) not in now])
+        hist[-1]["rows"] = [str(r.get("id", "")) for r in after if plain(r) not in was]
+
     def record(what: str, remove, restore: list[dict]):
         hist.append(dict(id=FX.new_id(), team=team, what=what, remove=remove, restore=restore,
                          when=on_day(dt.datetime.now(), '%b %H:%M'), at=time.time()))
@@ -987,9 +1000,7 @@ def apply(career, settings, team: str, action: str, b: dict) -> tuple[dict, str]
         if issue is None:
             raise Refused("That's already been put right.")
         settings.fixtures = PLN.apply_fix(sched, team, issue["series"], issue["fix"])
-        after = [r for r in settings.fixtures if r.get("team") == team]
-        record(f"Fixed: {issue['series']}", "*", before)
-        del after
+        record_rows(f"Fixed: {issue['series']}")
         msg = f"Fixed: {issue['series']}"
     elif action == "save_table":
         new_rows, bad = [], []
@@ -1021,17 +1032,19 @@ def apply(career, settings, team: str, action: str, b: dict) -> tuple[dict, str]
         if bad:
             raise Refused("Not saved: " + "; ".join(bad))
         settings.fixtures = [r for r in sched if r["team"] != team] + new_rows
-        record("Saved the match-by-match table", "*", before)
+        record_rows("Saved the match-by-match table")
         msg = "Schedule saved"
     elif action == "undo":
         hid = str(b.get("id", ""))
         h = next((x for x in hist if x["id"] == hid and x["team"] == team), None)
         if h is None:
             raise Refused("That change can't be undone any more.")
-        keep = [r for r in sched if not (r.get("team") == team and (h["remove"] == "*" or r.get("series") in set(h["remove"])))]
-        settings.fixtures = keep + [dict(r) for r in h["restore"]]
+        ids = set(h.get("rows") or []) - {""}
+        keep = [r for r in sched if not (r.get("team") == team and (h["remove"] == "*" or r.get("series") in set(h["remove"]) or str(r.get("id", "")) in ids))]
+        settings.fixtures = FX.merge(keep, [dict(r) for r in h["restore"]])[0]          # (a series deleted, added again and its deletion undone: there once, not twice)
         hist = [x for x in hist if x["id"] != hid]
-        msg = f"Undone: {h['what']}"
+        same = lambda rows: sorted(json.dumps(r, sort_keys=True, default=str) for r in rows)   # noqa: E731
+        msg = f"Undone: {h['what']}" if same(settings.fixtures) != same(sched) else f"Nothing of it was left to undo: {h['what']}"
     elif action == "note":
         text = str(b.get("text", "")).strip()[:300]
         key = f"series::{team}::{b.get('series', '')}"

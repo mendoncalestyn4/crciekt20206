@@ -125,8 +125,8 @@ def test_series_is_ticked_off_in_order(career):
 
 def test_more_fixtures_than_played_leaves_the_rest_to_come(career):
     t = F.track(career, F.make_series("England", "Pakistan", "Test", 5, "home", "2026-08"))
-    # England play on into 2027 in these files, so Tests 4 and 5 of an August 2026 series are overdue, not "next"
-    assert list(t.status) == ["played"] * 3 + ["no scorecard"] * 2
+    # its cards say "of 3": there never were a 4th and a 5th (31 December: they stood as "no scorecard" for good)
+    assert list(t.status) == ["played"] * 3
     assert t.anchor.is_monotonic_increasing
     # India's last match here is in October 2026: a series still in the future is next / to come
     t = F.track(career, F.make_series("India", "England", "Test", 3, "away", "2027-01"))

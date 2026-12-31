@@ -224,8 +224,8 @@ def next_up(career, team: str, sched: list) -> dict | None:
         if sg["state"] == "under way":
             o = FX.series_outlook(career, team, sg)
             lead = "level" if sg["won"] == sg["lost"] else ("you lead" if sg["won"] > sg["lost"] else "you trail")
-            out["under_way"].append(f"{sg['series']}: {lead} {sg['won']}–{sg['lost']}; {o['need']} "
-                                    f"(chance {o['odds']['A']:.0f}%)")
+            open_ = sg["lost"] - sg["left"] < sg["won"] <= sg["lost"] + sg["left"]          # (nothing to say of the chance of a series already won, or past winning)
+            out["under_way"].append(f"{sg['series']}: {lead} {sg['won']}–{sg['lost']}; {o['need']}" + (f" (chance {o['odds']['A']:.0f}%)" if open_ else ""))
     return SG.clean(out)
 
 
@@ -474,7 +474,7 @@ def section_block(career, team: str, section: str, notes: dict, sched: list) -> 
         g = tg[(tg.team == team) & tg.batted_first & tg.first_score.notna()]
         won = g[g.outcome == "W"]
         extra = (f"Your lowest total defended: {int(won.first_score.min())}. Your typical winning total batting first: "
-                 f"{int(won.first_score.median())}." if len(won) >= 2 and not avg["multi"] and not several else "")
+                 f"{won.first_score.median():.0f}." if len(won) >= 2 and not avg["multi"] and not several else "")
         # the winning recipe (round 8, idea 14): the one ingredient that changes your results most here
         from ccstats import recipe as RCP
         said = [RCP.line(kept(career, ("recipe", s, team), lambda s=s: RCP.recipe(career, m[m.section == s].match_id, team)), team, s) for s in secs[:3]]

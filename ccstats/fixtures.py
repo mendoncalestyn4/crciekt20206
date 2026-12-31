@@ -746,6 +746,7 @@ def track(career, fixtures: list[dict], auto=()) -> pd.DataFrame:
     claimed: set[str] = set()
     hit: dict[str, str] = {}
     extra: dict[tuple, tuple[list, int]] = {}  # (team, series) -> (matches beyond the fixtures, the series' length)
+    short: dict[tuple, int] = {}               # (team, series) -> how many matches the game's series has, fewer than were typed
     out_rows = []
 
     def anchor_of(r):
@@ -784,6 +785,8 @@ def track(career, fixtures: list[dict], auto=()) -> pd.DataFrame:
                 if len(picked) > len(g) or length > len(g):  # the game's series is longer than the one scheduled
                     extra[(team, _series)] = (picked[len(g):], length)
                     claimed.update(picked[len(g):])
+                elif 0 < length < len(g):       # and shorter: "5 ODIs" typed, "3rd ODI of 3" on the cards. (Till 31 December the two never played stayed "to come", and a series won 3–0 was "under way")
+                    short[(team, _series)] = max(length, len(picked))
         if not picked:  # no series id (a league, or a one-off): each fixture takes the next match in its window
             lo = a - pd.Timedelta(days=window) if pd.notna(a) else pd.Timestamp.min
             hi = a + pd.Timedelta(days=window + (31 if not g.iloc[0]["date"] else 0) + 7 * len(g)) if pd.notna(a) \
@@ -814,6 +817,8 @@ def track(career, fixtures: list[dict], auto=()) -> pd.DataFrame:
         return row
 
     for (team, series), g in fx[fx.opponent != ""].groupby(["team", "series"], sort=False):
+        if (team, series) in short:
+            g = g.sort_values("no", kind="stable").iloc[:short[(team, series)]]
         for _, r in g.iterrows():
             mid = hit.get(r["id"], "")
             row = {k: r[k] for k in COLUMNS}
@@ -1019,11 +1024,11 @@ def series_groups(tracked: pd.DataFrame, team: str) -> list[dict]:
     for (series, opp, fmt), x in g.groupby(["series", "opponent", "format"], sort=False):
         x = x.sort_values("no", kind="stable")
         w, lo = int((x.counts == "W").sum()), int((x.counts == "L").sum())
-        d = int((x.outcome == "D").sum())
+        d, t, nr = (int((x.counts == k).sum()) for k in ("D", "T", "NR"))
         played = int((x.status == "played").sum())
         left = int(x.status.isin(["to come", "next"]).sum())  # overdue ones with no scorecard aren't still to play
         state = ("under way" if played else "to come") if left else ("done" if played else "missed")
-        out.append(dict(series=series, opponent=opp, format=fmt, rows=x, won=w, lost=lo, drawn=d, played=played,
+        out.append(dict(series=series, opponent=opp, format=fmt, rows=x, won=w, lost=lo, drawn=d, tied=t, no_result=nr, played=played,
                         total=len(x), left=left, state=state, start=x.anchor.min(), venue=x.venue.iloc[0]))
     return sorted(out, key=lambda s: s["start"])
 
@@ -1130,7 +1135,7 @@ def series_outlook(career, team: str, s: dict) -> dict:
             if k == 0:
                 need = "the series is already won"
         else:
-            need = f"win {k_draw} of the last {left} to make sure of at least a share"
+            need = "win the last match to share the series" if left == 1 else f"win all {left} left to share the series"        # (it can't be won any more)
         if a + left > b and a <= b and k_draw is not None and k_draw < (k if k is not None else 99):
             need += f" ({_n_word(k_draw)} {'win' if k_draw == 1 else 'wins'} at least shares it)" if k_draw else ""
     return dict(predict=pr, left=left, odds=odds, scorelines=lines, need=need)
@@ -1181,8 +1186,8 @@ def players_to_watch(career, team: str, fmt: str, last: int = 10) -> dict:
     now = theirs(career, format_ids(career, team, fmt), team)          # (nobody who is with another side since)
     b = career.batting[career.batting.match_id.isin(mine) & (career.batting.team == team) & career.batting.did_bat & career.batting.player.isin(now)]
     w = career.bowling[career.bowling.match_id.isin(mine) & (career.bowling.team == team) & career.bowling.player.isin(now)]
-    return dict(bat=b.groupby("player").runs.sum().sort_values(ascending=False, kind="stable").head(2),
-                bowl=w.groupby("player").wickets.sum().sort_values(ascending=False, kind="stable").head(2), matches=len(mine))
+    return dict(bat=b.groupby("player").runs.sum().loc[lambda x: x > 0].sort_values(ascending=False, kind="stable").head(2),
+                bowl=w.groupby("player").wickets.sum().loc[lambda x: x > 0].sort_values(ascending=False, kind="stable").head(2), matches=len(mine))
 
 
 # --------------------------------------------------------------------------- #
@@ -1260,6 +1265,7 @@ def milestone_countdown(career, tracked: pd.DataFrame, team: str) -> pd.DataFram
     from . import whatfor as WF
     from .players import STEPS
     from .records import by_played
+    from .stillplaying import theirs
     cols = ["player", "format", "what", "now", "next", "needed", "per_match", "games_left", "when", "within", "games_needed"]
     up = AH.rows(career, tracked, team)
     m = career.matches
@@ -1270,7 +1276,7 @@ def milestone_countdown(career, tracked: pd.DataFrame, team: str) -> pd.DataFram
             continue
         recent = set(mine.tail(5).match_id)  # the current squad: played in the last 5 matches
         b = career.batting[career.batting.match_id.isin(mine.match_id) & (career.batting.team == team)]
-        squad = sorted(set(b[b.match_id.isin(recent)].player))
+        squad = sorted(set(b[b.match_id.isin(recent)].player) & theirs(career, mine.match_id, team))        # (nobody who is with another side since)
         w = career.bowling[career.bowling.match_id.isin(mine.match_id) & (career.bowling.team == team)]
         games_p = b.groupby("player").match_id.nunique()
         secs = list(mine.section.unique())
@@ -1316,7 +1322,7 @@ def _goal_progress(career, tracked: pd.DataFrame, goal: dict) -> dict:
         s = gs[0]
         if s["state"] == "done":
             ok = s["won"] > s["lost"]
-            return dict(done=1.0 if ok else 0.0, text=f"{s['won']}–{s['lost']}" + (" — won it" if ok else " — not won"),
+            return dict(done=1.0 if ok else 0.0, text=f"{s['won']}–{s['lost']}" + (", won it" if ok else ", not won"),
                         status="achieved" if ok else "missed")
         if s["state"] == "to come":
             return dict(done=0.0, text=f"Starts {s['start']:%b %Y}" if s["start"].year < 2100 else "To come",
@@ -1324,9 +1330,13 @@ def _goal_progress(career, tracked: pd.DataFrame, goal: dict) -> dict:
         if s["state"] == "missed":
             return dict(done=0.0, text="Its time has gone with no scorecards: check its month and opponent.",
                         status="unknown")
-        o = series_outlook(career, team, s)
-        return dict(done=s["won"] / (s["total"] // 2 + 1), text=f"{s['won']}–{s['lost']}, {o['need']} "
-                    f"(chance {o['odds']['A']:.0f}%)", status="under way")
+        o, score = series_outlook(career, team, s), f"{s['won']}–{s['lost']}"
+        to_go = f"with {counted(s['left'], 'match', 'matches')} to play"
+        if s["won"] > s["lost"] + s["left"]:        # (decided already: until 31 December it stayed "under way" till the last dead match was in)
+            return dict(done=1.0, text=f"{score}, won it {to_go}", status="achieved")
+        if s["won"] + s["left"] <= s["lost"]:
+            return dict(done=0.0, text=f"{score} {to_go}: it can't be won any more", status="missed")
+        return dict(done=min(s["won"] / (s["total"] // 2 + 1), 0.95), text=f"{score}, {o['need']} (chance {o['odds']['A']:.0f}%)", status="under way")
     if kind == "wtc":
         race = wtc_race(career, tracked, team)
         if race is None:

@@ -37,18 +37,25 @@ def test_the_toss_call_is_the_three_records_settled(career):
         g = ok[(ok.home == team) | (ok.away == team)]
         v = np.where(g.neutral, "neutral", np.where(g.home == team, "home", "away"))
         g = g[(v == venue) & ((g.batted_first == team) == first)]
-        return int((g.winner == team).sum()), len(g)
+        return int((g.winner == team).sum()), int((~g.winner.isin(["", team]) & (g.result_type != "tie")).sum())
     for venue in MP.VENUES:
         x = t[venue]
         flip = MP.FLIP[venue]
-        s = lambda w, n: (w + 2.5) / (n + 5) * 100   # noqa: E731
-        a1, a2 = s(*rec(me, venue, True)), s(*rec(me, venue, False))
-        b1, b2 = s(*rec(opp, flip, True)), s(*rec(opp, flip, False))
+        s = lambda w, lost, usual=0.5: (w + 5 * usual) / (w + lost + 5) * 100   # noqa: E731
+
+        def pair(team, v):          # (each way toward the side's own share won there both ways together)
+            f, z = rec(team, v, True), rec(team, v, False)
+            usual = (f[0] + z[0]) / (sum(f) + sum(z)) if sum(f) + sum(z) else 0.5
+            return s(*f, usual), s(*z, usual)
+        (a1, a2), (b1, b2) = pair(me, venue), pair(opp, flip)
         host = ok[ok.neutral] if venue == "neutral" else ok[~ok.neutral & (ok.home == (me if venue == "home" else opp))]
-        g = s(int((host.winner == host.batted_first).sum()), len(host))
+        g = s(int((host.winner == host.batted_first).sum()), int(((host.winner != host.batted_first) & (host.winner != "")).sum()))
         lean = (a1 - a2) / 2 + (b1 - b2) / 2 + (g - 50)
         assert x["lean"] == round(lean, 1)
-        assert x["call"] == ("bat" if lean >= MP.CALL_EDGE else "bowl" if lean <= -MP.CALL_EDGE else "either")
+        both = [ok[((ok.home == t) | (ok.away == t))] for t in (me, opp)]
+        at = [g[np.where(g.neutral, "neutral", np.where(g.home == t, "home", "away")) == v] for g, t, v in zip(both, (me, opp), (venue, flip))]
+        assert x["early"] == (len(set(at[0].match_id) | set(at[1].match_id) | set(host.match_id)) < 5)
+        assert x["call"] == ("either" if x["early"] else "bat" if lean >= MP.CALL_EDGE else "bowl" if lean <= -MP.CALL_EDGE else "either")
 
 
 def test_the_totals_are_counted_again_from_the_innings(career):
@@ -248,7 +255,7 @@ def test_how_the_plan_went_judges_the_plan_made_before_the_match(career):
         # the plan is the one made before: the same calls as worked out from the earlier games alone
         t = MP.toss(career, list(before.match_id), r.home, r.away)[pv["venue"]]
         toss = next(p for p in pv["points"] if p["what"] == "Toss")
-        assert toss["said"].startswith({"bat": "Bat first", "bowl": "Bowl first", "either": "Either"}[t["call"]])
+        assert toss["said"].startswith("Too early" if t["early"] else {"bat": "Bat first", "bowl": "Bowl first", "either": "Either"}[t["call"]])
         first = career.innings[(career.innings.match_id == r.match_id) & (career.innings.innings_no == 1)].runs.iloc[0]
         for p in pv["points"]:
             assert p["mark"] in ("✓", "✗", "·")

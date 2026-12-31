@@ -188,9 +188,9 @@ def wide(seed: int) -> dict:
 
 
 def nameless(x):
-    """Without the letters and figures a series or a goal of the schedule is known by: made up anew each time one is written down."""
+    """Without the letters and figures a series or a goal of the schedule is known by (made up anew each time one is written down), and without the time of day a change was made."""
     if isinstance(x, dict):
-        return {k: "" if k == "id" and re.fullmatch(r"[0-9a-f]{10}", str(v)) else nameless(v) for k, v in x.items()}
+        return {k: "" if k == "id" and re.fullmatch(r"[0-9a-f]{10}", str(v)) or k == "when" and re.fullmatch(r"\d{1,2} [A-Z][a-z]{2} \d\d:\d\d", str(v)) else nameless(v) for k, v in x.items()}
     return [nameless(v) for v in x] if isinstance(x, list) else x
 
 

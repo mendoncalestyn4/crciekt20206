@@ -221,7 +221,7 @@ def test_no_chart_takes_another_charts_style_by_its_name():
     shared = set(re.findall(r'\["(--[\w-]+)" as string\]', (Path(__file__).parents[1] / "web" / "src" / "kit" / "boards.tsx").read_text(encoding="utf-8")))
     ours = set().union(*(re.findall(r"(?:^|[;{\s])(--[\w-]+)\s*:", (Path(__file__).parents[1] / "web" / "src" / n).read_text(encoding="utf-8")) for n in ("styles.css", "picks.css")))
     assert len(shared) > 10 and not shared & ours, shared & ours
-    assert both <= {"mark", "bar", "sq", "cell", "savepic", "bd-in", "tl", "bd"}, both          # ("tl": a title that runs on in its line; "bd": four boards that share their rows)
+    assert both <= {"mark", "bar", "sq", "cell", "savepic", "bd-in", "tl", "bd", "evn"}, both          # ("tl": a title that runs on in its line; "bd": four boards that share their rows; "evn": a column of words in the middle where one is on two lines)
 
 
 def test_a_leap_is_said_the_same_way_in_every_message():

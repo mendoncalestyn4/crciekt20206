@@ -87,4 +87,5 @@ export const EXCITEMENT = <>The excitement rating, out of 10, comes from the who
 /** How a report card's grades are given (ccstats/myteam.report_card): My team and Season review. */
 export const GRADES = <><b>Results</b>: A 70% or more of games with a result won, B 55%, C 45%, D 30%, E less. <b>Batting</b>: runs per
   wicket against the average team's here; <b>Bowling</b>: runs per wicket conceded, likewise (lower is better). For both: A 15% or more
-  better, B 5% better, C within 5%, D 5% worse, E 15% or more worse. <b>Form</b>: A 4 or 5 of the last 5 won, B 3, C 2, D 1, E none.</>;
+  better, B 5% better, C within 5%, D 5% worse, E 15% or more worse. <b>Form</b>: A 4 or 5 of the last 5
+  won, B 3, C 2, D 1, E none (with fewer than five played, by the same share of them).</>;

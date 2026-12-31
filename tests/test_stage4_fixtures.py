@@ -379,3 +379,116 @@ def test_parity_with_the_current_sites_fixtures_page(career):
     assert (mi.get("table") is None) == mc.empty
     if not mc.empty:
         assert [r[0] for r in mi["table"]["rows"]] == list(mc.head(25).player)
+
+
+# --------------------------------------------------------------------------- 31 December: read through line by line
+def test_undoing_the_saved_table_leaves_what_was_added_since(pc):
+    """The table saved, then a series added, then the save undone: only the save goes. (The whole schedule as it was before came back, and the new series was lost.)"""
+    s, store = pc
+    sched = lambda: store.load_settings("My career")[1].fixtures   # noqa: E731
+    post(s, action="add_series", team="England", opponent="India", format="Test", n=3, venue="away", month="2030-01")
+    rows = [dict(r, venue="home") if r["no"] == 1 else dict(r) for r in sched()]
+    status, b = post(s, action="save_table", team="England", rows=rows[:2])          # (the first moved home, the third taken out)
+    assert status == 200, b
+    post(s, action="add_series", team="England", opponent="Australia", format="ODI", n=2, venue="home", month="2030-05")
+    assert len(sched()) == 4
+    hist = s.json("/api/fixtures?tab=Change or delete")["history"]
+    saved = next(h for h in hist if h["what"].startswith("Saved"))
+    status, b = post(s, action="undo", team="England", id=saved["id"])
+    assert status == 200 and b["message"].startswith("Undone"), b
+    now = sched()
+    assert sorted((r["opponent"], r["no"], r["venue"]) for r in now) == [("Australia", 1, "home"), ("Australia", 2, "home"), ("India", 1, "away"), ("India", 2, "away"), ("India", 3, "away")]
+
+
+def test_a_deletion_undone_after_the_series_was_added_again(pc):
+    s, store = pc
+    add = dict(action="add_series", team="England", opponent="India", format="Test", n=3, venue="away", month="2030-01")
+    post(s, **add)
+    series = store.load_settings("My career")[1].fixtures[0]["series"]
+    post(s, action="delete", team="England", series=series)
+    post(s, **add)
+    hist = s.json("/api/fixtures?tab=Change or delete")["history"]
+    gone = next(h for h in hist if h["what"].startswith("Deleted"))
+    status, b = post(s, action="undo", team="England", id=gone["id"])
+    assert status == 200 and b["message"].startswith("Nothing of it was left"), b
+    assert len(store.load_settings("My career")[1].fixtures) == 3          # (once, not twice)
+
+
+def _tests_at(host: str, first: int, second: int, drawn: int):
+    """`host`'s home Tests: how many the side batting first won, the side batting second, and the draws."""
+    from fakecareer import Book
+    b = Book()
+    for i in range(first + second + drawn):
+        w = host if i < first else "England" if i < first + second else ""
+        b.match(f"t{i}", str((pd.Timestamp("2027-01-05") + pd.Timedelta(days=9 * i)).date()), host, "England", section="Tests", fmt="Test", level="International", winner=w, series=f"S{i // 5}", no=i % 5 + 1)
+        b.inns(f"t{i}", 1, host, "England", [("A Batter", 100, 200, True), ("B Batter", 100, 200, True)], balls=600)
+        b.inns(f"t{i}", 2, "England", host, [("C Batter", 90, 200, True), ("D Batter", 90, 200, True)], balls=600)
+        b.inns(f"t{i}", 3, host, "England", [("A Batter", 100, 200, True)], balls=600)
+        b.inns(f"t{i}", 4, "England", host, [("C Batter", 90, 200, True)], balls=600)
+    return b.career()
+
+
+@pytest.mark.parametrize("won, says", [((3, 3, 4), "Toss matters little"), ((2, 1, 0), "Too early to say"), ((9, 1, 2), "Bat first if you win the toss"), ((1, 9, 2), "Bowl first if you win the toss")])
+def test_the_toss_where_a_series_is_played(won, says):
+    """Out of the games one of the two ways won, and by more than luck makes. (Three wins each way and four draws said "Chase if you win the toss: batting first wins 30%", of a Test.)"""
+    c = _tests_at("India", *won)
+    x = FP._extras(c, "England", dict(series="x", opponent="India", format="Test", venue="away", total=3), {}, [])
+    assert x["toss"].startswith(says) and "hase" not in x["toss"], x["toss"]
+
+
+def test_who_leads_is_said_with_their_wins_first():
+    """England 1–2 down: "India lead 2–1", never "India lead 1–2"."""
+    c = _tests_at("India", 2, 1, 0)
+    rows = FX.make_series("England", "India", "Test", 5, "away", "2027-01")
+    b = FP._series(c, "England", FX.track(c, rows), {}, {}, [])
+    assert [x["lead"] for x in b["live"]] == ["India lead 2–1"]
+
+
+def _odis(results, length, team="India", opp="England", day="2027-01-05"):
+    """A home ODI series: who won each match so far ("T" a tie), of `length` by its scorecards."""
+    from fakecareer import Book
+    b = Book()
+    for i, w in enumerate(results):
+        b.match(f"o{i}", str((pd.Timestamp(day) + pd.Timedelta(days=2 * i)).date()), team, opp, section="ODIs", fmt="ODI", level="International", winner=w if w != "T" else "",
+                result="tie" if w == "T" else "win", series="S1", no=i + 1, length=length)
+        b.inns(f"o{i}", 1, team, opp, [("A Batter", 100, 90, True), ("B Batter", 50, 60, True)], balls=300)
+        b.inns(f"o{i}", 2, opp, team, [("C Batter", 90, 100, True), ("D Batter", 40, 60, True)], balls=300)
+    return b.career()
+
+
+def test_a_series_typed_longer_than_the_game_has_it():
+    """Five ODIs typed, "3rd ODI of 3" on the last card: three, over and won; the two never played aren't still to come. The check says so and puts it right."""
+    c = _odis(["India", "India", "England"], 3)
+    rows = FX.make_series("India", "England", "ODI", 5, "home", "2027-01")
+    t = FX.track(c, rows)
+    assert len(t) == 3 and set(t.status) == {"played"}
+    s = FX.series_groups(t, "India")[0]
+    assert (s["state"], s["total"], s["left"]) == ("done", 3, 0)
+    issue = next(x for x in PLN.check(c, rows, t, "India") if x["kind"] == "length")
+    assert issue["fix"] == {"n": 3} and "the series has 3" in issue["text"]
+    fixed = PLN.apply_fix(rows, "India", issue["series"], issue["fix"])
+    assert len(fixed) == 3 and "3 ODIs" in fixed[0]["series"] and not PLN.check(c, fixed, FX.track(c, fixed), "India")
+    # two played of the three: one to come, not three
+    t = FX.track(_odis(["India", "India"], 3), rows)
+    assert list(t.status) == ["played", "played", "next"]
+    # its length not on the cards: as you typed it
+    assert len(FX.track(_odis(["India", "India"], None), rows)) == 5
+
+
+@pytest.mark.parametrize("results, status, says", [
+    (["India", "India"], "achieved", "2–0, won it with 1 match to play."), (["England", "England"], "missed", "0–2 with 1 match to play: it can't be won any more."),
+    (["India", "England"], "under way", "1–1, win the last match to take the series (chance"), (["England", "T"], "missed", "0–1 with 1 match to play: it can't be won any more."),
+    (["India", "England", "India"], "achieved", "2–1, won it."), (["India", "England", "England"], "missed", "1–2, not won.")])
+def test_the_goal_of_winning_a_series_is_settled_when_the_series_is(results, status, says):
+    c = _odis(results, 3)
+    rows = FX.make_series("India", "England", "ODI", 3, "home", "2027-01")
+    got = FX.goal_progress(c, FX.track(c, rows), dict(kind="series", team="India", series=rows[0]["series"]))
+    assert got["status"] == status and got["text"].startswith(says), got
+    assert (got["done"] == 1.0) == (status == "achieved")
+
+
+def test_a_series_that_can_only_be_shared_and_a_tie_in_its_score():
+    c = _odis(["England", "T"], 3)
+    rows = FX.make_series("India", "England", "ODI", 3, "home", "2027-01")
+    x = FP._series(c, "India", FX.track(c, rows), {}, {}, [])["live"][0]
+    assert x["lead"] == "England lead 1–0 (1 tied)" and x["need"] == "Win the last match to share the series"

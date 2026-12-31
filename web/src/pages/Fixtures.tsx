@@ -185,7 +185,7 @@ function ScheduleTab({ d, b, keep, run, busy, go }: { d: Page; b: Schedule; keep
   </>;
   return <>
     {b.info && <Tile span={12}><div className="plain"><Md s={b.info} /></div></Tile>}
-    <Tile span={12} title={`${team} · your schedule`} note={<><p>The schedule in four numbers: matches played of all those in it, the won–lost record in them (draws in brackets), how many are still to come, and the next opponent.</p>{b.kpis ? <p>Here: {b.kpis.map(([k, v]) => `${k} ${v}`).join(" · ")}.</p> : null}</>}>{b.kpis && <Kpis rows={b.kpis} />}
+    <Tile span={12} title={`${team} · your schedule`} note={<><p>The schedule in four numbers: matches played of all those in it, the record in them (won–lost, with the draws between where there are any), how many are still to come, and the next opponent.</p>{b.kpis ? <p>Here: {b.kpis.map(([k, v]) => `${k} ${v}`).join(" · ")}.</p> : null}</>}>{b.kpis && <Kpis rows={b.kpis} />}
       {!b.check?.length && b.check_ok && <div className="note">🔍 Schedule check: nothing looks wrong.</div>}</Tile>
     <History d={d} run={run} busy={busy} />
     {b.check && b.check.length > 0 ? <Tile span={12} title={`🔍 Schedule check · ${b.check.length} thing${b.check.length !== 1 ? "s" : ""} to look at`} note={<p>Likely mistakes in what you added, held up against the scorecards: the same series added twice, two series on the same days, a series whose month has gone with no scorecard while that opponent was played in that format at another time, a date before a match already played, or a series put at the other venue from what its scorecards show. Where the fix is plain, one click puts it right; otherwise change it on the Change or delete tab.</p>}>

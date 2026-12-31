@@ -190,10 +190,6 @@
   "records_team": [
    "season",
    "ticked"
-  ],
-  "records_timeline": [
-   "season",
-   "ticked"
   ]
  },
  "server/leaderteams.py": {

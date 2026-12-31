@@ -115,3 +115,6 @@ Each time the frozen copy (tests/frozen/fixtures.json.gz) is saved again, the re
 - 31 December 2026: 31 December: what a long career's pages showed (finds 502-630): too early under five innings, no. 1 not #1, what's usual from every match, sums as read, the year not the tournament, two of a side printed alike
 - 31 December 2026 (the 20-season career): 31 December: as the fixtures' own (finds 502-630)
 - 31 December 2026 (the three odd careers): 31 December: made
+- 31 December 2026: 31 December: the toss out of the games somebody won, who is still playing by the same matches, a decided series without its chance
+- 31 December 2026 (the 20-season career): 31 December: milestones only of those still playing, the toss out of the games somebody won
+- 31 December 2026 (the three odd careers): 31 December: the evening's mends

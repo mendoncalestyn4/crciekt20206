@@ -547,3 +547,20 @@ The checks' own: the readers outside pytest saw the joiners in "2027–28" (`too
 Check 55 (`tools/deepcheck/oldversions.py`), from 2026.12.24.258, the version on the owner's PC: settings, notes, goals, schedule, plans, a joined name, the backup: nothing lost; 360 of 360 answers as a new user's; new matches come in after it.
 
 Tests written for the rules of 31 December that had none (`tests/test_look31.py`), and `tests/frozen/wide.json.gz`: a mark of each part of 720 answers of three odd careers with a schedule and goals (weekly, or `WIDE=1`), for check 59.
+
+## Read through line by line (check 60), 31 December, evening
+
+`ccstats/goals.py`, `server/fixturespage.py`, `ccstats/fixtures.py`, `ccstats/scouting.py`, `ccstats/players.py`, `ccstats/matchplan.py`, `ccstats/together.py`, `server/myteam.py`, `ccstats/planning.py`: every line. Each find has its test (`tests/test_look31.py`, `tests/test_stage4_fixtures.py`, `tests/test_matchplan.py`).
+
+635. **The match plan's toss call in Tests:** every draw was a game "batting first hadn't won", so nearly every Test ground said "Bowl first"; and a side that had always batted second there was told to bat first by that alone. Out of the games one of the two won, each record settled toward the side's own share there; under five games "Too early to say".
+636. **The same on Fixtures → Series** ("Chase if you win the toss", of a Test ground with 30% won batting first, 30% second and the rest drawn): out of won games, five of them at least, and more than luck makes; "Bowl first" in Tests.
+637. **"England lead 1–2":** whoever leads, their wins first; ties and no results said ("(1 tied)"), in the head to head too.
+638. **A series typed longer than the game has it** ("5 ODIs", "3rd ODI of 3" on the cards): two matches for ever to come or "no scorecard", and a series won 3–0 "under way". As long as its cards say; the schedule's check offers to make it 3.
+639. **The goal of winning a series** stayed "under way" when it was won 3–0 with two to play, or couldn't be won any more; a series that can only be shared said "win 1 of the last 1 to make sure of at least a share".
+640. **Undoing a saved table (or a check's fix)** put the whole schedule back as it was before, and a series added since went with it; a deletion undone after the series was added again had it there twice.
+641. **Milestones and records in reach of players who stopped years ago** (Player stories): only those still playing in that competition.
+642. **"Who travels well"** from three innings: five each way, as everywhere. **"Players to watch"** never somebody with 0 runs or wickets; **milestones in the schedule** nobody who is with another side since.
+643. **The goal of an average** of a batter never out in five innings or more was missed for want of one: as if out once.
+644. **"Poor for three series running: 5/10, 3/10, 4/10":** "poor over their last three series together" when one of them wasn't.
+645. **Records → Record timeline** went by today's date in its name, so after any new match every competition's was gone and worked out again when opened: its steps are kept under the matches, and only what goes by the date is put together each time (found by check 66, batch 13: 13,103 answers the same, none wrong).
+646. **Debut classes, "Still playing":** went by matches of other competitions too, which its page isn't worked out again for; and says its own rule in full.

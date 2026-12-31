@@ -271,6 +271,8 @@ def plan(look, got):
             if q[1] == "Every side":
                 here = [m for m in done if at[v](m)]
                 look.eq(f"{v}: every side", (n(3), n(4)), (sum(m.winner == m.inns[0].team for m in here), len(here)))
+                if q[6]:
+                    look.eq(f"{v}: every side batting second", (n(6), n(7)), (sum(m.winner not in ("", None, m.inns[0].team) for m in here), len(here)))
             elif q[1] in (me, opp):
                 w = kind[v][q[1] == opp and me != opp]
                 here = [m for m in done if q[1] in m.teams and m.where(q[1]) == w]

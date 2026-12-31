@@ -386,8 +386,8 @@ def records_page(career, q: dict, mine: list[str], sched: list | None = None) ->
     # (a record stands till today, the career's latest day, whatever was played then: "0 days so far" for one eighteen months old, 31 December; a season that's over: till its last match)
     last = m.sort_values(["date", "match_id"]).iloc[-1]
     today = last.date if not picked or str(last.season) in picked else m[m.match_id.isin(set(ids))].date.max()
-    timeline = kept(career, ("records_timeline", ids, q.get("record", ""), tuple(mine), today, *said),
-                    lambda: _timeline(career, ids, q.get("record", ""), ticked, season, mine, today))
+    # (its steps are kept under these matches; what goes by today's date is put together each time: kept under the date, every competition's was gone after any new match)
+    timeline = _timeline(career, ids, q.get("record", ""), ticked, season, mine, today)
     # round 9: the best 20, 30 or 40 innings in a row, everyone's or one team's
     long_, of = str(q.get("long", "")), q.get("of", "") if q.get("of", "") in set(teams) else ""
     stretches = kept(career, ("records_stretches", ids, long_, of, tuple(mine), tuple(ticked)),
@@ -533,7 +533,7 @@ def _streaks(career, ids, team, ticked, season) -> dict:
 def _timeline(career, ids, pick: str, ticked, season, mine: list[str], end) -> dict:
     """Record timeline: every time a record was set or beaten, a reign for as long as it stood (47A)."""
     from ccstats import seasonal as SN
-    tl = SN.record_timeline(career, ids)
+    tl = KEEP.by_matches(career, "record_steps", ids, lambda: SN.record_timeline(career, ids), ("ccstats.records", "ccstats.seasonal"))
     held = set(tl.record)
     names = [n for n in SN.TIMELINE if n in held]
     if not names:

@@ -564,7 +564,7 @@ def struggling(career, team: str, target: str, at: int = 0) -> list[dict]:
         his = his.set_index("series").reindex([x for x in mine if x in played])
         marks = [round(float(x), 1) for x in his.mark[:3]]
         if len(marks) == 3 and np.mean(marks) <= POOR and max(marks) <= POOR + 1:
-            why = f"poor for three series running: {', '.join(f'{MK.said(x)}/10' for x in marks)} (latest first)"
+            why = f"poor {'for three series running' if max(marks) <= POOR else 'over their last three series together'}: {', '.join(f'{MK.said(x)}/10' for x in marks)} (latest first)"
         elif len(marks) >= 2 and max(marks[:2]) <= POOR:
             why = f"poor for two series running: {', '.join(f'{MK.said(x)}/10' for x in marks[:2])} (latest first)"
         else:
