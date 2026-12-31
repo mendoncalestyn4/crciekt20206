@@ -178,43 +178,6 @@ index 69118b2..bcf2b36 100644
  
  
  def test_only_two_careers_of_past_days_are_held(season):
-diff --git a/tools/deepcheck/charts_comps.py b/tools/deepcheck/charts_comps.py
-index 1ca3b67..b74abb8 100644
---- a/tools/deepcheck/charts_comps.py
-+++ b/tools/deepcheck/charts_comps.py
-@@ -577,7 +577,7 @@ def tournament(look, got):
-     if not ms or not d or got.get("tab") != "Tournament":
-         return
-     look.eq("nothing is missing", d["missing"], {})
--    glance(look, d, ms, "year" if {m.section for m in ms} <= {"Tests", "ODIs", "T20Is"} else "tournament")          # (a year of series is no tournament)
-+    glance(look, d, ms, "year" if "(bilateral series)" in got["event"] or got["event"] in ("Tests", "ODIs", "T20Is") else "tournament")          # (a year of series is no tournament)
- 
- 
- def glance(look, d: dict, ms: list, word: str) -> None:
-diff --git a/tools/deepcheck/charts_more.py b/tools/deepcheck/charts_more.py
-index 17fff05..5c5ff12 100644
---- a/tools/deepcheck/charts_more.py
-+++ b/tools/deepcheck/charts_more.py
-@@ -307,15 +307,15 @@ def badges_of(t, sec: str) -> Counter:
-                 days[side].append(m.date)
-         if m.stage == "Final" and (a := award(m)):
-             out["Player of the Match in a final", m.id, a[1], ""] += 1
--    runs: Counter = Counter()
-+    runs: dict = defaultdict(list)
-     bar = BIG[ms[0].kind] if ms else 50
-     for m in ms:
-         for x in m.listed:
-             for b in x.bat:
-                 if b.batted:
--                    runs[b.player] = runs[b.player] + 1 if b.runs >= bar else 0
--                    if runs[b.player] == 3:
--                        out[f"Three {bar}s in a row", m.id, b.player, sec] += 1
-+                    runs[b.player] = [*runs[b.player], said(b)] if b.runs >= bar else []
-+                    if len(runs[b.player]) == 3:
-+                        out[f"Three {bar}s in a row", m.id, b.player, ", ".join(runs[b.player])] += 1          # (the three scores, as the page has them since 31 December)
-     kept[sec] = Counter({k: v for k, v in out.items() if v > 0})
-     return kept[sec]
- 
 diff --git a/tools/deepcheck/charts_player2.py b/tools/deepcheck/charts_player2.py
 index 1ce15a4..4699761 100644
 --- a/tools/deepcheck/charts_player2.py
