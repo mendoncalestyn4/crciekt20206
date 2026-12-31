@@ -564,3 +564,10 @@ Tests written for the rules of 31 December that had none (`tests/test_look31.py`
 644. **"Poor for three series running: 5/10, 3/10, 4/10":** "poor over their last three series together" when one of them wasn't.
 645. **Records → Record timeline** went by today's date in its name, so after any new match every competition's was gone and worked out again when opened: its steps are kept under the matches, and only what goes by the date is put together each time (found by check 66, batch 13: 13,103 answers the same, none wrong).
 646. **Debut classes, "Still playing":** went by matches of other competitions too, which its page isn't worked out again for; and says its own rule in full.
+647. **My team's report card after one match:** won the only one so far was "Form: D" (one win of five), a season of one washout "Results: E, 0% of games with a result". By the share of those played; no grade while there's no result.
+648. **The history with an opponent (Fixtures)** said "under way" of a series of years ago with one card missing; and a goal was offered for a series already won.
+649. **After an update** the program opened on another page ("/players/V%20…" lost its space: in a Windows script "%2" is its second word), and in a folder with an accent in its name it wasn't put in place and didn't come back at all: the script is told every name instead of holding it (`desktop/updates.py`; a test runs the real one on Windows).
+650. **A PC with a proxy set in Windows** (a VPN): the program asked itself by way of it, and a second copy started.
+651. **The inbox** forgot any old message once 5,000 had been read (kept by the alphabet of their fingerprints): the oldest go, past 20,000.
+652. **"Thu 31 Dec, 9:05":** from the 10th of a month on the hour lost its nought instead of the day (the daily summary, backups).
+653. **Another career opened** in the same sitting: its cards weren't read ahead for its next new match.
