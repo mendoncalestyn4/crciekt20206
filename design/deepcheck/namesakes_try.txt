@@ -1,3 +1,124 @@
+===== tw2.py
+import sys, pickle, glob, collections
+from pathlib import Path
+from ccstats.parser import parse_scorecard
+from ccstats.competitions import classify
+def one(f):
+    try:
+        m=parse_scorecard(Path(f).read_bytes().decode('utf-8','replace'), Path(f).name); c=classify(m)
+    except Exception as e: return []
+    rows=[]
+    for team in sorted({i.team for i in m.innings}|{i.bowling_team for i in m.innings}):
+        pos=collections.defaultdict(list); bl=collections.defaultdict(list)
+        for i in m.innings:
+            if i.team==team:
+                c1=collections.Counter()
+                for b in i.batting:
+                    pos[b.player,c1[b.player]].append((b.position,b.runs,b.balls,b.did_bat)); c1[b.player]+=1
+            if i.bowling_team==team:
+                for w in i.bowling: bl[w.player].append((i.number,w.balls,w.runs,w.wickets, i.balls))
+        for n in {k[0] for k in pos}|set(bl):
+            rows.append(dict(team=team,name=n,date=m.date,mid=m.match_id,fmt=c.format,comp=c.competition,
+               slots=[pos[n,k] for k in range(4) if (n,k) in pos], bowl=bl.get(n,[])))
+    return rows
+def main():
+    from multiprocessing import Pool
+    fs=sorted(glob.glob(sys.argv[1]+'/*'))
+    with Pool(3) as p: out=[r for rs in p.map(one,fs,chunksize=50) for r in rs]
+    tw={(r['team'],r['name']) for r in out if len(r['slots'])>1}
+    out=[r for r in out if (r['team'],r['name']) in tw]
+    pickle.dump(out,open(sys.argv[2],'wb')); print(len(out),len(tw))
+if __name__=='__main__': main()
+===== em.py
+import pickle,sys,math,collections
+R=pickle.load(open(sys.argv[1],"rb")) if __name__=="__main__" else None
+KIND={'ODI':'one','List A':'one','T20I':'t20','T20':'t20','The Hundred':'t20'}
+def feats(v):
+    """per appearance: kind, date, slots [(place, share)] upper first"""
+    out=[]
+    for r in v:
+        k=KIND.get(r['fmt'],'multi')
+        n=len(r['slots'])
+        inns=collections.defaultdict(list)
+        for no,b,ru,w,ib in r['bowl']: inns[no].append((b, ib))
+        pl=[sum(p[0] for p in s)/len(s) for s in r['slots']] or [None]
+        share=[[] for _ in pl]
+        for no,lst in inns.items():
+            lst=sorted(lst); tot=max(lst[0][1],1)
+            didnt=max(len(pl)-len(lst),0)
+            for j in range(len(pl)): share[j].append(0.0 if j<didnt else min(lst[j-didnt][0]/tot/0.2,1.6))
+        sh=[sum(x)/len(x) if x else (0.0 if True else None) for x in share]
+        out.append((k,r['date'].toordinal(),list(zip(pl,sh)),r))
+    return out
+SW=2.0; PW=1.1; BW=0.35
+def cost(x,m):      # m: (place, share) profile
+    p,s=x; mp,ms=m
+    a=min(abs(p-mp)/PW,5) if p is not None else 0
+    return a+min(abs(s-ms)/BW,4)
+def profile(app,lab,k,f):
+    """weighted mean for person k in kind f: same kind weight 1, other kinds little; twin matches 3"""
+    num=[0,0]; den=0
+    for (kk,d,sl,r),l in zip(app,lab):
+        x=None
+        if len(sl)==2: x=sl[k]; w=3.0
+        elif l==k: x=sl[0]; w=1.0
+        if x is None or x[0] is None: continue
+        w*= 1.0 if kk==f else 0.05
+        num[0]+=w*x[0]; num[1]+=w*x[1]; den+=w
+    return (num[0]/den,num[1]/den) if den else None
+def run(app,init=None):
+    n=len(app)
+    # start: by the nearest twin match's profile over all kinds
+    seeds=[a for a in app if len(a[2])==2]
+    U=(sum(a[2][0][0] for a in seeds)/len(seeds),sum(a[2][0][1] for a in seeds)/len(seeds))
+    L=(sum(a[2][1][0] for a in seeds)/len(seeds),sum(a[2][1][1] for a in seeds)/len(seeds))
+    prof={(0,f):U for f in ('multi','one','t20')}|{(1,f):L for f in ('multi','one','t20')}
+    lab=[None]*n
+    for it in range(30):
+        # Viterbi over the singles in order of date
+        best=[[0,0]]; back=[]
+        last=None
+        for i,(f,d,sl,r) in enumerate(app):
+            if len(sl)==2:
+                back.append((0,1)); best.append(list(best[-1])); last=None if False else last
+                continue
+            e=[cost(sl[0],prof[k,f]) for k in (0,1)]
+            gap=(d-last) if last is not None else 10**6
+            c=SW*math.exp(-gap/45)
+            last=d
+            cur=[];bk=[]
+            for k in (0,1):
+                a=best[-1][k]; b=best[-1][1-k]+c
+                cur.append(min(a,b)+e[k]); bk.append(k if a<=b else 1-k)
+            best.append(cur); back.append(tuple(bk))
+        k=0 if best[-1][0]<=best[-1][1] else 1
+        new=[None]*n
+        for i in range(n-1,-1,-1):
+            if len(app[i][2])!=2: new[i]=k
+            k=back[i][k]
+        if new==lab: break
+        lab=new
+        prof={(k,f):profile(app,lab,k,f) for k in (0,1) for f in ('multi','one','t20')}
+    return lab,prof
+if __name__=='__main__':
+    by=collections.defaultdict(list)
+    for r in R: by[r['team'],r['name']].append(r)
+    want=sys.argv[2:]
+    for key,v in sorted(by.items(),key=lambda kv:-len(kv[1])):
+        if want and '/'.join(key) not in want: continue
+        v=sorted(v,key=lambda r:(str(r['date']),r['mid']))
+        app=feats(v)
+        lab,prof=run(app)
+        print(key,'upper',lab.count(0),'lower',lab.count(1),'both',lab.count(None),{k:tuple(round(z,1) for z in p) for k,p in prof.items()})
+        out=[];last=None
+        for a,l in zip(app,lab):
+            y=str(a[3]['date'])[:4]
+            if y!=last: out.append('\n  '+y+':'); last=y
+            f={'multi':'T','one':'O','t20':'t'}[a[0]]
+            s=f+'+'.join(f"{p:g}{'b' if sh>0.4 else ''}" for p,sh in [(round(p,1) if p else 0,sh) for p,sh in a[2]])
+            out.append(s+('' if l is None else '·' if l==0 else '=L'))
+        print(' '.join(out)[:1700])
+===== em2.py
 import pickle,sys,math,collections
 sys.path.insert(0,sys.argv[0].rsplit('/',1)[0])
 from em import feats, KIND
@@ -76,3 +197,48 @@ if __name__=='__main__':
             s=f+'+'.join(f"{p:g}{'b' if sh>0.4 else ''}" for p,sh in [(round(p,1) if p else 0,sh) for p,sh in a[2]])
             out.append(s+('' if l is None else '' if l==0 else '=L'))
         print(' '.join(out)[:1500])
+===== bench.py
+import pickle,sys,random,collections,importlib
+sys.path.insert(0,'/tmp/claude-0/s/719689222137/scratchpad/r9/sark')
+R=pickle.load(open('/tmp/claude-0/s/719689222137/scratchpad/r9/sark/all.pkl','rb'))
+from em import feats
+def make_pairs(n,seed,minboth=1):
+    by=collections.defaultdict(lambda: collections.defaultdict(dict))
+    for r in R:
+        if len(r['slots'])==1 and '(' not in r['name']: by[r['team']][r['name']][r['mid']]=r
+    rnd=random.Random(seed); out=[]
+    teams=sorted(by)
+    while len(out)<n:
+        t=rnd.choice(teams[:]); names=[x for x in by[t] if len(by[t][x])>=8]
+        if len(names)<2: continue
+        a,b=rnd.sample(sorted(names),2)
+        A,B=by[t][a],by[t][b]; both=set(A)&set(B)
+        if len(both)<minboth or len(set(A)^set(B))<8: continue
+        rows=[];truth=[]
+        for mid in set(A)|set(B):
+            if mid in both:
+                ra,rb=A[mid],B[mid]
+                pa=sum(p[0] for p in ra['slots'][0])/len(ra['slots'][0]); pb=sum(p[0] for p in rb['slots'][0])/len(rb['slots'][0])
+                x,y=(ra,rb) if pa<pb else (rb,ra)
+                rows.append((dict(team=t,name='N',date=ra['date'],mid=mid,fmt=ra['fmt'],slots=[x['slots'][0],y['slots'][0]],bowl=sorted(x['bowl']+y['bowl'])),('both','A' if x is ra else 'B')))
+            else:
+                r=A.get(mid) or B[mid]; rows.append((r,('A' if mid in A else 'B',)))
+        rows.sort(key=lambda q:(str(q[0]['date']),q[0]['mid']))
+        out.append((t,a,b,[q[0] for q in rows],[q[1] for q in rows]))
+    return out
+def score(run,pairs,show=0):
+    tot=ok=base=0; per=[]
+    for t,a,b,rows,truth in pairs:
+        app=feats(rows); lab=run(app)[0]
+        # who is upper mostly
+        up=collections.Counter(x[1] for x in truth if x[0]=='both'); U=up.most_common(1)[0][0]; 
+        good=sum(1 for l,x in zip(lab,truth) if x[0]!='both' and ((l==0)==(x[0]==U)))
+        n=sum(1 for x in truth if x[0]!='both'); b0=sum(1 for x in truth if x[0]==U)
+        tot+=n;ok+=good;base+=b0; per.append((good/n,b0/n,n,len(truth)-n,t,a,b))
+    return ok/tot, base/tot, sum(p[0] for p in per)/len(per), sum(p[1] for p in per)/len(per), sum(p[0]<p[1]-.02 for p in per)/len(per), per
+if __name__=='__main__':
+    pairs=make_pairs(300,1)
+    for m in sys.argv[1:]:
+        mod=importlib.import_module(m)
+        r=score(mod.run,pairs); print(m,[round(x,3) for x in r[:5]])
+        for p in sorted(r[5])[:6]: print('   ',[round(x,2) if isinstance(x,float) else x for x in p])

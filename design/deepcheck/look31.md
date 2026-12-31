@@ -1,7 +1,5 @@
 # Faults seen by eye on 31 December (a real career's pages; names taken out), to be mended together
 
-# Finds by eye, 31 Dec (real career, 1366, navy), to mend
-1. My team x-ray "best 40.6" while ours is 42.2 and 3rd: say "top side"
 2. Trophy cabinet: a long name (smaller) lifts its cup 10px above the neighbours
 3. Story: "win % in Test / in ODI" -> Tests/ODIs/T20Is
 4. Badge name on two lines: second line under the medal, not under the words
@@ -15,7 +13,7 @@
 12. Against each team economy: gold bar Nepal, words "Cheapest: Afghanistan"
 13. eye31: "Delhi's road to the trophy" 'went through' too wide at 1280x633@1.5 size 90
 14. tile text touching the tiles below ("or pick a season above.")
-15. Compare: fight card average +48% (a player) v "Whose is it" 146% (Gates 158 = +58 both): same measure, two sums?
+15. Compare: fight card average +48% (a player) v "Whose is it" 146%: same measure, two sums?
 16. Plays like: "100%" though not the same, note says 100% = every one the same
 17. Form guide bowlers: hot with 1.8 v own 1.8 ((a player)), 1.2 v 1.2 ((a player)): the figure beside doesn't say why
 18. Win when they fire: lift +46 beside 81% and 36%; +24 beside 57/34, 49/24
@@ -106,7 +104,7 @@
 104. Fixtures "24-13 (1 D)" -> 24-1-13 as everywhere
 105. !! Excitement: the finish "+2.6" in the list, "The finish, 2.7 of the 6.8" in the words under it
 106. Win chance chapters: "West Indies pile them up" for 140/8 in a T20 (36 below the usual)
-107. "(... (a player), I / Thorne)": a name split over two lines (bowlers who share a name)
+107. "(... (a player), an initial / its surname)": a name split over two lines (bowlers who share a name)
 108. All features: words that don't say what the tab shows: Season progress ("month by month"), Player stories Pairs ("Ducks in both innings"), Competitions Tournament ("groups, knockouts and the final"): check every one against its page
 109. Data check: 198 rows at once ("long lists start short"); names split over lines (kind of 107); "two players printed the same way" with three places
 110. Match impact and rank: the key sits right on the sentence under it
