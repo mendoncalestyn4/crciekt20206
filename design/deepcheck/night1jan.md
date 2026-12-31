@@ -26,4 +26,6 @@ Started at the owner's word ("Run the GitHub whichever was needed to run", "save
 | onein1j | 53012480952 | one match in = all worked out again, 65569-65576 |
 | read1j | 53012491874 | readable everywhere, 65586 |
 
+count1j and half1j: twelve careers on four machines, parts 5 and 6 had none left (green, but nothing counted there); the same for count31d's parts 3-6.
+
 Seeds next unused: 65587, 66998, 67920, 68936, 69094.

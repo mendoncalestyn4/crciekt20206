@@ -180,6 +180,8 @@ def main() -> None:
     a = ap.parse_args()
     lo, _, hi = a.seeds.partition("-")
     k, n = map(int, a.part.split("/"))
+    if k > int(hi or lo) - int(lo) + 1 and not a.home:          # (more shares than careers)
+        print(f"share {a.part}: no career left for it, nothing counted", flush=True)
     if a.procs > 1:
         rest = [x for i, x in enumerate(sys.argv) if i and x not in ("--part", "--procs") and not x.startswith(("--part=", "--procs=")) and sys.argv[i - 1] not in ("--part", "--procs")]
         ps = [subprocess.Popen([sys.executable, "-u", __file__, *rest, "--part", f"{(k - 1) * a.procs + i + 1}/{n * a.procs}"], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
