@@ -170,18 +170,19 @@ export function MatchView() {
                 chapters: each stretch one side won, in its colour.</div>
               <Explain is_={d.win.is_} best={d.win.best} best_label={d.win.best_label} best_id={d.win.best_id} for_={d.win.for_} /></>}
           </Tile>}
-          <Tile span={6} title="Top scores" note={<><p>The highest scores in the match, both sides together (* not out), with balls faced.</p>{d.top_scores[0] ? <p>Top: {d.top_scores[0].player}, {d.top_scores[0].score} off {d.top_scores[0].balls}.</p> : null}</>}>
+          {/* (not a ball bowled: no tables with nothing but their headings, 31 December) */}
+          {d.top_scores.length > 0 && <Tile span={d.best_bowling.length ? 6 : 12} title="Top scores" note={<><p>The highest scores in the match, both sides together (* not out), with balls faced.</p>{d.top_scores[0] ? <p>Top: {d.top_scores[0].player}, {d.top_scores[0].score} off {d.top_scores[0].balls}.</p> : null}</>}>
             <table className="c"><thead><tr><th>Batter</th><th className="r">Score</th><th className="r">BF</th></tr></thead>
               <tbody>{d.top_scores.map((r) => (
                 <tr key={r.player + r.team}><td><span className="cell"><Logo team={r.team} size={ROW} room={d.top_scores.map((y) => y.team)} /><PName p={r.player} px={21} /></span></td>
                   <td className="r"><span className="tn">{r.score}</span></td><td className="r"><span className="tn dimn">{thou(r.balls)}</span></td></tr>))}</tbody></table>
-          </Tile>
-          <Tile span={6} title="Best bowling" note={<><p>The best bowling figures in the match, both sides together (most wickets, then fewest runs), with overs bowled.</p>{d.best_bowling[0] ? <p>Top: {d.best_bowling[0].player}, {d.best_bowling[0].figures} off {String(d.best_bowling[0].overs) === "1" ? "1 over" : `${d.best_bowling[0].overs} overs`}.</p> : null}</>}>
+          </Tile>}
+          {d.best_bowling.length > 0 && <Tile span={d.top_scores.length ? 6 : 12} title="Best bowling" note={<><p>The best bowling figures in the match, both sides together (most wickets, then fewest runs), with overs bowled.</p>{d.best_bowling[0] ? <p>Top: {d.best_bowling[0].player}, {d.best_bowling[0].figures} off {String(d.best_bowling[0].overs) === "1" ? "1 over" : `${d.best_bowling[0].overs} overs`}.</p> : null}</>}>
             <table className="c"><thead><tr><th>Bowler</th><th className="r">Figures</th><th className="r">Overs</th></tr></thead>
               <tbody>{d.best_bowling.map((r) => (
                 <tr key={r.player + r.team}><td><span className="cell"><Logo team={r.team} size={ROW} room={d.best_bowling.map((y) => y.team)} /><PName p={r.player} px={21} /></span></td>
                   <td className="r"><span className="tn">{r.figures}</span></td><td className="r"><span className="tn dimn">{r.overs}</span></td></tr>))}</tbody></table>
-          </Tile>
+          </Tile>}
           {d.sides.map((s) => (
             <Tile span={d.sides.length === 1 ? 12 : 6} key={s.team} title={`⭐ ${s.team}: best and worst in this match`} note={<><p>{poss(s.team)} three biggest contributors in this match and those who did least, by match impact: {POINTS}. No fielding counts. Did least: of those who batted in the top seven or bowled.</p>{s.best[0] ? <p>Best: {s.best[0].player}, {s.best[0].figures}.</p> : null}</>}>
               <div className="bw"><div><div className="k3">Best</div>{s.best.map((b, i) => (

@@ -32,7 +32,7 @@ on what, what it found and what was done about it.
 | 52 | Every sentence on every page | running | with every find: words are read as well as numbers |
 | 53 | Words against numbers | running | with 1 |
 | 77 | Would a reader believe it? (the owner's find of 25 December: "721% above average") | running | finds 60 to 65, 77, 82, 85: from two and a half times the usual on it's "6.4×" |
-| 59 | Small mistakes put in on purpose | running | 1,844 of the first mistakes slipped through; 1,536 to try again with the newer checks |
+| 59 | Small mistakes put in on purpose | running | 1,844 of the first mistakes slipped through, 1,228 with the newer checks; a round of 31 December proved nothing (one of its tests failed with no mistake put in) and is thrown away: the tool now leaves such a test out and says so; to run again |
 | 60 | The code read through | begun |  |
 | | **2. The rest of the numbers, then the stress** | | |
 | 2 | Matches worked by hand | running | 150 drawn scorecards read back: 38,194 figures, a batter who retired hurt was "not out" (find 168) |
@@ -54,26 +54,26 @@ on what, what it found and what was done about it.
 | 29 | Pulling the plug | **done** | `plug.py`: every change the site can make, stopped at every one of its steps, the program closed or the computer switched off: 792 stops, finds 225 to 229, now nothing is ever left half done (`29.md`) |
 | 30 | Trouble with the disk | **done** | a full disk, a file held by another program: 828 stops, find 230, nothing lost (`29.md`) |
 | 31 | Huge careers | **done** | 60 seasons, 18,212 matches: find 260, then nothing (`31.md`); to run once more on the final version |
-| 32 | Floods | running |  |
+| 32 | Floods | **done** | 3,037 cards at once, the same ones again under other names, cards dated far ahead: each counted once; to run once more on the final version |
 | 33 | A weak computer | **done** | two cores, 4 GB left, a browser six times slower: ready in 4 minutes, half a second a page (`31.md`); to run once more on the final version |
 | 34 | 50 tabs at once | **done** | `reopen.py --stay --tabs=50`: fifty pages of every kind open, new matches coming in while all of them ask, each saying in the end what a fresh page says: finds 235 and 238; to run once more on the final version |
 | 35 | Room on the disk over years | | begun: what's kept no longer grows for ever (24 December) |
-| 36 | Restarted under an open page | running | `reopen.py`: find 232 |
+| 36 | Restarted under an open page | **done** | `reopen.py`: the program closed and opened again under open pages, three careers, five rounds each: every page right again by itself (find 232); to run once more on the final version |
 | 65 | Loading on a weaker PC | running | with 31 and 33: 12 seasons on 4 cores with 8 GB left, 12 bursts of matches: 3.9 GB held at most |
 | 67 | The number check, checked | **done** | 0 false alarms on 40 careers; about 31,000 wrong numbers put in one at a time, finds 236, 237 and 249, now each is found (`67.md`); to run once more on the final version |
 | 70 | The Inbox and the alerts | running | `news.py`: careers taken in bunch by bunch, every alert that should pop up worked out again by separate code, and the Inbox: 2,494 alerts of 90 careers right, finds 203, 204 and 219; to run once more on the final version |
 | 71 | Sorting, filters and search | running | the search: every player, team and competition of the owner's career looked for in seven ways (`found.mjs`), finds 217 and 218; the orders and filters of the pages with 1 and 7 (every pick a click can make) |
 | 72 | The right logo and colours beside every name | running | with every page looked at (`eye.py`): the logo beside every name is a side they've played for |
 | | **3. Everything else** | | |
-| 20 | Broken scorecards | running | damaged names, cut result lines (finds 163, 164) |
-| 21 | Every page with odd picks | running |  |
-| 22 | Every change undone | running | goals follow a joined name (find 165) |
+| 20 | Broken scorecards | **done** | `hard.py`: 4,480 damaged cards (cut short, doubled, lines missing or changed places) in careers 65214–65225: the career always opens, only whole cards count (finds 163, 164); to run once more on the final version |
+| 21 | Every page with odd picks | **done** | 15,104 addresses with wrong, missing and strange picks: never an error of the server; to run once more on the final version |
+| 22 | Every change undone | **done** | 5,877 pages asked before a change, and after it was undone: the same (find 165); to run once more on the final version |
 | 23 | Safety | **done** | careers never share a folder, long and odd names (finds 153 to 155) |
-| 24 | Two careers side by side | running |  |
-| 25 | A career from nothing | running |  |
-| 26 | Joined and split names | | |
-| 27 | Every backup restored | | |
-| 38 | Every link and button pressed | running | `press.py`: every link opened, every button pressed |
+| 24 | Two careers side by side | **done** | 13,526 pages asked while two careers were switched: each answer the right career's; to run once more on the final version |
+| 25 | A career from nothing | running | careers grown one card at a time, 16,200 pages and 3.7 million figures counted: finds 480 to 498 came partly from here; to run again on the mended version |
+| 26 | Joined and split names | **done** | with 22: names joined and split and put back, a joined name gone from every page; to run once more on the final version |
+| 27 | Every backup restored | **done** | with 22: backups put back whole; to run once more on the final version |
+| 38 | Every link and button pressed | **done** | `press.py`: six careers, about 310 pages and 4,700 presses each, every link opened: one look too early by the check itself, nothing else; to run once more on the final version |
 | 39 | Smoothness | | |
 | 41 | Screenshots compared | running |  |
 | 43 | Readable everywhere | | |
@@ -82,10 +82,10 @@ on what, what it found and what was done about it.
 | 48 | Long and odd names | running | careers where nearly everybody has the longest and widest name a card has room for: find 292 |
 | 49 | Browser zoom | | |
 | 50 | Edge and Firefox | running | every page in Edge on Windows and in Firefox: finds 293 and 297 |
-| 51 | Keyboard only | running | `press.py`: everything that can be clicked can be reached with Tab: find 201 |
+| 51 | Keyboard only | **done** | with 38: everything that can be clicked can be reached with Tab (find 201); to run once more on the final version |
 | 54 | All features, What's new, the tour, every ⓘ note | running | every note and the list of features read against the code: find 253 (`54.md`); the tour and What's new with the last update |
 | 55 | On Windows: fresh install, updates | | |
-| 56 | Your PC's set-up | | |
+| 56 | Your PC's set-up | **done** | the same careers on Windows and on Linux, three pairs of runs, the last one 9,537 answers of four careers: 0 different; to run once more on the final version |
 | 57 | Speed watch | | begun: every page timed on 24 December (`design/SPEED_TIMES.md`) |
 | 58 | The calendar | **done** | leap days, New Year, the 1st of April: finds 261 and 262, then nothing (`58.md`); to run once more on the final version |
 | 61 | Everything, not samples | | |

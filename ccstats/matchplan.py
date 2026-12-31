@@ -19,7 +19,7 @@ import pandas as pd
 from .bygroup import ANY, of_match, of_matches, of_player, rows_of
 from . import hidden
 from . import realluck as RL
-from .stats import begun, begun_in, KIND, average, counted, often, series_winners
+from .stats import begun, begun_in, KIND, average, counted, named_eleven, often, series_winners
 from .stats import on_day
 
 VENUES = ("home", "away", "neutral")
@@ -230,7 +230,8 @@ def current_side(career, ids, team: str) -> pd.DataFrame:
     else:
         take = set(m.match_id.tail(5))
     b, w = rows_of(career, career.batting, "team", team, tuple(take)), rows_of(career, career.bowling, "team", team, tuple(take), "balls")
-    d = b.groupby("player").agg(games=("match_id", "nunique"), pos=("position", "median"))
+    d = b.groupby("player").agg(games=("match_id", "nunique"))
+    d["pos"] = named_eleven(career, b).groupby("player").position.median().reindex(d.index)          # (one who only bowled, in a match given up before they batted, has no place: last)
     d["bowled"] = w.groupby("player").match_id.nunique().reindex(d.index).fillna(0).astype(int)
     d = d[~d.index.isin(gone(career, team, ids))]            # (with another side since: not theirs any more)
     d = d.reset_index().sort_values(["pos", "games", "player"], ascending=[True, False, True]).reset_index(drop=True)

@@ -427,7 +427,7 @@ def new_faces(career, ids, me: str, opp: str) -> dict | None:
             f" at {p['strike_rate']:.0f}" if kind != "multi" and p["strike_rate"] == p["strike_rate"] else "") + f" in {p['innings']} innings" if p["innings"] and p["bats"] else ""
         bowl = ((counted(p["wickets"], "wicket") if p["wickets"] else "no wickets") + (f" at {p['bowl_average']:.1f}" if p["wickets"] else "") + (f", economy {p['economy']:.2f}" if kind != "multi" and p["economy"] == p["economy"] else "")
                 + f" in {counted(p['spells'], 'match', 'matches')}") if p["spells"] and p["bowls"] else ""
-        return dict(player=p["player"], games=p["games"], of=p["of"], position=round(p["position"]), did="; ".join(x for x in (bat, bowl) if x) or "hasn't batted or bowled here yet",
+        return dict(player=p["player"], games=p["games"], of=p["of"], position=round(p["position"]) if p["position"] == p["position"] and p["position"] is not None else None, did="; ".join(x for x in (bat, bowl) if x) or "hasn't batted or bowled here yet",
                     verdict=p["verdict"], first=_day(p["first"]) if p["first"] is not None and p["first"] == p["first"] else "")
     new, gone = [one(p) for p in d["new"]], [one(p) for p in d["gone"]]
     k = d["now_games"]

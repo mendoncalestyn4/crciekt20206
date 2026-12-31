@@ -18,7 +18,7 @@ import pandas as pd
 
 from . import coded as CO
 from .analysis import BOWLER_BALLS
-from .stats import KIND, counted
+from .stats import KIND, counted, in_named_eleven
 
 BATS = 0.6           # of what the top seven make an innings, at least, for a bowler to be an all-rounder
 ELSEWHERE = 2        # matches' worth of the rest of their cricket
@@ -37,7 +37,7 @@ def table(career) -> pd.DataFrame:
         P, N = max(len(c.names), 1), max(len(c.names) * len(c.sections), 1)
         in_ = (c.bat.m >= 0) & (c.bat.p >= 0)
         m, pl, pos = c.bat.m[in_], c.bat.p[in_], a.position.to_numpy()[in_]
-        key = c.sec[m] * P + pl
+        key, named = c.sec[m] * P + pl, in_named_eleven(career, a)         # (a side that never batted is known only by its bowlers, and nobody knows where they'd have batted)
         due = career.matches.format.map(KIND).fillna("one").map(BOWLER_BALLS).astype(float).to_numpy()
         each = np.unique(m.astype("int64") * P + pl)                       # (a match counts once, however often they batted in it)
         em, ek = each // P, c.sec[each // P] * P + each % P
@@ -46,7 +46,7 @@ def table(career) -> pd.DataFrame:
         wi = (c.bowl.m >= 0) & (c.bowl.p >= 0)
         balls, = CO.total(c.sec[c.bowl.m[wi]] * P + c.bowl.p[wi], N, career.bowling.balls.to_numpy()[wi])
         g = pd.DataFrame(dict(section=c.sections[has // P], player=c.names[has % P], games=games[has], due=np.bincount(ek, due[em], N)[has], balls=balls[has],
-                              place=CO.median(key, pos, N)[has]))
+                              place=(CO.median(key, pos, N) if named is None else CO.median(key[named[in_]], pos[named[in_]], N))[has]))
         did = a.did_bat.to_numpy()[in_].astype(bool)
         runs = a.runs.to_numpy()[in_]
         front = did & (pos <= 7)
@@ -63,6 +63,7 @@ def table(career) -> pd.DataFrame:
         k = np.where(o_g > 0, ELSEWHERE, 0)
         g["x"] = (g.balls / g.due * g.games + else_ * k) / (g.games + k)
         bowls = g.x >= 1
+        bowls |= g.place.isna()                    # (seen only bowling, for a side that never batted: there to bowl)
         # somebody at the tail who hasn't bowled anywhere yet is there to bowl
         bowls |= (g.place >= 8) & (g.games + o_g <= 2) & (rest.balls == 0)
         bats = (g.place <= 7.5) & (g.share.fillna(1) >= BATS)

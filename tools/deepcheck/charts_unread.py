@@ -142,7 +142,7 @@ def since_the_cup(look, got):
                 sorted((o, len(g), *(sum(m.side(team) == k for m in g) for k in "WLDTN")) for o in {m.other(team) for m in ms} for g in [[m for m in ms if m.other(team) == o]]))
         did = {}
         for m in ms:                              # (each side's first innings with the bat, and with the ball)
-            for kind, x in (("bat", next((i for i in m.inns if i.team == team), None)), ("bowl", next((i for i in m.inns if i.team != team), None))):
+            for kind, x in (("bat", next((i for i in m.card if i.team == team and not m.no_ball()), None)), ("bowl", next((i for i in m.inns if i.team != team), None))):
                 rows = [] if x is None else [(b_.player, b_.pos) for b_ in x.bat] if kind == "bat" else [(w.player, k) for k, w in enumerate(x.bowl, start=1)]
                 did[m.id, kind] = rows
         last = ms[-s["counted"]:]

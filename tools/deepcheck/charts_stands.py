@@ -18,7 +18,7 @@ def side_now(t, ms: list, team: str) -> dict:
     series = t.__dict__.setdefault("_series_ids", {i: s for i, s in zip(x.match_id, x.series_id) if isinstance(s, str) and s})
     mine = sorted((m for m in ms if team in m.teams), key=lambda m: (m.date, m.id))
     mine = [m for m in mine if (mine[-1].date - m.date).days <= 730]                                     # (never from years ago)
-    mine = [m for m in mine if any(i.team == team and i.bat for i in m.inns)] or mine                    # (nor from a match nobody played in)
+    mine = [m for m in mine if any(i.team == team and i.bat for i in m.listed)] or mine                    # (nor from a match nobody played in)
     if not mine:
         return {}
     if mine[-1].id in series:
@@ -31,7 +31,7 @@ def side_now(t, ms: list, team: str) -> dict:
         take = mine[-5:]
     at = defaultdict(list)
     for m in take:
-        for i in m.inns:
+        for i in [] if m.no_ball() else m.card:
             if i.team == team:
                 for k, b in enumerate(i.bat, start=1):
                     at[b.player].append(k)

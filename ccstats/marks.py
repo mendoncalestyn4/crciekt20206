@@ -31,7 +31,7 @@ import pandas as pd
 
 from .analysis import BOWLER_BALLS
 from .records import by_played
-from .stats import begun_in, BALL_QUOTA, counted, counts_fielding, fielding_credits, KIND, poss
+from .stats import begun_in, BALL_QUOTA, counted, counts_fielding, fielding_credits, KIND, named_eleven, poss
 
 SPEED = 0.5            # how much of the runs above the match's run rate count for a batter (white-ball)
 CATCH = 0.25           # a catch or stumping, in wickets
@@ -465,7 +465,7 @@ def _marks_part(career, ids, every: pd.DataFrame | None = None) -> pd.DataFrame:
     v = v[v.did]
     # the reference: Tests with Tests, every other competition with itself
     v["reference"] = np.where(v.level == "International", v.format, v.section)
-    pos = career.batting[career.batting.match_id.isin(v.match_id)].groupby(["match_id", "team", "player"]).position.min()
+    pos = named_eleven(career, career.batting[career.batting.match_id.isin(v.match_id)]).groupby(["match_id", "team", "player"]).position.min()
     v = v.join(pos, on=["match_id", "team", "player"])
     g = v.groupby(["series", "team", "player"])
     s = g.agg(games=("match_id", "nunique"), bat=("bat_fair", "sum"), bowl=("bowl_fair", "sum"), field=("field", "sum"),

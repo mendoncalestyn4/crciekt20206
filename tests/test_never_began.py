@@ -74,6 +74,10 @@ def test_a_game_without_a_ball_says_so(nobody):
     two = d["two_sides"]["1"]
     assert two["face"]["best"] == two["race"]["best"] == "not a ball was bowled" and two["fell"]["best"] == "nobody was out"
     assert not any(i["steps"] for i in d["wickets"]["innings"]) and d["wickets"]["best"] == ""
+    # (and its page has no tables of nothing but headings, nor "the players' runs and wickets count as normal", find 500)
+    assert d["top_scores"] == d["best_bowling"] == [] and "nobody played in it" in MP._rain(nobody.matches.assign(rain=True).iloc[0], True)
+    src = (Path(__file__).resolve().parent.parent / "web" / "src" / "pages" / "Matches.tsx").read_text(encoding="utf-8")
+    assert "{d.top_scores.length > 0 && <Tile" in src and "{d.best_bowling.length > 0 && <Tile" in src
 
 
 def as_printed(team: str, xi: list[str]) -> list[str]:
@@ -144,6 +148,40 @@ def test_only_the_bowlers_of_a_side_are_not_its_eleven(cut_short):
     assert [x[0] for x in SL._xis(c, m.match_id, k)] == [first]
     d = DB.men(c, [(sec, list(m.match_id))], k)
     assert d["match"].match_id == first and len(d["men"]) == 11
+
+
+def test_where_a_side_that_never_batted_would_have_batted_is_told_nowhere(cut_short):
+    """Find 497 (31 December): those bowlers stand at the foot of the order on the site's own list, and eleven places took that for where they bat. V Arora bats at no. 8 on the one card that says so;
+    in five games only his bowling is known. Every page that asks where he bats, what he's there for or how often still says what the one card says."""
+    from ccstats import newfaces as NF
+    from ccstats import oppolook as OL
+    from ccstats import whatfor as WF
+    from ccstats.stats import Scope, named_eleven, player_tables
+    whole = CARD.read_text(encoding="utf-8")
+    files = [(CARD.name, whole.replace("16 May 2026", "1 May 2026").encode())]
+    files += [(f"rain{d}.txt", cut_short[1].replace("16 May 2026", f"{d} May 2026").encode()) for d in range(3, 8)]
+    c = Career.build("Rain", files)
+    k, g, m = "Kolkata Knight Riders", "Gujarat Titans", c.matches.sort_values("date")
+    ids, sec = list(m.match_id), m.section.iloc[0]
+    known = c.batting[(c.batting.match_id == ids[0]) & (c.batting.team == k)].set_index("player").position
+    bowled = sorted(c.batting[(c.batting.match_id == ids[1]) & (c.batting.team == k)].player)
+    assert len(ids) == 6 and 0 < len(bowled) < 11 and set(bowled) <= set(known.index)
+    rows = named_eleven(c, c.batting[c.batting.team == k])
+    assert set(rows.match_id) == {ids[0]}
+    t = WF.table(c).loc[sec]
+    assert {p: t.place[p] for p in bowled} == {p: known[p] for p in bowled}
+    met, them = OL.eleven(c, [(sec, ids)], k)
+    assert met.match_id == ids[0] and [p for _, p in them] == list(known.sort_values().index)
+    faces = NF.since(c, ids, g, k)
+    assert all(p["position"] != p["position"] for p in faces["new"] + faces["gone"] if p["player"] in bowled) if faces else True
+    # picked by a place in the order: only the match whose card says it (played: once, not six times)
+    who = bowled[0]
+    at = lambda *p: player_tables(c, Scope(sections=[sec], positions=list(p)))[0].set_index("player")      # noqa: E731
+    assert at(known[who]).matches[who] == 1 and who not in at(*[p for p in range(1, 12) if p != known[who]]).index
+    # and one seen only like that is there to bowl, with no place at all
+    only = Career.build("Rain", files[1:])
+    t = WF.table(only).loc[sec]
+    assert all(t.job[p] == "bowl" and t.place[p] != t.place[p] for p in bowled)
 
 
 def test_nobody_batted_first_or_chased_in_a_match_without_a_ball(nobody, one_side):

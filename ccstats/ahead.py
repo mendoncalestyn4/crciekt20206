@@ -171,6 +171,9 @@ def _games(career, section: str) -> pd.DataFrame:
     def make():
         ids = set(career.matches.match_id[career.matches.section == section])
         b = career.batting[career.batting.match_id.isin(ids)]
+        from .stats import in_named_eleven
+        named = in_named_eleven(career, b)            # (a side that never batted: its bowlers played, and nobody knows their places)
+        b = b if named is None else b.assign(position=b.position.where(named))
         d = b.assign(did=b.did_bat.astype(bool), o=b.out.astype(bool), big=b.runs >= 100).groupby(["match_id", "team", "player"]).agg(
             place=("position", "median"), runs=("runs", "sum"), bat=("did", "sum"), outs=("o", "sum"), hundreds=("big", "sum")).reset_index()
         w = career.bowling[career.bowling.match_id.isin(ids) & (career.bowling.balls > 0)]

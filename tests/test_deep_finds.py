@@ -135,11 +135,11 @@ def test_the_fight_card_knows_which_player_is_yours(two):
 
 def test_the_holders_of_a_teams_record_have_their_logo(two):
     ids = list(two.matches.match_id[two.matches.section == "ODIs"])
-    d = LP._timeline(two, ids, "", ["ODIs"], "", ["India"])
+    d = LP._timeline(two, ids, "", ["ODIs"], "", ["India"], two.matches.date.max())
     sides = set(two.matches.home) | set(two.matches.away)
     seen = set()
     for name in d["names"]:
-        t = LP._timeline(two, ids, name, ["ODIs"], "", ["India"])["table"]
+        t = LP._timeline(two, ids, name, ["ODIs"], "", ["India"], two.matches.date.max())["table"]
         team = all(r[1] in sides for r in t["rows"])
         assert ("Team" in t["cols"]) == (not team) and (1 in t["badges"]) == team and all(len(r) == len(t["cols"]) for r in t["rows"]), name
         seen.add(team)

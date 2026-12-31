@@ -13,7 +13,7 @@ import numpy as np
 import pandas as pd
 
 from .bygroup import Grouped, beside_match, got_out, of_matches, of_player, rows_of
-from .stats import begun_in, win_pct
+from .stats import begun_in, named_eleven, win_pct
 
 _UNDECIDED = {"draw": "drawn", "tie": "tied"}
 MATCH_COLS = ["match_id", "date", "season", "section", "format", "home", "away", "winner", "result_type", "neutral",
@@ -476,7 +476,8 @@ def _role_labels(career, ids, kind: str, min_matches: int = 3) -> pd.DataFrame:
     bowl = career.bowling[career.bowling.match_id.isin(ids)]
     batted = bat[bat.did_bat]
     of, bt, bw = Grouped(bat, "player"), Grouped(batted, "player"), Grouped(bowl[bowl.balls > 0], "player")
-    matches, pos = pd.Series(of.nunique("match_id"), of.keys), pd.Series(of.median("position"), of.keys)      # (where they're listed, batting or not)
+    matches, listed = pd.Series(of.nunique("match_id"), of.keys), Grouped(named_eleven(career, bat), "player")
+    pos = pd.Series(listed.median("position"), listed.keys)      # (where they're listed, batting or not; one who only bowled, before a side that never batted, comes last)
     b = pd.DataFrame(dict(inns=bt.size(), runs=bt.sum("runs"), balls=bt.sum("balls"), outs=bt.sum("out"), bdry=bt.sum("fours"), six=bt.sum("sixes")), bt.keys)
     b["bdry_runs"] = 4 * b.bdry + 6 * b.six
     w = pd.DataFrame(dict(spells=bw.size(), balls=bw.sum("balls"), runs=bw.sum("runs"), wkts=bw.sum("wickets")), bw.keys)

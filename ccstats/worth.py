@@ -38,7 +38,7 @@ import pandas as pd
 from . import coded as CO
 from .analysis import BOWLER_BALLS
 from .batorball import COST
-from .stats import KIND
+from .stats import in_named_eleven, KIND, named_eleven
 
 SETTLE = {"multi": dict(outs=25, balls=500, wkts=50, bowled=600), "one": dict(outs=25, balls=500, wkts=25, bowled=600),
           "t20": dict(outs=20, balls=400, wkts=20, bowled=500)}
@@ -113,7 +113,10 @@ def _totals(career) -> dict:
             return np.bincount(c.sec[each // P] * P + each % P, minlength=N)
         games, spells = matches(m, pl), matches(wm, wp)
         # where they bat now: the middle one of their last innings there, in the order of play
+        named = in_named_eleven(career, a)
+        told = np.ones(len(key), dtype=bool) if named is None else named[in_]          # (one who only bowled, in a match given up before their side batted, has no place in it)
         order = np.lexsort((a.innings_no.to_numpy()[in_], c.when[m], key))
+        order = order[told[order]]
         k = key[order]
         end = np.append(np.flatnonzero(np.diff(k)), len(k) - 1) if len(k) else np.empty(0, dtype="int64")
         last = np.repeat(end, np.diff(np.concatenate([[-1], end]))) - np.arange(len(k)) < RECENT
@@ -529,7 +532,6 @@ def xis(career, section: str, team: str, last: int = RECENT) -> list[list[str]]:
     (25 December: after a washed-out match a side's last eleven was nobody at all, and its chance in the next one fell by a third)."""
     from .bygroup import rows_of
     from .records import by_played
-    from .stats import named_eleven
     m = career.matches[(career.matches.section == section) & ((career.matches.home == team) | (career.matches.away == team))]
     ids = list(by_played(career, m.sort_values(["date", "match_id"])).match_id)
     n = last
@@ -648,13 +650,13 @@ def _before(career, section: str) -> dict:
     b = a[a.did_bat].groupby(["t", "player"]).agg(r=("runs", "sum"), b=("balls", "sum"), o=("out", "sum"))
     w = career.bowling[career.bowling.match_id.isin(at) & (career.bowling.balls > 0)]
     w = w.assign(t=w.match_id.map(at)).groupby(["t", "player"]).agg(wr=("runs", "sum"), wb=("balls", "sum"), ww=("wickets", "sum"))
-    x = a.sort_values(["t", "innings_no", "position"]).drop_duplicates(["t", "team", "player"])[["t", "team", "player", "position"]]
+    x = a.sort_values(["t", "innings_no", "position"]).drop_duplicates(["t", "team", "player"])[["t", "team", "player", "position", "match_id"]]
     x = x.join(b, on=["t", "player"]).join(w, on=["t", "player"])
     cols = ["r", "b", "o", "wr", "wb", "ww"]
     x[cols] = x[cols].astype(float).fillna(0)
     x = x.sort_values(["player", "t"], kind="stable")
     x[["R", "B", "O", "WR", "WB", "WW"]] = (x.groupby("player")[cols].cumsum() - x[cols]).to_numpy()
-    x = x.sort_values(["t", "team", "position"], kind="stable")
+    x = named_eleven(career, x).sort_values(["t", "team", "position"], kind="stable")          # (a side known only by its bowlers has no eleven to be strong or weak)
     x["slot"] = x.groupby(["t", "team"]).cumcount() + 1
     x = x[x.slot <= 11].copy()
     s, wl, sl = x.slot.map, u["regular"], u["slot"]

@@ -1254,11 +1254,13 @@ def test_the_layout_rules_catch_real_faults(browser):
             <div class="t" style="height: 90px"><span class="tl">To this</span><div style="height: 70px; background: red"></div></div></div>
             <div class="t" style="margin-top: 20px"><span class="tl">Too wide</span><div style="width: 300px"><table style="width: 500px"><tbody><tr><td>one of two side by side</td></tr></tbody></table></div>
                 <table style="width: 700px"><tbody><tr><td><span class="evn" style="display: inline-grid"><b>G Clarke</b> &amp; <b>N Charles</b></span></td></tr>
-                <tr><td><span class="evn" style="display: inline-grid"><span><b>Y Jaiswal</b> &amp; <b>S Gill</b></span></span></td></tr></tbody></table></div></div>""")
+                <tr><td><span class="evn" style="display: inline-grid"><span><b>Y Jaiswal</b> &amp; <b>S Gill</b></span></span></td></tr></tbody></table>
+                <div style="display: grid; grid-template-columns: 1fr 1fr 1fr; align-items: center"><p class="bx" style="border: 1px solid; padding: 20px">in trouble</p><p class="bx" style="border: 1px solid; padding: 20px">level</p>
+                    <p class="bx" style="border: 1px solid; padding: 17px 20px">on top</p></div></div></div>""")
         got = pg.evaluate(f"(\n{LAYOUT}\n)()")
         kinds = [x.split(":")[0] for x in got]
-        assert set(kinds) == {"big", "foot", "head", "lap", "odd", "over", "room", "row", "small", "split", "stack", "touch"}, got
-        assert kinds.count("over") == 1 and kinds.count("stack") == 1 and any(x.startswith("stack: Too wide: G Clarke") for x in got), got
+        assert set(kinds) == {"big", "even", "foot", "head", "lap", "odd", "over", "room", "row", "small", "split", "stack", "touch"}, got
+        assert kinds.count("even") == kinds.count("over") == 1 and kinds.count("stack") == 1 and any(x.startswith("stack: Too wide: G Clarke") for x in got), got
         assert kinds.count("foot") == 1 and any(x.startswith("foot: Short one") for x in got) and kinds.count("big") == 2 and kinds.count("odd") == 1, got
         assert not any("Fine here" in x for x in got) and any("Stuck and To this" in x for x in got if x.startswith("touch")), got
     finally:

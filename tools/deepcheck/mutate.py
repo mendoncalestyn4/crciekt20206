@@ -201,10 +201,11 @@ def worker(no: int, todo, done, cover: dict, most: float) -> None:
     import pandas  # noqa: F401
     import pytest  # noqa: F401
     home = tempfile.mkdtemp(prefix=f"mut{no}-")
-    for x in ("ccstats", "server", "tests", "tools", "desktop", "web/dist", "logos", "design", "requirements.txt"):
+    for x in ("ccstats", "server", "tests", "tools", "desktop", "web/dist", "web/src", "logos", "design", "requirements.txt"):
         a, b = ROOT / x, Path(home) / x
         b.parent.mkdir(parents=True, exist_ok=True)
         shutil.copytree(a, b, ignore=shutil.ignore_patterns("__pycache__")) if a.is_dir() else shutil.copy(a, b) if a.exists() else None
+    clean, red = set(), set()       # (tests that pass on the code as it is, and those that don't: one that's red anyway catches nothing. On 31 December one was, and "caught" all 1,228)
     names, took = cover["tests"], [t if 0 < t < 1000 else 20 for t in cover["took"]]        # (a test that turns the clock forward says nonsense)
     while True:
         m = todo.get()
@@ -231,7 +232,17 @@ def worker(no: int, todo, done, cover: dict, most: float) -> None:
                     if not part or spent > most * 1.5:
                         break
                     need = sum(took[t] for t in part)
-                res, by = attempt(home, [names[t] for t in part], need * 5 + 90)
+                res, by = attempt(home, [names[t] for t in part] + [x for r in sorted(red) for x in ("--deselect", r)], need * 5 + 90)
+                while res == "found" and "::" in by and by not in clean:
+                    f.write_bytes(raw)
+                    if attempt(home, [by], 900)[0] == "not found":
+                        clean.add(by)
+                    else:
+                        red.add(by)
+                        print("RED WITHOUT ANY MISTAKE, left out:", by, flush=True)
+                    f.write_bytes(raw[: m["a"]] + m["now"].encode() + raw[m["b"]:])
+                    if by in red:
+                        res, by = attempt(home, [names[t] for t in part] + [x for r in sorted(red) for x in ("--deselect", r)], need * 5 + 90)
                 ran += len(part)
                 spent += need
                 i += size

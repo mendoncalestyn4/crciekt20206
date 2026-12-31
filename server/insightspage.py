@@ -322,10 +322,9 @@ def _aim(career, sec, team, mine) -> dict:
         out["aim"]["note"] = (
             f"Batting first against each side: the total for an even game (wins half the time) and for a 70% chance (wins "
             f"seven times in ten), the same sums as Opponent preview. Mat: {poss(team)} games against them here. Rests on "
-            f"{num(a['games'])} finished games in {sec}; "
+            f"{counted(a['games'], 'finished game')} in {sec}; "
             + (f"sides batting first against {team} make {_runs(a['my_bowling'])} the usual ({_n(a['my_bowling_n'], 'game')})." if a["my_bowling_n"] else f"nobody has batted first against {team} here yet.")
-            + f" Judged from all the others, it would have called {a['right']:.0f}% of "
-            f"them right (going by the total alone: {a['right_alone']:.0f}%). Playing at home is worth "
+            + f" {AIM.right_so_far(a, sec)} Playing at home is worth "
             + (f"about {_n(round(home), 'run')} here" if round(home) >= 1 else
                f"about {_n(round(-home), 'run')} less than playing away here" if round(home) <= -1 else "almost nothing here")
             + (", so the numbers are the same at home, away and on neutral grounds" if same else "")

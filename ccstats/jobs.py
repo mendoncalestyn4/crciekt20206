@@ -9,6 +9,8 @@ from __future__ import annotations
 
 import pandas as pd
 
+from .stats import named_eleven
+
 BATTING = [("Openers", (1, 2)), ("No. 3", (3,)), ("Nos. 4–5", (4, 5)), ("Nos. 6–7", (6, 7)), ("The tail", (8, 9, 10, 11))]
 BOWLING = [("New ball", (1, 2)), ("First change", (3, 4)), ("The rest", (5, 6, 7, 8, 9, 10, 11))]
 JOBS = [n for n, _ in BATTING] + [n for n, _ in BOWLING]
@@ -39,7 +41,7 @@ def holders(career, ids, team: str) -> pd.DataFrame:
     """Who did each job for `team` in each of these matches, in its first innings with bat and ball: match_id, job,
     player (the order as named, those who didn't get to bat too)."""
     ids = set(ids)
-    b = career.batting[career.batting.match_id.isin(ids) & (career.batting.team == team)]
+    b = named_eleven(career, career.batting[career.batting.match_id.isin(ids) & (career.batting.team == team)])
     b = b[b.innings_no == b.groupby("match_id").innings_no.transform("min")]
     w = career.bowling[career.bowling.match_id.isin(ids) & (career.bowling.team == team)]
     w = w[w.innings_no == w.groupby("match_id").innings_no.transform("min")]

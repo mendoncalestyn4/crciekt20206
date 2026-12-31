@@ -31,6 +31,19 @@ STOP = {"the", "a", "an", "of", "in", "on", "and", "or", "to", "for", "by", "wit
         "that", "be", "as", "from", "their", "your", "you", "they", "each", "every", "one", "all", "what", "who", "how"}
 
 
+# lines the new charts say in other words: what to look for instead (31 December: eight old lines weren't found, and each was still there)
+NOW_SAID = {
+    "wins against expected wins": "how many it should have won",
+    "rate awards as a share of the matches they played": "who wins matches on their own most often",
+    "against the stronger half no band": "against the stronger half of the sides",
+    "nobody with 5+ innings in both periods improved": "breakout",
+    "in wins defeats and draws": "average in defeats",
+    "milestones how many innings it took and the rank": "how many innings it took",
+    "discipline extras given away per match": "free runs",
+    "every opponent favourite and bogey team": "every opponent",
+}
+
+
 def norm(t: str) -> str:
     t = re.sub(r"\*\*|__|`", "", t).lower()
     t = t.replace("’", "'").replace("–", "-").replace("—", "-")
@@ -117,7 +130,7 @@ def text_of(pg) -> str:
 
 def found(item: dict, pages: dict[str, str]) -> str:
     """The page an inventory line is found on ("" when it isn't): the same words, or every one of its words on a page."""
-    n = item["n"]
+    n = next((new for old, new in NOW_SAID.items() if item["n"].startswith(old)), item["n"])
     words = {w for w in n.split() if w not in STOP and len(w) > 2}
     for path, t in pages.items():
         if n in t:

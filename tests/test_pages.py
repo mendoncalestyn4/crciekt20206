@@ -868,7 +868,7 @@ def test_team_record_carry_usual_and_the_score_to_aim_are_the_engines(every):
                 assert v["line"] == f"{x['even']} for an even game · {x['seventy']} for a 70% chance"
                 assert (v["meetings"] is None) == (not x["meetings"])
         if kind == "limited":
-            assert f"{e['games']} finished games" in a["rests"] and f"{e['right']:.0f}%" in a["sure"]
+            assert f"{e['games']} finished game" in a["rests"] and (f"{e['right']:.0f}%" if e["games"] >= 10 else "too early to say") in a["sure"]
             assert bool(a.get("few")) == e["venues"]["home"]["few"]
 
 

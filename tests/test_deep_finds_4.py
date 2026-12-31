@@ -636,3 +636,29 @@ def test_two_finals_in_a_season_name_no_champion():
     assert CUPL.two_finals(c.matches) and not CUPL.two_finals(c.matches[c.matches.date < "2028-02-01"])
     import inspect
     assert inspect.getsource(CP).count("CUPL.two_finals(") == 2            # the race and the road both ask it
+
+
+def test_how_often_it_was_right_is_said_from_ten_games_on():
+    """Find 498: "it would have called 100% of the 1 finished games in T20 Blast right"."""
+    from ccstats import aim as A
+    a = dict(games=1, right=100.0, right_alone=0.0)
+    assert A.right_so_far(a, "T20 Blast") == "Only 1 finished game in T20 Blast so far: too early to say how often this comes true."
+    assert "%" not in A.right_so_far(dict(a, games=9), "T20 Blast")
+    assert A.right_so_far(dict(games=1204, right=71.4, right_alone=66.6), "The Hundred") == (
+        "Judged from all the others, it would have called 71% of the 1,204 finished games in The Hundred right (going by the total alone: 67%).")
+
+
+def test_a_record_stands_till_today():
+    """Find 499: a Test total set in June 2027 "has stood for 0 days" in a career that had got to December 2028 (it was counted to the last Test, not to today)."""
+    from fakecareer import Book
+    from server import leaderspage as LP
+    b = Book()
+    for mid, day, sec, fmt, runs in (("t1", "2027-03-05", "Tests", "Test", 200), ("t2", "2027-06-16", "Tests", "Test", 300), ("o1", "2028-12-20", "ODIs", "ODI", 150)):
+        b.match(mid, day, "India", "Zimbabwe", section=sec, fmt=fmt, winner="India")
+        b.inns(mid, 1, "India", "Zimbabwe", [("A One", runs, 200, False), ("B Two", 0, 1, False)])
+        b.inns(mid, 2, "Zimbabwe", "India", [("C Three", 50, 100, True)])
+    c = b.career()
+    said = lambda **q: LP.records_page(c, {"section": "Tests", "record": "Highest team totals", **q}, [], [])["timeline"]["throne"]      # noqa: E731
+    assert said()["reigns"][-1]["long"] == "18 months" == said(season="")["reigns"][-1]["long"] and said()["reigns"][0]["days"] == 103
+    assert said()["tell"].endswith("300/0 by India has stood for 18 months, longer than any before it. India set it twice.")
+    assert said(season="2027")["reigns"][-1]["days"] <= 1          # (one season that's over: till its last match)

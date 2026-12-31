@@ -430,6 +430,7 @@ def _player_tables(career, scope: Scope, by_team: bool, ids) -> tuple:
 
     bat = _rows(career.batting[career.batting.match_id.isin(ids)], scope, matches)
     if scope.positions:  # innings at these positions only; the baseline is then the average batter there too
+        bat = named_eleven(career, bat)     # (a side known only by its bowlers: nobody knows where they'd have batted)
         bat = bat[bat.position.isin(scope.positions)]
     if scope.how_out:  # innings that ended this way only (the baseline too)
         bat = bat[bat.how_out.isin(scope.how_out)]
@@ -985,16 +986,32 @@ _NAMED: dict = {}
 
 def named_eleven(career, rows: pd.DataFrame) -> pd.DataFrame:
     """The batting lines (`match_id`, `team`) of sides whose card names their eleven. A side that never batted has no innings on the card at all when the match was given up after the other's: only
-    its bowlers are known (ccstats/loader.py gives them lines at the foot of the order), and they aren't its eleven: whatever asks who played last time takes the match before (31 December: a side's
-    "last eleven" was six bowlers, and the five who hadn't bowled had all been "left out")."""
+    its bowlers are known (ccstats/loader.py gives them lines at the foot of the order, so that they played), and they aren't its eleven, nor are those their places: whatever asks who played last
+    time or where somebody bats takes the matches the card tells it of (31 December: a side's "last eleven" was six bowlers, the five who hadn't bowled had all been "left out", and an opener who
+    had bowled in two such matches "batted at 7")."""
+    ok = in_named_eleven(career, rows)
+    return rows if ok is None else rows[ok]
+
+
+def in_named_eleven(career, rows: pd.DataFrame) -> np.ndarray | None:
+    """`named_eleven` as a yes/no for each row; None when every row is of a side the card names (nearly always)."""
     i = career.innings
     kept = _NAMED.get(id(i))
     if kept is None or kept[0]() is not i:
         for k in [k for k, v in list(_NAMED.items()) if v[0]() is None]:
             _NAMED.pop(k, None)
-        kept = _NAMED[id(i)] = (weakref.ref(i), frozenset(zip(i.match_id.tolist(), i.team.tolist())))
-    ok = [x in kept[1] for x in zip(rows.match_id.tolist(), rows.team.tolist())]
-    return rows if all(ok) else rows[np.array(ok, dtype=bool)]
+        b = career.batting[["match_id", "team"]].drop_duplicates()
+        there = set(zip(i.match_id.tolist(), i.team.tolist()))
+        kept = _NAMED[id(i)] = (weakref.ref(i), frozenset(x for x in zip(b.match_id.tolist(), b.team.tolist()) if x not in there))
+    if not kept[1]:
+        return None
+    maybe = rows.match_id.isin({m for m, _ in kept[1]}).to_numpy()
+    if not maybe.any():
+        return None
+    at = np.flatnonzero(maybe)
+    ok = np.ones(len(rows), dtype=bool)
+    ok[at] = [x not in kept[1] for x in zip(rows.match_id.iloc[at].tolist(), rows.team.iloc[at].tolist())]
+    return None if ok.all() else ok
 
 
 def a_day(text):

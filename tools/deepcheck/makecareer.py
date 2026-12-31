@@ -954,8 +954,8 @@ def given_up(folder: Path, every: int) -> int:
         for line in two.splitlines()[2:]:
             if line.startswith("-----"):
                 break
-            if got := re.match(r"^(\S+(?: \S+)*)", line):
-                names.append(got[1])
+            if name := line[:16].strip():             # (the name's own column: "C ten Doeschate run out" has one space between the two)
+                names.append(name)
         if len(names) < 11:
             continue
         n += 1

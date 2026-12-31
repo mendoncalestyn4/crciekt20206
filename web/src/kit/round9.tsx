@@ -268,7 +268,7 @@ const LEVEL: Record<string, string> = { dangerous: "bad", useful: "warm", "about
 export function NewFaces({ f, opp }: { f: NewFacesT; opp: string }) {
   const list = (rows: NewFacesT["new"], gone: boolean) => rows.map((p) => (
     <div className={`nf${gone ? " gone" : ""}`} key={p.player}><span className="cell"><Logo team={opp} size={30} /><PName p={p.player} px={20} /></span>
-      <span className="how">{gone ? `played ${p.games} of ${p.of} v you` : `in ${p.of === 1 ? "their last match" : `${p.games} of their last ${p.of}`}, bats no. ${p.position}`}; {p.did}</span>
+      <span className="how">{gone ? `played ${p.games} of ${p.of} v you` : `in ${p.of === 1 ? "their last match" : `${p.games} of their last ${p.of}`}${p.position == null ? "" : `, bats no. ${p.position}`}`}; {p.did}</span>
       {!gone && <span className={`tag ${LEVEL[p.verdict] ?? ""}`}>{cap(p.verdict)}</span>}</div>));
   return (<>
     <div className="plain"><b><T>{f.line}</T></b> <MatchLink id={f.last_id} className="lk">Open that match →</MatchLink></div>

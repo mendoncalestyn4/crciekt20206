@@ -10,7 +10,7 @@ from __future__ import annotations
 import numpy as np
 import pandas as pd
 
-from .stats import KIND
+from .stats import KIND, named_eleven
 
 NOW_GAMES = 5        # their latest games since you last met that say who's in the side now
 FEW = 5              # innings (or spells) under which a new face's figures are "early days"
@@ -43,9 +43,9 @@ def since(career, ids, me: str, opp: str) -> dict | None:
     old_, new_ = set(old_side.player), set(side.player)
     out["stayed"] = len(old_ & new_)
     used = side.groupby("player").match_id.nunique()
-    pos = side.groupby("player").position.median()
+    pos = named_eleven(career, side.assign(team=opp)).groupby("player").position.median().reindex(used.index)
     was = old_side.groupby("player").match_id.nunique()
-    was_pos = old_side.groupby("player").position.median()
+    was_pos = named_eleven(career, old_side.assign(team=opp)).groupby("player").position.median().reindex(was.index)
     here = set(m.match_id)
     figures = _figures(career, here, opp, (new_ - old_) | (old_ - new_))
     for p in sorted(new_ - old_, key=lambda p: (-used[p], pos[p], p)):

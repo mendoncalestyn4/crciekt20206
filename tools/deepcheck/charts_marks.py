@@ -114,7 +114,7 @@ def by_match(t, m) -> dict:
         ball = ((z["worth"] or z["wickets"]) + z["stands"] + kept) * per_wkt * whole
         lift = won if m.winner == team else 1.0
         out[team, p] = dict(z, bat=bat * lift if bat > 0 else plain_bat, bowl=ball * lift if ball > 0 else ball, plain=plain_bat + plain_ball, pb=plain_bat, pw=plain_ball, own=own[team], took=took[team], m=m,
-                            pos=min((b.pos for x in m.listed if x.team == team for b in x.bat if b.player == p), default=None))
+                            pos=min((b.pos for x in m.card if x.team == team for b in x.bat if b.player == p), default=None))
     return out
 
 

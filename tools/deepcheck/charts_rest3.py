@@ -13,7 +13,7 @@ from charts_close import rated, table_at
 from charts_leaders import mine as on_page
 from charts_rest2 import by_day, day, num
 from charts_teamtabs import told, won
-from truth import award, together
+from truth import award, played_by, together
 
 
 def body_of(look, got, name: str):
@@ -34,7 +34,7 @@ def then_now(look, got):
         bats, balls, games = defaultdict(int), defaultdict(int), defaultdict(set)
         f, a, big, best = [0, 0], [0, 0], [0, 0, 0], []
         for m in ms:
-            for p in m.played_by(team):
+            for p in played_by(m).get(team, ()):
                 games[p].add(m.id)
             for i in m.inns:
                 v = f if i.team == team else a

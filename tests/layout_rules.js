@@ -15,6 +15,7 @@
 //   stack - names and the words between them on a line each ("G Clarke / & / N Charles") where there's room for them on one
 //   lap   - two of the page's tiles lying over each other (the tiles are placed by web/src/bricks.ts)
 //   thin  - words squeezed into a column of six lines or more with under 13 letters on each (the wrapped poster's game of the season, 30 December: over the number beside it)
+//   even  - boxes of one kind side by side, one a little shorter than the next ("on top" 4px shorter than "in trouble" and "about level", 31 December)
 //   close - words right under a chart's key, less than 6px of air between them (Season by season, 30 December: 3px)
 () => {
   const out = [], zoom = parseFloat(getComputedStyle(document.documentElement).zoom || "1") || 1;
@@ -107,6 +108,17 @@
     if (el.childElementCount || !el.textContent.trim() || el.closest("svg, table, select, .savepic") || !shown(el)) continue;
     const g = document.createRange(); g.selectNodeContents(el); const lines = new Set([...g.getClientRects()].filter((r) => r.width > 0).map((r) => Math.round(r.top))).size;
     if (lines > 5 && el.textContent.trim().length / lines < 13) out.push(`thin: ${title(el)}: "${el.textContent.trim().slice(0, 40)}" on ${lines} lines`);
+  }
+  const framed = (el) => { const c = getComputedStyle(el); return parseFloat(c.borderTopWidth) > 0 && parseFloat(c.borderBottomWidth) > 0 && parseFloat(c.borderLeftWidth) > 0 || c.backgroundColor !== "rgba(0, 0, 0, 0)"; };
+  for (const el of document.querySelectorAll(".t *")) {
+    if (el.childElementCount < 2 || el.closest("svg, table, select, .savepic") || !/grid|flex/.test(getComputedStyle(el).display) || !shown(el)) continue;
+    // (a bar's height is its number: only boxes with words in them, whose height nobody has set)
+    const kids = [...el.children].filter((k) => k.className && !k.style.height && !k.matches("button, a.pill, .tag, img") && k.textContent.trim() && shown(k) && framed(k)).map((k) => [k.classList[0], k.getBoundingClientRect(), k]);
+    for (let i = 1; i < kids.length; i++) {
+      const [a, p] = kids[i - 1], [b, q, k] = kids[i], off = Math.abs(p.height - q.height) / zoom;
+      // (one with a frame of its own stands out on purpose: the danger zone)
+      if (a === b && getComputedStyle(k).borderTopWidth === getComputedStyle(kids[i - 1][2]).borderTopWidth && q.left >= p.right - 1 && Math.abs(p.top - q.top) < 14 * zoom && Math.min(p.height, q.height) / zoom > 40 && off > 1.5 && off < 24) { out.push(`even: ${title(k)}: "${k.textContent.trim().slice(0, 40)}" ${Math.round(off)}px ${q.height < p.height ? "shorter" : "taller"} than the one before it`); break; }
+    }
   }
   return out;
 }

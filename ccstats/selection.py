@@ -13,7 +13,7 @@ from __future__ import annotations
 import pandas as pd
 
 from .bygroup import rows_of
-from .stats import KIND, named_eleven, often, on_usual
+from .stats import KIND, in_named_eleven, named_eleven, often, on_usual
 
 GOOD_RUNS = {"multi": 50, "one": 50, "t20": 40}
 GOOD_WKTS = {"multi": 5, "one": 4, "t20": 4}
@@ -115,10 +115,13 @@ def _recalls(career) -> pd.DataFrame:
                                                                    o=lambda d: d.match_id.map(pos))
     # the side's own games in each competition, numbered in the order played
     games = xi[["team", "section", "match_id", "o"]].drop_duplicates(["team", "match_id"]).sort_values("o", kind="stable")
-    games["n"] = games.groupby(["team", "section"]).cumcount()
-    xi = xi.merge(games[["team", "match_id", "n"]], on=["team", "match_id"]).sort_values(["team", "section", "player", "n"])
+    # (a match whose card names only the side's bowlers, given up before it batted, says who played for some and nothing of the others: nobody missed it)
+    full = in_named_eleven(career, games)
+    games["named"] = 1 if full is None else full.astype(int)
+    games["n"] = games.groupby(["team", "section"]).named.cumsum()
+    xi = xi.merge(games[["team", "match_id", "n", "named"]], on=["team", "match_id"]).sort_values(["team", "section", "player", "o"])
     g = xi.groupby(["team", "section", "player"])
-    xi["missed"] = (xi.n - g.n.shift(1) - 1).fillna(-1).astype(int)
+    xi["missed"] = (xi.n - xi.named - g.n.shift(1)).fillna(-1).astype(int)
     xi["k"] = g.cumcount()
     back = xi[xi.missed >= RECALL_GAP]
     if back.empty:

@@ -292,6 +292,8 @@ def c33(look, got):
             else:
                 # (one exactly half way between two whole ones is right as either)
                 n_ = float(txt.rstrip("%").replace("−", "-").replace(",", "")) if re.match(r"[+−]?[\d,]+%$", txt) else None
+                if t_ := re.match(r"([\d,.]+)×$", txt):                      # (from two and a half times the usual on)
+                    n_ = v[q][2] if abs(float(t_[1].replace(",", "")) - 1 - v[q][2] / 100) <= 0.05 + 1e-6 and round(v[q][2]) >= 150 else None
                 look.eq(f"{k} {q}", txt if n_ is None or abs(n_ - v[q][2]) > 0.5 + 1e-6 else "as counted", "as counted" if n_ is not None else round(v[q][2]))
     look.eq("score", d["score"], [mine_won, a, lvl])
     for f in d["formats"]:

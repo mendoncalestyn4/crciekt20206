@@ -110,3 +110,5 @@ Each time the frozen copy (tests/frozen/fixtures.json.gz) is saved again, the re
 - 30 December 2026 (the 20-season career): finds 476 to 478: regular bowlers set the bowlers' bar, Mat is the matches bowled in, runs a stand
 - 30 December 2026: finds 479 and 480: the biggest change of a career from enough players, one order of competitions
 - 30 December 2026 (the 20-season career): finds 479 and 480: the biggest change of a career from enough players, one order of competitions
+- 31 December 2026: Finds 497 to 500: places nobody was told, how often it was right from ten games on, a record stands till today, a match without a ball
+- 31 December 2026 (the 20-season career): Finds 497 to 500: places nobody was told, how often it was right from ten games on, a record stands till today, a match without a ball

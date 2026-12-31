@@ -51,10 +51,10 @@ def _ways(ms, team):
 def _eleven(ms, team, t):
     from charts_ahead import theirs
     now = theirs(t, ms, team)                                # (whoever is with another side since is nobody to plan for)
-    mine = [m for m in ms if any(i.team == team and i.bat for i in m.inns) and not m.no_ball()]          # (nobody played in one abandoned without a ball)
+    mine = [m for m in ms if any(i.team == team and i.bat for i in m.card) and not m.no_ball()]          # (nobody played in one abandoned without a ball)
     m = max(mine, key=lambda q: (q.date, q.id))
     seen, order = set(), []
-    for i in m.inns:
+    for i in m.card:
         if i.team == team:
             for p in i.bat:
                 if p.pos <= 11 and p.player not in seen:

@@ -30,7 +30,7 @@
 
 /* 28G: three small boards for each competition */
 .sit { display: grid; grid-template-columns: max-content repeat(3, minmax(0, 1fr)); gap: 12px 12px; align-items: center; margin: 8px 0 12px; } .sit > b { text-align: center; font: 400 26px/1 'Bebas Neue'; letter-spacing: .03em; } .sit > b.bad { color: var(--loss-t); } .sit > b.good { color: var(--win-t); }
-.sit-n { font-size: 34px; padding-right: 10px; } .sit-b .bd-in { align-items: stretch; padding: 11px 15px 13px; gap: 6px; } .sit-h { display: flex; justify-content: space-between; gap: 10px; font: 500 max(var(--fmin), 14px)/1.2 Inter; color: var(--bd-s); }
+.sit-n { font-size: 34px; padding-right: 10px; } .sit > .sit-b { align-self: stretch; display: grid; } .sit-b .bd-in { align-items: stretch; padding: 11px 15px 13px; gap: 6px; } .sit-h { display: flex; justify-content: space-between; gap: 10px; font: 500 max(var(--fmin), 14px)/1.2 Inter; color: var(--bd-s); }
 .sit-v { display: flex; justify-content: space-between; align-items: center; gap: 10px; } .sit-v > span:last-child { display: grid; justify-items: end; gap: 6px; } .sit-v small { font: 600 max(var(--fmin), 14.5px)/1.2 Inter; color: #d8e1f3; } .sit-v .bd-none { padding: 8px 0; }
 
 /* ------------------------------------------------------------------ 22A: the ground */

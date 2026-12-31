@@ -10,7 +10,7 @@ import pandas as pd
 from .batterlook import beyond_chance
 from .deepbat import by_place
 from .keep import matches_of, on_career
-from .stats import begun_in
+from .stats import begun_in, named_eleven
 
 WAYS = ("caught", "bowled", "lbw", "run out", "stumped")
 STRAIGHT = ("bowled", "lbw")
@@ -72,7 +72,7 @@ def eleven(career, parts, team: str) -> tuple | None:
     """(the last match, its batting order [(place, player)]) of a side in these competitions: whoever is still theirs (with another side since: nobody you'll meet in it)."""
     from .stillplaying import theirs
     b = career.batting
-    b = b[b.match_id.isin({i for _, x in parts for i in x}) & (b.team == team) & b.position.between(1, 11)]
+    b = named_eleven(career, b[b.match_id.isin({i for _, x in parts for i in x}) & (b.team == team) & b.position.between(1, 11)])
     if b.empty:
         return None
     m = career.matches[career.matches.match_id.isin(set(b.match_id))].sort_values(["date", "match_id"], kind="stable").iloc[-1]

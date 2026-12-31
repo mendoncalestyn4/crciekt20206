@@ -965,7 +965,7 @@ def _match_rows(m, c, season, series_id_, stage, division, fixes) -> tuple:
     for k, (team_, opp, player) in enumerate(sorted(unbatted, key=lambda x: (unbatted[x], x[2]))):
         B.append(dict(
             match_id=m.match_id, innings_no=len(m.innings) + 1, team=team_, opposition=opp, player=player,
-            position=max(1, 11 - len(unbatted) + 1 + k), did_bat=False, runs=0, balls=0, fours=0, sixes=0, out=False,
+            position=_no_place(k, len(unbatted)), did_bat=False, runs=0, balls=0, fours=0, sixes=0, out=False,
             how_out="dnb", dismissal="", bowler="", fielder="", fielder_resolved=False))
     return M, I, B, W, F, FOW, P, C, G
 
@@ -1059,6 +1059,12 @@ def build_tables(parsed: list[Match], fixes: Fixes) -> dict[str, pd.DataFrame]:
                 frames[name][col] = pd.to_numeric(frames[name][col], errors="coerce").astype(float)
     _one_row_per_key(frames)
     return frames
+
+
+def _no_place(k: int, n: int) -> int:
+    """The place written for the k-th of n players known only by their bowling (their side never batted): the foot of the order. It's no place of theirs: everything about where a player bats, or who a
+    side's last eleven were, leaves those rows out (stats.named_eleven); tests/test_recounted.py puts other numbers here and finds every page the same."""
+    return max(1, 11 - n + 1 + k)
 
 
 # The columns that aren't text, by type. With rows, pandas works these out itself; with no rows every column would be

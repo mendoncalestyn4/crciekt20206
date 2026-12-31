@@ -72,7 +72,7 @@ export const runs = (d: RecordsPage): ReactNode => gridNote("Each team's longest
   d.runs, extraOf(d.runs));
 
 export const timeline = (d: RecordsPage): ReactNode => d.timeline && chartNote(d.timeline,
-  <>The band is time, from the first time the record was set to the latest match; each colour is a reign, as long as the record stood. A reign too short for its words has a pin above it: the number is its line in the table
+  <>The band is time, from the first time the record was set to today, your career's latest day (a season that's over: to its last match); each colour is a reign, as long as the record stood. A reign too short for its words has a pin above it: the number is its line in the table
     underneath. The crown is on the record that stands. Your team's reigns are in gold; the other colours only tell neighbours apart. Equalling a record doesn't count as beating it.</>,
   d.timeline.shows ? <p>{String(d.timeline.shows)}</p> : null);
 

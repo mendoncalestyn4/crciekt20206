@@ -158,7 +158,7 @@ def _apart(r) -> str:
     return said if not less else "the totals are level" if less[1] == "0" else f"{r.loser} made {less[1][1:]} more"
 
 
-def _rain(r) -> str:
+def _rain(r, washed: bool = False) -> str:
     """Why a rain game looks odd, as the old site says it."""
     if not bool(r.rain):
         return ""
@@ -170,7 +170,7 @@ def _rain(r) -> str:
     else:
         why = "Shortened by rain: the sides didn't get their full overs."
     return (f"{why} Games like this aren't used for par scores, \"Is this total enough?\", lowest total defended or the "
-            "win chances of other games; the players' runs and wickets count as normal.")
+            "win chances of other games" + ("; not a ball was bowled, so nobody played in it." if washed else "; the players' runs and wickets count as normal."))
 
 
 def _win_chance(career, row, line, kind: str, inns=None, bat=None, bowl=None) -> dict | None:
@@ -390,7 +390,7 @@ def page(career, match_id: str, mine: list[str], notes: dict) -> dict:
         date=row.date, section=row.section, event=row.event, stage=row.stage or "", home=row.home, away=row.away,
         home_score=SG.score_of(career, match_id, row.home), away_score=SG.score_of(career, match_id, row.away),
         result=row.result + (f" (super over: {row.super_over})" if row.super_over else ""),
-        player_of_match=row.player_of_match or "", rain=_rain(row), source=row.source, lead=_lead(career, row, kind),
+        player_of_match=row.player_of_match or "", rain=_rain(row, top_bat.empty and top_bowl.empty), source=row.source, lead=_lead(career, row, kind),
         checked=checked(career, match_id),
         corrected=list(career.corrections[career.corrections.match_id == match_id].correction)
         if hasattr(career, "corrections") else [],

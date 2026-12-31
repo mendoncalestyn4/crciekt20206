@@ -1098,7 +1098,7 @@ export type HandbookT = { matches: number; kind: string; proved: number; waiting
 export type MapPlace = Tally & { place: string; town: string; lat: number | null; lon: number | null; pct: number | null; own: boolean;
   games: { id: string; date: string; opp: string; outcome: Outcome; result: string; section: string }[] };
 export type WhereMapT = Lines & { map: string; places: MapPlace[]; nowhere: MapPlace | null };
-type Face = { player: string; games: number; of: number; position: number; did: string; verdict: string; first: string };
+type Face = { player: string; games: number; of: number; /** null: the cards never say where they'd bat (their side didn't bat in any of those matches) */ position: number | null; did: string; verdict: string; first: string };
 export type NewFacesT = { line: string; last: string; last_id: string; new: Face[]; gone: Face[]; stayed: number; games: number; note?: string };
 type AfterSlump = { n: number; share: number; back: number; still: number; part: number };
 export type SlumpsT = Lines & { where: string; next: AfterSlump | null; patch: AfterSlump | null; /** what to do about it */ advice: string; none: string; line: string; slumps: GridT | null; patchs: GridT | null };

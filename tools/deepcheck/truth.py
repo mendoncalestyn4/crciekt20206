@@ -222,7 +222,7 @@ def read(home, name: str = "", career=None) -> Truth:
             for n in m.inns:
                 n.bat = []
         m.card = m.inns             # (every innings the card lists, for the match's own page; what is counted is the innings that began: one of 0/0 without a ball is nobody's)
-        m.listed = list(m.card)     # (and who played: a side with no innings on the card at all is known by its bowlers, who come after everybody else, the one with the most balls last)
+        m.listed = list(m.card)     # (and who played: a side with no innings on the card at all is known by its bowlers; where they'd have batted nobody knows: no `pos`)
         for team in [] if m.no_ball() else sorted(teams - {n.team for n in m.card}):
             bowled = Counter()
             for n in m.card:
@@ -230,8 +230,8 @@ def read(home, name: str = "", career=None) -> Truth:
                     bowled[w.player] += w.balls
             if bowled:
                 z = Inn()
-                z.match, z.no, z.nth, z.team, z.opp, z.runs, z.wkts, z.balls, z.all_out, z.declared, z.extras, z.parts, z.bowl, z.falls, z.last = m, 0, 0, team, next(iter(teams - {team}), ""), 0, 0, 0, False, False, 0, {}, [], [], False
-                z.bat = [Bat(player=p, pos=max(1, 12 - len(bowled) + k), how="", runs=0, balls=0, fours=0, sixes=0, batted=False, out=False, team=team, opp=z.opp, inn=z) for k, p in enumerate(sorted(bowled, key=lambda p: (bowled[p], p)))]
+                z.match, z.no, z.nth, z.team, z.opp, z.runs, z.wkts, z.balls, z.all_out, z.declared, z.extras, z.parts, z.bowl, z.falls, z.last = m, len(m.card) + 1, 0, team, next(iter(teams - {team}), ""), 0, 0, 0, False, False, 0, {}, [], [], False
+                z.bat = [Bat(player=p, pos=None, how="", runs=0, balls=0, fours=0, sixes=0, batted=False, out=False, team=team, opp=z.opp, inn=z) for p in (sorted(bowled, key=lambda p: (bowled[p], p)))]
                 m.listed.append(z)
         m.inns = [n for n in m.inns if n.balls or n.runs or n.wkts]
         out.append(m)

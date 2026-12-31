@@ -436,3 +436,12 @@ def aim_table(career, section: str, me: str, fits=None) -> dict:
                        few=bool(min(t["my_bowling_n"], t["their_batting_n"], t["games"]) < FEW))
         out["rows"].append(row)
     return out
+
+
+def right_so_far(a: dict, where: str) -> str:
+    """How often it would have been right, judged from all the other games: said from FEW games on ("100% of the 1 finished games" stood there: find 498, 31 December)."""
+    from .stats import counted
+    if a["games"] < FEW:
+        return f"Only {counted(a['games'], 'finished game')} in {where} so far: too early to say how often this comes true."
+    return (f"Judged from all the others, it would have called {a['right']:.0f}% of the {counted(a['games'], 'finished game')} in {where} right "
+            f"(going by the total alone: {a['right_alone']:.0f}%).")

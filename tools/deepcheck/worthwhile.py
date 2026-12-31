@@ -80,7 +80,8 @@ class Worth:
                 for b in x.bat:
                     p = out[b.player]
                     p.games.add(m.id)
-                    p.at.append(b.pos)
+                    if b.pos is not None:
+                        p.at.append(b.pos)
                     if b.batted:
                         p.r, p.b, p.o, p.inns = p.r + b.runs, p.b + b.balls, p.o + b.out, p.inns + 1
                 for w in x.bowl:
@@ -282,7 +283,7 @@ class Worth:
             did = defaultdict(lambda: [0] * 6)
             for team in m.teams:
                 xi, last = {}, {}
-                for x in m.inns:
+                for x in [] if m.no_ball() else m.card:
                     if x.team == team:
                         for b in x.bat:
                             xi.setdefault(b.player, b.pos)

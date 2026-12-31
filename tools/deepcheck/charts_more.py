@@ -459,9 +459,15 @@ def selection(look, got):
         if others:
             look.text(f"{sec} the others'", q[2], sum(others) / len(others), 1)
         for r in s["recalls"]:
-            at = next(k for k, (m, _) in enumerate(xis) if m.id == r["id"])
-            was = max((k for k in range(at) if r["player"] in xis[k][1]), default=-1)
-            look.eq(f"{sec} {r['player']} missed", r["missed"], at - was - 1)
+            n, was, said = 0, 0, None                    # (only matches whose card names the side's eleven can be missed; one that names its bowlers alone still says who of them was there)
+            for m in sorted((m for m in t.pick(section=sec, team=team) if not m.no_ball()), key=lambda m: (m.date, m.id)):
+                if m.id == r["id"]:
+                    said = n - was
+                    break
+                n += any(x.team == team and x.bat for x in m.card)
+                if any(b.player == r["player"] for x in m.listed if x.team == team for b in x.bat):
+                    was = n
+            look.eq(f"{sec} {r['player']} missed", r["missed"], said)
 
 
 @check("Planner: who goes through", "pages", "/api/planner")

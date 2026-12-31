@@ -29,7 +29,7 @@ import pandas as pd
 from .analysis import BOWLER_BALLS
 from .marks import CAP, MIN_REFERENCE, SETTLE, _mark, match_values, series_key
 from .records import by_played
-from .stats import KIND
+from .stats import KIND, named_eleven
 
 HALF_LIFE_DAYS = 365      # a series that ended a year ago counts half (answer 28)
 LASTS_DAYS = 700          # how long after a player's last match in a series it still counts, however many seasons have begun since: two years, less the few weeks by which a league's dates move
@@ -96,7 +96,7 @@ def _states(career, ids=None) -> pd.DataFrame:
     v = v[(v.balls > 0) | (v.runs > 0) | (v.outs > 0) | (v.balls_bowled > 0) | (v.dismissals > 0)]
     v = v.assign(reference=np.where(v.level == "International", v.format, v.section))
     bat = career.batting[career.batting.match_id.isin(v.match_id)]
-    pos = bat.groupby(["match_id", "team", "player"]).position.min()
+    pos = named_eleven(career, bat).groupby(["match_id", "team", "player"]).position.min()
     inns = bat[bat.did_bat].groupby(["match_id", "team", "player"]).size().rename("bat_inns")
     bowl = career.bowling[career.bowling.match_id.isin(v.match_id) & (career.bowling.balls > 0)]
     binns = bowl.groupby(["match_id", "team", "player"]).size().rename("bowl_inns")

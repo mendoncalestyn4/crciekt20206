@@ -110,8 +110,8 @@ def look(career, scope, disc: str, b, best: bool, mine: list[str], where: str, f
 
 # --------------------------------------------------------------------------- 47A · who held the throne
 def throne(steps: pd.DataFrame, end, mine: list[str]) -> dict:
-    """Each time the record stood, as a reign: who held it, with what, and for how long. `steps`: seasonal.record_timeline's of one record, `end` the
-    latest match."""
+    """Each time the record stood, as a reign: who held it, with what, and for how long. `steps`: seasonal.record_timeline's of one record, `end`: today (the career's
+    latest day), or a picked season's last."""
     days = [(s.until if pd.notna(s.until) else end) - s.date for s in steps.itertuples()]
     big = [str(s.value).split(" (", 1) for s in steps.itertuples()]                 # "846 (20 inns, 2036)": the figure, and what it came from
     reigns = [dict(n=int(s.step) + 1, holder=str(s.holder), team=str(s.team), value=v[0], more=f"({v[1]}" if len(v) > 1 else "", start=s.date, until=s.until if pd.notna(s.until) else None, days=max(int(d.days), 0), long=_long(max(int(d.days), 0)), id=s.match_id,

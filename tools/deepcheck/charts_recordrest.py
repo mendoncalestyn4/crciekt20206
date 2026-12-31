@@ -109,6 +109,12 @@ def under(look, got):
     t = got.get("timeline")
     if t and t.get("throne"):
         r = t["throne"]["reigns"]
+        # (a record stands till today, the career's latest day, whatever was played then; one of a season that's over, till its last match)
+        ms, newest = look.t.matches, max(look.t.matches, key=lambda m: (m.date, m.id))
+        picked = got.get("picked_seasons") or []
+        end = newest.date if not picked or str(newest.season) in picked else max(m.date for m in ms if m.section in got["ticked"] and str(m.season) in picked)
+        look.eq("the record stands till", str(t["throne"]["end"])[:10], str(end)[:10])
+        look.eq("the days it has stood", r[-1]["days"], max((end - look.t.by_id[r[-1]["id"]].date).days, 0))
         look.eq("the reigns' table", [x[:3] for x in t["table"]["rows"]], [[q["n"], q["holder"], f"{q['value']} {q['more']}".strip()] for q in r])
         look.eq("the reigns' table: when", [(x[-2], x[-1]) for x in t["table"]["rows"]], [(dm(q["start"]), dm(z["start"]) if z else "still stands") for q, z in zip(r, [*r[1:], None])])
         for x, q in zip(t["table"]["rows"], r):
@@ -153,12 +159,14 @@ def brings(t, sec: str) -> dict:
                             own[w.player][2] += w.wkts
             for p, (pos, runs, wk) in own.items():
                 if pos:
-                    games.append((side, p, m.season, at, median(pos), runs, wk))
+                    told = [x for x in pos if x is not None]              # (one known only by their bowling: they played, and nobody knows where they'd have batted)
+                    games.append((side, p, m.season, at, median(told) if told else None, runs, wk))
     out = {}
     if games:
         usual, first, last = defaultdict(list), {}, {}
         for g in games:
-            usual[round(g[4])].append(g[5:])
+            if g[4] is not None:
+                usual[round(g[4])].append(g[5:])
             if g[2] == cur:
                 first[g[0]], last[g[0]] = min(first.get(g[0], 10**9), g[3]), max(last.get(g[0], -1), g[3])
         now, past, all_ = defaultdict(list), defaultdict(list), defaultdict(list)
@@ -179,7 +187,8 @@ def brings(t, sec: str) -> dict:
         for (p, side), v in now.items():
             played = last[side] - first[side] + 1
             picked = (len(v) + 0.5) / (played + 1)
-            place, z = usual[round(median(g[4] for g in v))], past[p, side]
+            told = [g[4] for g in v if g[4] is not None]
+            place, z = usual[round(median(told))] if told else [], past[p, side]
             row = dict(app=len(v), played=played, picked=picked)
             for k, what in enumerate(("runs", "wickets")):
                 prior = (sum(g[5 + k] for g in z) + 8 * (sum(x[k] for x in place) / len(place) if place else 0)) / (len(z) + 8)

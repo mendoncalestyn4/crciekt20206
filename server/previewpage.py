@@ -393,12 +393,11 @@ def _aim(career, ids, me, opp) -> dict:
                            links=[x["id"] for x in meet]) if meet else None)
     home = a["home"]
     v = next(iter(a["venues"].values()))      # their batting and your bowling are the same wherever it is
-    out["rests"] = (f"Rests on {num(a['games'])} finished games in {a['section']}. "
+    out["rests"] = (f"Rests on {counted(a['games'], 'finished game')} in {a['section']}. "
                     + (f"{opp} batting first make {_runs(v['their_batting'])} the usual ({_n(v['their_batting_n'], 'game')}); " if v["their_batting_n"] else f"{opp} haven't batted first here yet; ")
                     + (f"sides batting first against {me} make {_runs(v['my_bowling'])} the usual ({_n(v['my_bowling_n'], 'game')})." if v["my_bowling_n"] else f"nobody has batted first against {me} here yet."))
     out["few"] = "Few games, treat with care: fewer than 10 games behind part of this." if v["few"] else ""
-    out["sure"] = (f"Judged from all the others, it would have called {a['right']:.0f}% of the {num(a['games'])} finished games "
-                   f"in {a['section']} right (going by the total alone: {a['right_alone']:.0f}%).")
+    out["sure"] = AIM.right_so_far(a, a["section"])
     out["note"] = ("Worked out from every finished game where a side batted first (rain games, ties and no-results left "
                    "out), every team, not just these two: how the chance of winning rises with the total is learned from all "
                    "cricket of this length, and this competition keeps its own level of totals; playing at home is worth "

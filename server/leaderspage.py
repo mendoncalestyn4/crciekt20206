@@ -383,8 +383,11 @@ def records_page(career, q: dict, mine: list[str], sched: list | None = None) ->
     body = kept(career, ("records", ids, top, *said), lambda: _records(career, ids, int(top), ticked, season))
     ahead = kept(career, ("records_ahead", ids, repr(sched or []), *said), lambda: _still_to_come(career, ticked, season, AH.schedules(career, sched)))
     extra = kept(career, ("records_team", ids, team, *said), lambda: _streaks(career, ids, team, ticked, season))
-    timeline = kept(career, ("records_timeline", ids, q.get("record", ""), tuple(mine), *said),
-                    lambda: _timeline(career, ids, q.get("record", ""), ticked, season, mine))
+    # (a record stands till today, the career's latest day, whatever was played then: "0 days so far" for one eighteen months old, 31 December; a season that's over: till its last match)
+    last = m.sort_values(["date", "match_id"]).iloc[-1]
+    today = last.date if not picked or str(last.season) in picked else m[m.match_id.isin(set(ids))].date.max()
+    timeline = kept(career, ("records_timeline", ids, q.get("record", ""), tuple(mine), today, *said),
+                    lambda: _timeline(career, ids, q.get("record", ""), ticked, season, mine, today))
     # round 9: the best 20, 30 or 40 innings in a row, everyone's or one team's
     long_, of = str(q.get("long", "")), q.get("of", "") if q.get("of", "") in set(teams) else ""
     stretches = kept(career, ("records_stretches", ids, long_, of, tuple(mine), tuple(ticked)),
@@ -527,7 +530,7 @@ def _streaks(career, ids, team, ticked, season) -> dict:
         best_label="Longest winning run")))
 
 
-def _timeline(career, ids, pick: str, ticked, season, mine: list[str]) -> dict:
+def _timeline(career, ids, pick: str, ticked, season, mine: list[str], end) -> dict:
     """Record timeline: every time a record was set or beaten, a reign for as long as it stood (47A)."""
     from ccstats import seasonal as SN
     tl = SN.record_timeline(career, ids)
@@ -541,7 +544,6 @@ def _timeline(career, ids, pick: str, ticked, season, mine: list[str]) -> dict:
     first, now = steps.iloc[0], steps.iloc[-1]
     beaten = len(steps) - 1
     where = " + ".join(ticked) + (f" {season}" if season else "")
-    end = career.matches[career.matches.match_id.isin(set(ids))].date.max()
     sides = bool((steps.holder == steps.team).all())        # (a side's record: the holder is a team, with its logo)
     rows = [[int(r.step) + 1, r.holder, r.value, *([] if sides else [r.team]), r.against or "",
              on_day(r.date), on_day(r.until) if pd.notna(r.until) else "still stands"]
@@ -552,7 +554,7 @@ def _timeline(career, ids, pick: str, ticked, season, mine: list[str]) -> dict:
         t["badges"] = sorted({1, *t["badges"]})
     return dict(names=names, pick=pick, unit=unit, end=f"{end:%Y-%m-%d}", throne=LLK.throne(steps, end, mine),
                 table=t, **SG.lines(
-                    f"The record for {pick.lower()} in {where}, from the first match to the latest: each colour is a reign, who held it, with what, and for how "
+                    f"The record for {pick.lower()} in {where}, from the first match to {'today' if not season else 'the last one'}: each colour is a reign, who held it, with what, and for how "
                     "long.", f"{now.value} by {now.holder}, set on {on_day(now.date)}",
                     "The history of the record. Equalling a record doesn't count as beating it.", best_label="Stands at"),
                 shows=f"{pick} in {where}: first set at {first.value} by {first.holder} on {on_day(first.date)}, beaten "

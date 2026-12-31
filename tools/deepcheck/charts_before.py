@@ -21,7 +21,7 @@ def eleven_of(t, sec: str, team: str, n: int) -> list[list[str]]:
     """The side's elevens in its last `n` matches with a side there, the latest last (one washed out before a ball had none, and is no part of the `n`)."""
     out = []
     for m in by_day(list(t.pick(section=sec, team=team))):
-        xi = list(dict.fromkeys(b.player for x in m.listed if x.team == team for b in x.bat))[:11] if not m.no_ball() else []
+        xi = list(dict.fromkeys(b.player for x in m.card if x.team == team for b in x.bat))[:11] if not m.no_ball() else []
         out += [xi] if xi else []
     return out[-n:]
 
