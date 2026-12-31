@@ -43,6 +43,7 @@ Read these at the start of every session. They come from the owner and hold unti
      checked.
 - **No helpers** (15 December, the owner: "Don't do anything helpers, only u do"): never split the work between helper
   agents or other sessions; all of it is done in this one, by Claude itself.
+  **Asked again on 31 December, still no** ("Stop stop no helpers", "Only you work"): never start one again, not even only to read or look, and don't offer it again.
 - **Avoid the same kind of error again** (15 December, the owner: "please try to avoid these errors in the future"):
   every bug found gets, besides its own test, a check that catches its whole kind on every page, run on every
   version (on Windows too). Standing checks: no two boxes side by side share a name (they were copied on every

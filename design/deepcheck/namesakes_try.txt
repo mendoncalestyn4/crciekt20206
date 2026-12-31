@@ -1,0 +1,78 @@
+import pickle,sys,math,collections
+sys.path.insert(0,sys.argv[0].rsplit('/',1)[0])
+from em import feats, KIND
+PW,BW=1.1,0.4; SW=1.6; HALF=400.0; FLOOR=0.03
+def cost(x,m):
+    a=min(abs(x[0]-m[0])/PW,4.5) if x[0] is not None else 0
+    return a+min(abs(x[1]-m[1])/BW,3)
+def two_kinds(xs):
+    """singles of a kind nobody was ever seen together in: two people only when some bat at the top and don't bowl, the others at the foot and do"""
+    top=[x for x in xs if x[0] is not None and x[0]<=6.5 and x[1]<0.5]; foot=[x for x in xs if x[0] is not None and x[0]>=8 and x[1]>=0.5]
+    rest=len(xs)-len(top)-len(foot)
+    return bool(top) and bool(foot) and rest<=0.15*len(xs)
+def run(app):
+    n=len(app)
+    twin=[len(a[2])==2 for a in app]
+    kinds={a[0] for a in app}
+    seen={a[0] for a,t in zip(app,twin) if t}
+    free={f for f in kinds if f in seen or two_kinds([a[2][0] for a in app if a[0]==f and len(a[2])==1])}
+    lab=[None]*n
+    def prof(k,f,d,skip):
+        num=[0.,0.];den=0.
+        for j,(ff,dd,sl,r) in enumerate(app):
+            if j==skip: continue
+            if twin[j]: x=sl[k];w=2.0
+            elif lab[j]==k: x=sl[0];w=1.0
+            else: continue
+            if x[0] is None: continue
+            w*=(0.5**(abs(dd-d)/HALF)+FLOOR)*(1.0 if ff==f else 0.08)
+            num[0]+=w*x[0];num[1]+=w*x[1];den+=w
+        return (num[0]/den,num[1]/den)
+    order=sorted(kinds)
+    for it in range(12):
+        em=[None]*n
+        for i,(f,d,sl,r) in enumerate(app):
+            if not twin[i]: em[i]=[cost(sl[0],prof(k,f,d,i)) for k in (0,1)]
+        # a kind nobody was seen together in, and all of one sort: one person's
+        for f in kinds-free:
+            idx=[i for i in range(n) if app[i][0]==f and not twin[i]]
+            for k in (0,1):
+                t=sum(em[i][k] for i in idx)
+                for i in idx: em[i]=list(em[i]) 
+                for i in idx: em[i][k]=t      # all or none
+        best=[[0,0]];back=[];last=None
+        for i,(f,d,sl,r) in enumerate(app):
+            if twin[i]: back.append((0,1));best.append(list(best[-1]));continue
+            c=SW*math.exp(-((d-last) if last is not None else 1e6)/45);last=d
+            cur=[];bk=[]
+            for k in (0,1):
+                a=best[-1][k];b=best[-1][1-k]+c
+                cur.append(min(a,b)+em[i][k]);bk.append(k if a<=b else 1-k)
+            best.append(cur);back.append(tuple(bk))
+        k=0 if best[-1][0]<=best[-1][1] else 1
+        new=[None]*n
+        for i in range(n-1,-1,-1):
+            if not twin[i]: new[i]=k
+            k=back[i][k]
+        if new==lab: break
+        lab=new
+    return lab,free,it
+if __name__=='__main__':
+    R=pickle.load(open(sys.argv[1],'rb'))
+    by=collections.defaultdict(list)
+    for r in R: by[r['team'],r['name']].append(r)
+    want=sys.argv[2:]
+    for key,v in sorted(by.items(),key=lambda kv:-len(kv[1])):
+        if want and '/'.join(key) not in want: continue
+        v=sorted(v,key=lambda r:(str(r['date']),r['mid']))
+        app=feats(v)
+        lab,free,it=run(app)
+        print(key,'upper',lab.count(0),'lower',lab.count(1),'both',lab.count(None),free,it)
+        out=[];last=None
+        for a,l in zip(app,lab):
+            y=str(a[3]['date'])[:4]
+            if y!=last: out.append('\n  '+y+':'); last=y
+            f={'multi':'T','one':'O','t20':'t'}[a[0]]
+            s=f+'+'.join(f"{p:g}{'b' if sh>0.4 else ''}" for p,sh in [(round(p,1) if p else 0,sh) for p,sh in a[2]])
+            out.append(s+('' if l is None else '' if l==0 else '=L'))
+        print(' '.join(out)[:1500])
