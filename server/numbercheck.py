@@ -126,7 +126,7 @@ class Check:
         ids = m.match_id.tolist()
         cols = {k: dict(zip(ids, m[k].tolist())) for k in ("section", "season", "date", "home", "away", "source", "result_type", "winner", "format", "margin_runs", "margin_wickets", "innings_win")}
         self.about = cols
-        rename, right = SC.renamer(c), SC.put_right(c)
+        rename, right, lone = SC.renamer(c), SC.put_right(c), SC.lone_seconds(c)
         self.count = SC.Count(cols["section"], {k: str(v) for k, v in cols["season"].items()}, cols["date"], rename, {i: BALLS[f] for i, f in cols["format"].items() if f in BALLS})
         order = sorted(ids, key=lambda i: (cols["date"][i], i))
         self.of["cards"] = len(order)
@@ -134,6 +134,7 @@ class Check:
             text = c.texts.get(cols["source"][mid])
             card = SC.parse(text) if text is not None else None
             if card is not None:
+                SC.with_seconds(card, lone.get(str(mid)))
                 card["several"] = KIND.get(cols["format"][mid]) == "multi"
             if card is None or str(mid) in right:           # (put right by the site, and listed in Data check: counted as it stands there)
                 self.count.add(mid, self._as_a_card(mid))

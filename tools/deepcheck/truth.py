@@ -160,7 +160,7 @@ def read(home, name: str = "", career=None) -> Truth:
         c._schedule = fx                                       # (what's to come, for charts_fixtures.py)
     else:
         c = career
-    rename, right = SC.renamer(c), SC.put_right(c)
+    rename, right, lone = SC.renamer(c), SC.put_right(c), SC.lone_seconds(c)
     out = []
     inn = c.innings[c.innings.innings_no == 3]
     third = dict(zip(inn.match_id.astype(str), inn.team))
@@ -174,7 +174,7 @@ def read(home, name: str = "", career=None) -> Truth:
     ball = {(i, int(no), p): (int(x), int(y), int(z)) for i, no, p, x, y, z in zip(w.match_id.astype(str), w.innings_no, w.player, w.balls, w.runs, w.wickets)}
     whole = {(i, int(no)): x for i, no, *x in zip(b.match_id.astype(str), b.innings_no, b.runs, b.wickets, b.all_out)}
     for i, r in enumerate(rows.to_dict("records")):
-        card = SC.parse(c.texts[r["source"]])
+        card = SC.with_seconds(SC.parse(c.texts[r["source"]]), lone.get(str(r["match_id"])))
         card["several"] = KIND.get(r["format"], "t20") == "multi"
         m = Match()
         m.id, m.order, m.card, m.right = str(r["match_id"]), i, card, str(r["match_id"]) in right

@@ -240,9 +240,28 @@ def same_team(card_team: str, site_team: str) -> bool:
     return card_team == site_team or str(site_team).startswith(card_team)
 
 
+def lone_seconds(career) -> dict[str, set]:
+    """{match: {(side, printed name)}}: the second of two of a side printed alike, in the matches that player played without the first. Which of the two a lone name is can't be
+    counted from the card: read as data from the career's own list, like the names split and joined (renamer)."""
+    out: dict[str, set] = {}
+    t = getattr(career, "lone_names", None)
+    if t is not None and len(t):
+        for mid, team, name in t[t.second.astype(bool)][["match_id", "team", "player"]].itertuples(index=False):
+            out.setdefault(str(mid), set()).add((team, name))
+    return out
+
+
+def with_seconds(card: dict, lone: set | None) -> dict:
+    """The card, its innings told which lone names are the second of two printed alike (lone_seconds)."""
+    for x in card["innings"]:
+        x["lone"] = lone or set()
+    return card
+
+
 def suffixed_batting(inn: dict) -> list[str]:
-    """The name each batting line counts under: the second of two printed alike in one side is "(2)"."""
-    seen: Counter = Counter()
+    """The name each batting line counts under: the second of two printed alike in one side is "(2)" (in a match without the first too: with_seconds)."""
+    names = [b["name"] for b in inn["bat"]]
+    seen: Counter = Counter({n: 1 for t, n in inn.get("lone", ()) if t == inn["team"] and names.count(n) == 1})
     out = []
     for b in inn["bat"]:
         seen[b["name"]] += 1
@@ -256,6 +275,8 @@ def elevens(card: dict) -> dict:
     for x in card["innings"]:
         if x["label"] != "Super over":
             out[x["team"]] = Counter(b["name"] for b in x["bat"]) | out.get(x["team"], Counter())
+            for team, name in x.get("lone", ()):
+                out[team] = out.get(team, Counter()) | Counter({name: 2})
     return out
 
 

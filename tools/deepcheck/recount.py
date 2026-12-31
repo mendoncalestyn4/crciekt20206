@@ -21,7 +21,7 @@ from collections import Counter, defaultdict
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
-from ccstats.secondcount import (READ_AT, RESULT, bowled_out, elevens, own_sums, parse, same_team, suffixed_batting, suffixed_bowling,   # noqa: E402
+from ccstats.secondcount import (READ_AT, RESULT, bowled_out, elevens, own_sums, parse, same_team, lone_seconds, suffixed_batting, suffixed_bowling, with_seconds,   # noqa: E402
                                  team_innings)
 
 
@@ -247,6 +247,7 @@ def main() -> None:
             name = merges[name]
         return name
 
+    lone = lone_seconds(c)
     names = Counter()
     kept_cards: dict = {}
     diffs: list = []
@@ -269,6 +270,7 @@ def main() -> None:
         for s_ in own_sums(card):
             sums_bad.append(dict(card=f.name, what=s_))
         mid = by_src.get(f.name)
+        with_seconds(card, lone.get(str(mid)))
 
         def diff(k, what, theirs, ours, _f=f.name, _mid=mid):
             diffs.append(dict(card=_f, innings=k, what=what, card_says=theirs, site_says=ours,

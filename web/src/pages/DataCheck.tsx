@@ -15,6 +15,8 @@ import { plural } from "../format";
 type Tot = { name: string; matches: number; runs: number; wickets: number; innings: number };
 type Preview = { before: Tot[]; after: Tot[]; together?: boolean };
 type Body = { explain?: string; none?: string; players?: string[];
+  alike?: { team: string; player: string; first: string; second: string; both: number; first_alone: number; second_alone: number; unsure: number; does: string[] }[];
+  alike_explain?: string;
   auto?: { player: string; keep: string; others: { team: string; new_name: string; games: number; where: string }[] }[];
   still?: { player: string; keep: string; separate: string[]; played: string; where: string }[]; kept_together?: string[];
   countries?: { player: string; keep: string; why: string; same_day: boolean; after: string[] }[]; countries_explain?: string;
@@ -130,6 +132,18 @@ function Shared({ b, run, busy }: { b: Body; run: Run; busy: boolean }) {
             <td className="r"><button className="btn quiet sm" disabled={busy} onClick={() => setOpen(open === "u" + r.player ? "" : "u" + r.player)}>Count as one player</button></td></tr>,
           open === "u" + r.player ? <tr key={r.player + "-pv"}><td colSpan={4}><PreviewBox body={{ action: "undo_auto_split", player: r.player }} label="Yes, one player" run={run} busy={busy} onCancel={() => setOpen("")} /></td></tr> : null,
         ])}</tbody></table></>}
+    {(b.alike ?? []).length > 0 && <>
+      <div className="plain" style={{ marginTop: 12 }}><b>Two of one side with the same name ({(b.alike ?? []).length})</b></div>
+      {b.alike_explain && <div className="note"><Md s={b.alike_explain} /></div>}
+      <table className="c dct"><thead><tr><th>Team</th><th>The two of them</th><th className="r">Both played</th><th className="r">Only one of them</th><th /></tr></thead>
+        <tbody>{(b.alike ?? []).map((r) => { const k = "a" + r.team + r.player; return [
+          <tr key={k}><td><b>{r.team}</b></td>
+            <td>{[r.first, r.second].map((n, i) => <div key={n}>{n} <small>· {r.does[i]}</small></div>)}</td>
+            <td className="r">{r.both}</td>
+            <td className="r">{[r.first_alone, r.second_alone].map((n, i) => <div key={i}>{n}{i === 0 && r.unsure > 0 ? <small> · {r.unsure} not sure</small> : null}</div>)}</td>
+            <td className="r">{r.second_alone > 0 && <button className="btn quiet sm" disabled={busy} onClick={() => setOpen(open === k ? "" : k)}>Give them all to the first</button>}</td></tr>,
+          open === k ? <tr key={k + "-pv"}><td colSpan={5}><PreviewBox body={{ action: "first_always", team: r.team, player: r.player }} label="Yes, all to the first" run={run} busy={busy} onCancel={() => setOpen("")} /></td></tr> : null,
+        ]; })}</tbody></table></>}
     {(b.kept_together ?? []).length > 0 && <div className="note">Kept as one player by your choice: {(b.kept_together ?? []).join(", ")} (undo under Your changes).</div>}
     {(b.still ?? []).length > 0 && <><div className="plain" style={{ marginTop: 12 }}><b>Still shared ({(b.still ?? []).length})</b></div>
       {(b.still ?? []).length > 1 && <div className="field"><button className="btn sm" disabled={busy} onClick={() => run({ action: "split_shared", all: true })}>Keep all {(b.still ?? []).length} apart</button></div>}

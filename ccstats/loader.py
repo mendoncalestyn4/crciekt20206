@@ -28,10 +28,11 @@ from typing import Iterable
 
 import pandas as pd
 
-from .competitions import (EXHIBITION, FIRST_CLASS, INTERNATIONAL, INTERNATIONAL_SECTION, TEST, TOUR, assign_seasons,
+from .competitions import (EXHIBITION, FIRST_CLASS, INTERNATIONAL, INTERNATIONAL_SECTION, LIST_A, ODI, TEST, TOUR, assign_seasons,
                            assign_series, classify, event_of, fix_playoff_stages, section_of)
 from . import keep as KEEP
 from . import points as PT
+from . import samename as SN
 from .readback import read_back
 from .parser import Innings, Match, ScorecardError, alike, bowled_out, parse_scorecard, plain_text, respell, validate_match
 
@@ -41,6 +42,7 @@ def _a_an(word) -> str:
     return a_an(word)
 
 MULTI_DAY = {TEST, FIRST_CLASS}
+NOBODY: frozenset = frozenset()
 SUB_RE = re.compile(r"^(sub|substitute)\b", re.I)  # "c Sub b Cook": taken by a substitute fielder
 
 
@@ -75,6 +77,8 @@ class Fixes:
     keep_apart: list[list[str]] = field(default_factory=list)
     # names that played for teams of two countries which the user said are one player (no longer listed as maybe two)
     one_player: list[str] = field(default_factory=list)
+    # [side, name]: two of a side printed alike whose matches without the other all stay with the first of them (the site's telling them apart undone, samename.py)
+    first_always: list[list[str]] = field(default_factory=list)
     # {a name shared by several players: the team whose player has the plain name}, noted by the site itself when it first tells them apart
     # (auto_splits), so that the name never passes from one player to another: "most games" changes hands as matches come in (on the owner's
     # save the 62 shared names would have done so 312 times), and a goal, an alert or a milestone for S Singh was suddenly another S Singh's
@@ -95,14 +99,14 @@ class Fixes:
         return json.dumps({"merges": self.merges, "splits": self.splits, "credits": self.credits,
                            "suggested": self.suggested, "include": self.include, "exclude": self.exclude,
                            "keep_together": self.keep_together, "keep_apart": self.keep_apart,
-                           "one_player": getattr(self, "one_player", []), "holders": getattr(self, "holders", {})}, indent=1)
+                           "one_player": getattr(self, "one_player", []), "first_always": getattr(self, "first_always", []), "holders": getattr(self, "holders", {})}, indent=1)
 
     @classmethod
     def from_json(cls, text: str) -> "Fixes":
         d = json.loads(text or "{}")
         return cls(d.get("merges", {}), d.get("splits", []), d.get("credits", {}), d.get("suggested", []),
                    d.get("include", []), d.get("exclude", []), d.get("keep_together", []), d.get("keep_apart", []),
-                   d.get("one_player", []), d.get("holders", {}))
+                   d.get("one_player", []), d.get("first_always", []), d.get("holders", {}))
 
     def rename(self, name: str, team: str) -> str:
         # the splits looked up by (name, team), the first one for each as before (the list is only ever replaced,
@@ -225,6 +229,8 @@ class Career:
     auto_splits: pd.DataFrame = field(default_factory=lambda: pd.DataFrame(columns=AUTO_SPLIT_COLUMNS))
     # two printed names joined by themselves, sure to be one player (your answer of 26 November; each can be undone)
     auto_joins: pd.DataFrame = field(default_factory=lambda: pd.DataFrame(columns=NM_JOIN_COLUMNS))
+    # each match of two players of a side printed alike: whether both played, and which of them it is when only one did (samename.py)
+    lone_names: pd.DataFrame = field(default_factory=lambda: pd.DataFrame(columns=SN.COLUMNS))
 
     # ------------------------------------------------------------ building
     @classmethod
@@ -643,10 +649,12 @@ def no_ball_bowled(match: Match) -> bool:
         all(not (w.balls or 0) for inn in match.innings for w in inn.bowling)
 
 
-def _batting_raw(inn: Innings) -> list[str]:
+def _batting_raw(inn: Innings, second: frozenset = NOBODY) -> list[str]:
     """The name each batting line counts under: two players the game prints the same way in one XI are told apart,
-    the one lower in the order getting " (2)"."""
-    seen: dict[str, int] = {}
+    the one lower in the order getting " (2)". `second`: the (side, name) that are the second of the two in a match he
+    or she plays without the first (samename.py)."""
+    names = [b.player for b in inn.batting]
+    seen: dict[str, int] = {n: 1 for t, n in second if t == inn.team and names.count(n) == 1}
     out = []
     for b in inn.batting:
         seen[b.player] = seen.get(b.player, 0) + 1
@@ -654,9 +662,10 @@ def _batting_raw(inn: Innings) -> list[str]:
     return out
 
 
-def _namesakes(m: Match) -> dict[tuple[str, str], int]:
-    """{(side, printed name): how many of its eleven the card prints that way}, for those that are more than one."""
-    out: dict[tuple[str, str], int] = {}
+def _namesakes(m: Match, second: frozenset = NOBODY) -> dict[tuple[str, str], int]:
+    """{(side, printed name): how many of its eleven the card prints that way}, for those that are more than one (and for
+    the second of two who plays without the first, `second`: two, of whom one didn't bowl)."""
+    out: dict[tuple[str, str], int] = dict.fromkeys(second, 2)
     for inn in m.innings:
         names = [b.player for b in inn.batting]
         if len(set(names)) < len(names):
@@ -664,6 +673,20 @@ def _namesakes(m: Match) -> dict[tuple[str, str], int]:
                 if (k := names.count(n)) > 1:
                     out[inn.team, n] = max(k, out.get((inn.team, n), 0))
     return out
+
+
+_TWICE: dict = {}     # each card's names of one side printed twice (_namesakes), kept between builds by the card
+
+
+def _printed_twice(m: Match) -> dict[tuple[str, str], int]:
+    card = getattr(m, "card_key", None)
+    if not card or fresh():
+        return _namesakes(m)
+    if card not in _TWICE:
+        if len(_TWICE) > 50000:
+            _TWICE.clear()
+        _TWICE[card] = _namesakes(m)
+    return _TWICE[card]
 
 
 def _bowling_raw(inn: Innings, namesakes: dict[tuple[str, str], int]) -> list[str]:
@@ -684,7 +707,7 @@ def _bowling_raw(inn: Innings, namesakes: dict[tuple[str, str], int]) -> list[st
     return out
 
 
-def _award(m: Match, kind: str, fixes: Fixes, namesakes: dict[tuple[str, str], int]) -> str:
+def _award(m: Match, kind: str, fixes: Fixes, namesakes: dict[tuple[str, str], int], second: frozenset = NOBODY) -> str:
     """The name the player of the match counts under. The card prints the name alone, so when two of those who played
     are printed that way, in one side or one in each, it is the one who did more in the match: the site's own points for
     runs and wickets (points.py), at the match's own pace. (Until 25 December it went to the first of them, or to a name
@@ -694,7 +717,7 @@ def _award(m: Match, kind: str, fixes: Fixes, namesakes: dict[tuple[str, str], i
         return name
     who: dict[tuple[str, str], float] = {}
     for inn in m.innings:
-        who.update({(raw, inn.team): 0.0 for b, raw in zip(inn.batting, _batting_raw(inn)) if b.player == name})
+        who.update({(raw, inn.team): 0.0 for b, raw in zip(inn.batting, _batting_raw(inn, second)) if b.player == name})
         who.update({(raw, inn.bowling_team): 0.0 for w, raw in zip(inn.bowling, _bowling_raw(inn, namesakes)) if w.player == name})
     if len(who) < 2:
         return fixes.rename(name, next(iter(who))[1] if who else "")
@@ -703,7 +726,7 @@ def _award(m: Match, kind: str, fixes: Fixes, namesakes: dict[tuple[str, str], i
     pace = sum(b.runs or 0 for b in bat) / max(sum(b.balls or 0 for b in bat), 1)
     cost = sum(w.runs or 0 for w in ball) / max(sum(w.balls or 0 for w in ball), 1)
     for inn in m.innings:
-        for b, raw in zip(inn.batting, _batting_raw(inn)):
+        for b, raw in zip(inn.batting, _batting_raw(inn, second)):
             if b.player == name and b.did_bat:
                 who[raw, inn.team] += float(PT.batting(b.runs or 0, b.balls or 0, kind, pace))
         for w, raw in zip(inn.bowling, _bowling_raw(inn, namesakes)):
@@ -718,7 +741,7 @@ def _typed_joins(df: pd.DataFrame) -> pd.DataFrame:
     return LA._typed(df)
 
 
-def auto_joins(parsed: list[Match], formats: list[str], fixes: Fixes) -> list[dict]:
+def auto_joins(parsed: list[Match], formats: list[str], fixes: Fixes, seconds: list[frozenset] | None = None) -> list[dict]:
     """Two printed names joined by themselves when they are sure to be one player (your answer of 26 November; the
     rules are in names.py): never two names in one match, the same team, one name's games straight after the other's,
     no other candidate for either, and not a pair you kept apart. Your own joins and splits come first."""
@@ -726,18 +749,18 @@ def auto_joins(parsed: list[Match], formats: list[str], fixes: Fixes) -> list[di
     rows = []
     fp = hashlib.sha1(fixes.choices().encode()).hexdigest()
     used: dict = {}
-    for m, fmt in zip(parsed, formats):
+    for m, fmt, second in zip(parsed, formats, seconds or [NOBODY] * len(parsed)):
         card = getattr(m, "card_key", None)          # (each match's appearances kept between builds, like _ROWS)
-        got = _JOIN_ROWS.get((card, fmt, fp)) if card and not fresh() else None
+        got = _JOIN_ROWS.get((card, fmt, fp, second)) if card and not fresh() else None
         if got is None:
-            got, namesakes = [], _namesakes(m)
+            got, namesakes = [], _namesakes(m, second)
             for inn in m.innings:
-                for b, raw in zip(inn.batting, _batting_raw(inn)):
+                for b, raw in zip(inn.batting, _batting_raw(inn, second)):
                     got.append((fixes.rename(raw, inn.team), inn.team, m.match_id, m.date, fmt, b.runs or 0, int(bool(b.did_bat)), 0))
                 for w, raw in zip(inn.bowling, _bowling_raw(inn, namesakes)):
                     got.append((fixes.rename(raw, inn.bowling_team), inn.bowling_team, m.match_id, m.date, fmt, 0, 0, w.wickets or 0))
         if card:
-            used[(card, fmt, fp)] = got
+            used[(card, fmt, fp, second)] = got
         rows += got
     _JOIN_ROWS.clear()
     _JOIN_ROWS.update(used)
@@ -755,7 +778,8 @@ ONE_SIDE = 6           # two "sides" with this many names in common in one seaso
 #                        owner's 5,365 matches two real sides never had more than 3 (25 December)
 
 
-def auto_splits(parsed: list[Match], where: list[tuple[str, str]], fixes: Fixes, twins: list | None = None) -> list[dict]:
+def auto_splits(parsed: list[Match], where: list[tuple[str, str]], fixes: Fixes, twins: list | None = None,
+                seconds: list[frozenset] | None = None) -> list[dict]:
     """Names shared by different players, split automatically (your answer of 14 November: "yeah, split them"). A
     printed name that played for two or more teams in the same competition and season is different men: the name
     stays with the team it played most games for when it was first split (fixes.holders: never passed on after that), and the
@@ -772,16 +796,16 @@ def auto_splits(parsed: list[Match], where: list[tuple[str, str]], fixes: Fixes,
     places: dict[tuple, list] = {}         # (name, team) -> "section season" it clashed in
     fp = hashlib.sha1(fixes.choices().encode()).hexdigest()
     used: dict = {}
-    for m, (section, season) in zip(parsed, where):
+    for m, (section, season), second in zip(parsed, where, seconds or [NOBODY] * len(parsed)):
         card = getattr(m, "card_key", None)          # (each match's names kept between builds, like _ROWS)
-        every = _SPLIT_NAMES.get((card, fp)) if card and not fresh() else None
+        every = _SPLIT_NAMES.get((card, fp, second)) if card and not fresh() else None
         if every is None:
-            every, namesakes = [], _namesakes(m)
+            every, namesakes = [], _namesakes(m, second)
             for inn in m.innings:
-                every.append([(inn.team, fixes.rename(p, inn.team)) for p in _batting_raw(inn)]
+                every.append([(inn.team, fixes.rename(p, inn.team)) for p in _batting_raw(inn, second)]
                              + [(inn.bowling_team, fixes.rename(p, inn.bowling_team)) for p in _bowling_raw(inn, namesakes)])
         if card:
-            used[(card, fp)] = every
+            used[(card, fp, second)] = every
         for names in every:
             for team, name in names:
                 if not name or not team:
@@ -857,13 +881,13 @@ def _checked(m, quota) -> list:
     return list(_CHECKED[key])
 
 
-def _match_rows(m, c, season, series_id_, stage, division, fixes) -> tuple:
+def _match_rows(m, c, season, series_id_, stage, division, fixes, second: frozenset = NOBODY) -> tuple:
     """One match's rows in every table (the match, its innings, batting, bowling, fielding, falls of wickets,
     problems, corrections and guesses), from the match as read, its labels (season, series, stage, division) and
     the name choices: the same inputs always give the same rows (kept by build_tables between builds)."""
     M, I, B, W, F, FOW, P, C, G = [], [], [], [], [], [], [], [], []
     multi = c.format in MULTI_DAY
-    namesakes = _namesakes(m)
+    namesakes = _namesakes(m, second)
     batted_first = m.innings[0].team if m.innings else ""
     result_type, tiebreak = m.result_type or "unknown", ""
     if result_type == "win" and re.search(r"\bwon on\b", m.result, re.I):
@@ -886,7 +910,7 @@ def _match_rows(m, c, season, series_id_, stage, division, fixes) -> tuple:
         result_type=result_type, result=_corrected_result(m), tiebreak_winner=tiebreak,
         margin_runs=m.margin_runs, margin_wickets=m.margin_wickets, innings_win=m.innings_win,
         margin_note=m.margin_note, super_over=_super_over_text(m), rain=_rain(m, c.format, result_type),
-        player_of_match=_award(m, PT.KIND.get(c.format, "one"), fixes, namesakes), batted_first=batted_first,
+        player_of_match=_award(m, PT.KIND.get(c.format, "one"), fixes, namesakes, second), batted_first=batted_first,
         source=m.source))
     for p in validate_match(m, QUOTA.get(c.format)):
         P.append(dict(match_id=m.match_id, source=m.source, problem=p))
@@ -922,7 +946,7 @@ def _match_rows(m, c, season, series_id_, stage, division, fixes) -> tuple:
                 alike.setdefault(w.player, []).append(raw)
         # (an innings of 0/0 without a ball never began: the two the card has as "not out, 0 off 0" didn't bat, any more than the nine under them; until 31 December each had an innings more)
         began = bool(inn.balls or inn.total or inn.wickets or any(b.runs or b.balls for b in inn.batting))
-        for b, raw in zip(inn.batting, _batting_raw(inn) if not no_ball_bowled(m) else []):
+        for b, raw in zip(inn.batting, _batting_raw(inn, second) if not no_ball_bowled(m) else []):
             player = fixes.rename(raw, inn.team)
             # "D Jansen or M Jansen" (the card can't tell them apart) is renamed name by name
             bowler = " or ".join(fixes.rename(y, inn.bowling_team) for x in b.bowler.split(" or ")
@@ -1006,11 +1030,19 @@ def build_tables(parsed: list[Match], fixes: Fixes) -> dict[str, pd.DataFrame]:
                or c.level in (EXHIBITION, TOUR) else s for s, c, m in zip(seasons, cls, parsed)]
     where = [(section_of(c.competition, divisions[i] or stages[i], c.format, c.level), seasons[i])
              for i, c in enumerate(cls)]
-    joins = auto_joins(parsed, [c.format for c in cls], fixes)
+    # two of a side printed alike: which of them plays when only one does (samename.py)
+    lone = SN.find(parsed, ["multi" if c.format in MULTI_DAY else "one" if c.format in (ODI, LIST_A) else "t20" for c in cls],
+                   [_printed_twice(m) for m in parsed], fixes.first_always, keep=not fresh())
+    by_match: dict[str, set] = {}
+    for x in lone:
+        if x["second"]:
+            by_match.setdefault(x["match_id"], set()).add((x["team"], x["player"]))
+    seconds = [frozenset(by_match.get(m.match_id, ())) for m in parsed]
+    joins = auto_joins(parsed, [c.format for c in cls], fixes, seconds)
     if joins:   # the user's own joins first (never changed), then the sure ones found by themselves
         fixes = dataclasses.replace(fixes, merges={**{x["other"]: x["keep"] for x in joins}, **fixes.merges})
     twins: list = []
-    split = auto_splits(parsed, where, fixes, twins)
+    split = auto_splits(parsed, where, fixes, twins, seconds)
     if split:   # the user's own splits first, then the automatic ones (the user's choices are never changed)
         fixes = dataclasses.replace(fixes, splits=list(fixes.splits) + [
             dict(player=x["player"], team=x["team"], new_name=x["new_name"]) for x in split])
@@ -1022,10 +1054,10 @@ def build_tables(parsed: list[Match], fixes: Fixes) -> dict[str, pd.DataFrame]:
     used: dict = {}
     for i, (m, c) in enumerate(zip(parsed, cls)):
         card = getattr(m, "card_key", None)     # (the card's own name and text: set when it's read, Career.build)
-        key = (card, repr(c), seasons[i], series[i], stages[i], divisions[i], fix_print)
+        key = (card, repr(c), seasons[i], series[i], stages[i], divisions[i], fix_print, seconds[i])
         rows = _ROWS.get(key) if card and not fresh() else None
         if rows is None:
-            rows = _match_rows(m, c, seasons[i], series[i], stages[i], divisions[i], fixes)
+            rows = _match_rows(m, c, seasons[i], series[i], stages[i], divisions[i], fixes, seconds[i])
         if card:
             used[key] = rows
         for into, got in zip((M, I, B, W, F, FOW, P, C, G), rows):
@@ -1040,6 +1072,7 @@ def build_tables(parsed: list[Match], fixes: Fixes) -> dict[str, pd.DataFrame]:
     frames = dict(
         auto_splits=pd.DataFrame(split, columns=AUTO_SPLIT_COLUMNS),
         auto_joins=_typed_joins(pd.DataFrame(joins, columns=NM_JOIN_COLUMNS)),
+        lone_names=pd.DataFrame(lone, columns=SN.COLUMNS).astype(dict(match_id=str, team=str, player=str, both=bool, second=bool, sure=bool)),
         matches=pd.DataFrame(M, columns=MATCH_COLUMNS),
         innings=pd.DataFrame(I, columns=INNINGS_COLUMNS),
         batting=pd.DataFrame(B, columns=BATTING_COLUMNS),

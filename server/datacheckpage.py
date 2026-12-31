@@ -73,8 +73,12 @@ def _body(career, tab: str) -> dict:
                      "name apart by itself: the name stays with the team it played most games for when they were first told apart, and the player at the "
                      "other team gets the team added to their name. A name that only changed team between seasons (a "
                      "transfer) stays one player."),
+            alike=(two_alike := DC.same_side(career)),
+            alike_explain=("**Two players of one side with the same name.** When both play, the card has both: the one lower in the order (and the one who bowled more) is the one "
+                           "with (2). When only one of them plays, the card can't say which, so the site looks at where they batted, how much they bowled, the format and "
+                           "when, and gives the match to the one it fits. Where that isn't sure, the match stays with the first of them."),
             auto=by, still=still, kept_together=list(career.fixes.keep_together),
-            none="" if by or still or countries else "No name is used by two players.",
+            none="" if by or still or countries or two_alike else "No name is used by two players.",
             players=DC.players(career))
     if tab == "Player with two names":
         mg = checks.merge_suggestions(career)

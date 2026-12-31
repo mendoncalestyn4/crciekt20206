@@ -80,7 +80,11 @@ def summary(career) -> dict:
     if len(auto):
         fine.append(f"✅ {counted(auto.player.nunique(), 'name')} shared by different players kept apart by "
                     f"{'itself' if auto.player.nunique() == 1 else 'themselves'} → the Shared names tab")
-    if not len(shared) and not len(auto) and not len(two):
+    alike = same_side(career)
+    if alike:
+        fine.append(f"✅ {counted(len(alike), 'side')} with two players printed the same way: "
+                    f"{'its matches' if len(alike) == 1 else 'their matches'} with only one of them told apart where it's sure → the Shared names tab")
+    if not len(shared) and not len(auto) and not len(two) and not alike:
         fine.append("✅ No name is used by two players")
     if not len(merges) and (joined is None or not len(joined)):   # (a joined pair has its own line above)
         fine.append("✅ No player appears under two names")
@@ -109,6 +113,34 @@ def summary(career) -> dict:
     return dict(todo=todo, fine=fine, counts=counts, labels=labels, needs_you=len(todo))
 
 
+def same_side(career) -> list[dict]:
+    """Every two players of one side printed the same way (samename.py), most matches first: how many matches had both, how many one of them alone went to each, how many of those
+    couldn't be told (they stay with the first of them), and what each of the two mostly does."""
+    lone = getattr(career, "lone_names", None)
+    if lone is None or not len(lone):
+        return []
+    from .secondcount import renamer
+    rename, bat, bowl, out = renamer(career), career.batting, career.bowling, []
+    for (team, name), of in lone.groupby(["team", "player"], sort=True):
+        a, b = rename(name, team), rename(f"{name} (2)", team)
+        alone = of[~of.both.astype(bool)]
+        second = int(alone.second.sum())
+        out.append(dict(team=team, player=name, first=a, second=b, both=int(of.both.sum()), first_alone=len(alone) - second, second_alone=second,
+                        unsure=int((~alone.sure.astype(bool)).sum()), does=[_job(bat[(bat.player == p) & (bat.team == team)], bowl[(bowl.player == p) & (bowl.team == team)]) for p in (a, b)]))
+    return sorted(out, key=lambda x: (-(x["first_alone"] + x["second_alone"] + x["both"]), x["team"], x["player"]))
+
+
+def _job(bat, bowl) -> str:
+    """What a player mostly does for a side, in a few words: "bats 9 to 11, 21 balls an innings"."""
+    if not len(bat):
+        return ""
+    lo, hi = (int(round(bat.position.quantile(q))) for q in (.1, .9))
+    where = f"bats {lo}" if lo == hi else f"bats {lo} to {hi}"
+    n = bowl[["match_id", "innings_no"]].drop_duplicates().shape[0]
+    often = n >= 0.4 * bat.match_id.nunique()
+    return where + (f", bowls {bowl.balls.sum() / n / 6:.0f} overs an innings" if often and bowl.balls.sum() / n >= 9 else ", hardly bowls")
+
+
 # --------------------------------------------------------------------------- the changes (a new Fixes each time)
 class Refused(ValueError):
     """A change that can't be made, said in plain words."""
@@ -128,6 +160,12 @@ def change(career, action: str, b: dict) -> tuple[Fixes, str]:
         p = str(b.get("player", ""))
         f.keep_together = [x for x in f.keep_together if x != p]
         return f, f"Done: {p} is kept apart again, one player at each team."
+    if action == "first_always":             # two of a side printed alike: the matches of one alone all to the first of them, as the card has them
+        t, p = str(b.get("team", "")), str(b.get("player", ""))
+        if (t, p) not in {(x["team"], x["player"]) for x in same_side(career)}:
+            raise Refused("That name isn't listed any more.")
+        f.first_always = sorted([*f.first_always, [t, p]])
+        return f, f"Done: {poss(t)} matches with only one {p} all count for the same one again."
     if action == "split_shared":             # a name still shared (the automatic split was undone, or older careers)
         sh = checks.shared_names(career)
         rows = sh if b.get("all") else sh[sh.player == str(b.get("player", ""))]
@@ -217,6 +255,9 @@ def change(career, action: str, b: dict) -> tuple[Fixes, str]:
         if kind == "one_player":
             f.one_player = [x for x in getattr(f, "one_player", []) if x != key]
             return f, f"Undone: {key} is listed again as maybe two players."
+        if kind == "first_always":
+            f.first_always = [x for x in f.first_always if list(x) != list(key)]
+            return f, f"Undone: {key[1]} of {key[0]} is told apart again where it's sure."
         if kind == "keep_together":
             f.keep_together = [x for x in f.keep_together if x != key]
             return f, f"Undone: {key} is kept apart again."
@@ -255,6 +296,8 @@ def your_changes(career) -> list[dict]:
             for p in fx.keep_together]
     out += [dict(kind="one_player", key=p, text=f"**{p}** is one player in both countries (your choice)")
             for p in getattr(fx, "one_player", [])]
+    out += [dict(kind="first_always", key=list(x), text=f"**{x[1]}** of {x[0]}: every match with only one of the two counts for the first (your choice)")
+            for x in getattr(fx, "first_always", [])]
     j = getattr(career, "auto_joins", None)
     if j is not None:
         out += [dict(kind="auto_join", key=[r.other, r.keep], text=f"**{r.other}** joined to **{r.keep}** by itself at "
@@ -278,6 +321,17 @@ def preview(career, action: str, b: dict) -> dict:
     """What a split or a join does to the numbers before you make it: each player's matches, runs and wickets before
     and after."""
     bat, bowl = career.batting, career.bowling
+    if action == "first_always":
+        r = next((x for x in same_side(career) if (x["team"], x["player"]) == (b.get("team"), b.get("player"))), None)
+        if r is None:
+            return dict(before=[], after=[])
+        lone = career.lone_names
+        ids = set(lone.match_id[(lone.team == r["team"]) & (lone.player == r["player"]) & lone.second.astype(bool)])
+        rows = [(d.player == r["first"], (d.player == r["second"]) & (d.team == r["team"]), d.match_id.isin(ids)) for d in (bat, bowl)]
+        before = [dict(name=r[k], **_totals(career, bat[rows[0][i]], bowl[rows[1][i]])) for i, k in enumerate(("first", "second"))]
+        after = [dict(name=r["first"], **_totals(career, bat[rows[0][0] | rows[0][1] & rows[0][2]], bowl[rows[1][0] | rows[1][1] & rows[1][2]])),
+                 dict(name=r["second"], **_totals(career, bat[rows[0][1] & ~rows[0][2]], bowl[rows[1][1] & ~rows[1][2]]))]
+        return dict(before=before, after=after)
     if action in ("split", "split_shared", "split_country", "undo_auto_split"):
         p = str(b.get("player", ""))
         if action == "undo_auto_split":
