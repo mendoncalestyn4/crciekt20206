@@ -100,7 +100,7 @@ def _records(career, ids, top: int = 10, timeline: bool = False, of: str | None 
     finish("Biggest wins by runs", w, "winner", lambda x: [counted(r, "run") for r in x.margin_runs], w.margin_runs, "winner", "loser")
     inns_w = m[(m.result_type == "win") & m.innings_win.fillna(False).astype(bool)]
     if len(inns_w):
-        finish("Innings wins", inns_w, "winner", lambda x: [f"inns & {counted(r, 'run')}" if pd.notna(r) else "an innings" for r in x.margin_runs],
+        finish("Innings wins", inns_w, "winner", lambda x: [f"inns & {int(r):,}" if pd.notna(r) else "an innings" for r in x.margin_runs],
                inns_w.margin_runs.fillna(0), "winner", "loser")
     # ---- batting
     finish("Highest individual scores", bat, "player", lambda x: [f"{r}{'' if o else '*'} ({b})" for r, o, b in zip(x.runs, x.out, x.balls)],

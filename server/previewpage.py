@@ -27,7 +27,7 @@ from ccstats import together as TG
 from ccstats import whatfor as WF
 from ccstats import winprob as WP
 from ccstats.competitions import with_stage
-from ccstats.stats import averaging, better_way, counted, kind_of, made_at, often, only_these, ordinal, poss, signed_num
+from ccstats.stats import averaging, better_way, between, counted, kind_of, made_at, often, only_these, ordinal, poss, signed_num
 from ccstats.competitions import ordered as in_order
 
 from . import oppolook as OPL
@@ -510,7 +510,7 @@ def head_to_head(career, ids, me, opp, where_note, mu, cur) -> dict:
         return dict(never="", kpis=[dict(k="Meetings", v=f"{r['played']}"), dict(k=f"{me} record", v=TP.wdl(r)),
                                     dict(k="Win %", v=pct(r["win_pct"]))], last5=list(mt["last5"]),
                     how="How the games were won: " + "; ".join(f"{t} " + (only_these((h["bat_first_wins"][t], "batting first"), (h["chasing_wins"][t], second)) or "none yet") for t in (me, opp)) + ".",
-                    typical=f"Typical first-innings score: {me} {fmt(ty[me], 0)}, {opp} {fmt(ty[opp], 0)}.",
+                    typical="Typical first-innings score: " + "; ".join((f"{sec}, " if len(ty) > 1 else "") + f"{me} {fmt(a, 0)}, {opp} {fmt(b, 0)}" for sec, a, b in ty) + ".",
                     keys=keys, cards=cards)
     part("h2h", h2h)
     def matchups():
@@ -770,7 +770,7 @@ def _team_talk(career, ids, opp: str, pv: dict) -> dict | None:
         so.append(dict(k="bat", text=f"{SG.listed([short(x['player']) for x in top])} early"))
     if bowlers:
         who = poss(short(bowlers[0]["player"]))
-        so.append(dict(k="bowl", text=f"See off {who} {QUOTA[kind]}" if kind in QUOTA else f"Be patient with {short(bowlers[0]['player'])}"))
+        so.append(dict(k="bowl", text=f"See off {who} {QUOTA[kind]}" if kind in QUOTA and len(set(TG.kinds(career, ids).values())) == 1 else f"Be patient with {short(bowlers[0]['player'])}"))
     if worst:
         w = worst["wicket"]
         so.append(dict(k="stand", text="The new ball at the stumps: go for the first wicket" if w == 1 else f"{DOWN[w - 1]} down: best bowler back, field in"))
@@ -805,9 +805,13 @@ def about_them(career, ids, me, opp, where_note, mu, cur, last=False) -> dict:
         if kw.empty:
             return None
         h = kw.head(5)
-        return table(["Batter", "Mat", f"{kw.attrs['bar']}+", f"Win % when {kw.attrs['bar']}+", "Win % when not", "Gap"],
-                     [[x.player, int(x.innings), int(x.good), pct(x.win_good), pct(x.win_bad), signed_num(x.gap)] for x in h.itertuples()],
-                     num={1, 2, 3, 4, 5}, hi=[bool(h.edge.iloc[0] > 0)] + [False] * (len(h) - 1))
+        bar = kw.attrs["bar"]
+        t = table(["Batter", "Mat", bar[:1].upper() + bar[1:], f"Win % when {bar}" if bar.endswith("+") else "Win % with one", "Win % when not" if bar.endswith("+") else "Win % without", "Gap"],
+                  [[x.player, int(x.innings), int(x.good), pct(x.win_good), pct(x.win_bad), signed_num(between(x.win_good, x.win_bad))] for x in h.itertuples()],
+                  num={1, 2, 3, 4, 5}, hi=[bool(h.edge.iloc[0] > 0)] + [False] * (len(h) - 1))
+        if not bar.endswith("+"):
+            t["note"] = f"A decent score: {kw.attrs['bars']}."
+        return t
     part("key_wicket", key_wicket)
 
     def attack():
@@ -816,13 +820,14 @@ def about_them(career, ids, me, opp, where_note, mu, cur, last=False) -> dict:
             return None
         key = at.attrs.get("key", "economy")
         base = at.attrs[key]
-        h = at.head(6)
-        t = table(["Bowler", "Inns", "Wkts", "Econ", "Avg"],
-                  [[x.player, int(x.innings), int(x.wickets), fmt(x.economy, 2), fmt(x.average, 1)] for x in h.itertuples()],
-                  num={1, 2, 3, 4}, hi=[(getattr(x, key) or 0) > base for x in h.itertuples()],
+        h, several = at.head(6), at.attrs["several"]
+        t = table(["Bowler", "Inns", "Wkts", "Econ", "Avg"] + (["On the usual"] if several else []),
+                  [[x.player, int(x.innings), int(x.wickets), fmt(x.economy, 2), fmt(x.average, 1)] + ([on_usual(x.on_usual)] if several else []) for x in h.itertuples()],
+                  num={1, 2, 3, 4, 5} if several else {1, 2, 3, 4}, hi=[x.on_usual > 0 if several else (getattr(x, key) or 0) > base for x in h.itertuples()],
                   parts=[dict(bruns=int(x.runs), bballs=int(x.balls), wkts=int(x.wickets), binns=int(x.innings))
                          for x in h.itertuples()])
-        t["note"] = (f"Highlighted: worse than the average bowler here ({'economy' if key == 'economy' else 'average'} "
+        t["note"] = (f"On the usual: their {key} beside the average bowler's in the same formats, as much as they bowled in each. Highlighted: worse than that." if several else
+                     f"Highlighted: worse than the average bowler here ({'economy' if key == 'economy' else 'average'} "
                      f"{fmt(base, 2 if key == 'economy' else 1)}).")
         return t
     part("attack", attack)
@@ -831,11 +836,9 @@ def about_them(career, ids, me, opp, where_note, mu, cur, last=False) -> dict:
         bs = PV.batting_strip(career, ids, opp)
         if not len(bs):
             return None
-        usual_sr = bs.attrs.get("usual_sr")
-
         def paced(x) -> str:
             """Their style in words; within a twentieth of the usual pace they're neither fast nor slow (144.9 was "slow" and 146.3 "fast", 30 December)."""
-            if usual_sr and abs(x.strike_rate / usual_sr - 1) <= .05:
+            if abs(x.usual_sr - 100) <= 5:
                 return "Scores lots, at the usual pace" if str(x.style).startswith("Scores lots") else "Out often, at the usual pace"
             return x.style
         return table(["Batter", "Runs", "Avg", "SR", "Style"],

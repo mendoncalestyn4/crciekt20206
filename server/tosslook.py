@@ -8,7 +8,7 @@ import re
 from ccstats import teamplay as TP
 from ccstats import together as TG
 from ccstats import winprob as WP
-from ccstats.stats import FEW_WAYS, a_an, better_way, counted, plain, poss
+from ccstats.stats import CLEARLY, FEW_WAYS, SLIGHT, a_an, better_way, counted, luck_size, plain, poss
 
 from . import styleguide as SG
 
@@ -39,9 +39,9 @@ def verdict(first: tuple, second: tuple, multi: bool) -> dict:
     line = f"{p:.0f}% batting first, {q:.0f}% {'batting second' if multi else 'chasing'}"
     if abs(p - q) < GAP:
         return dict(do="Either", way="", line=line, sure=f"less than {GAP} points apart")
-    size = abs(p - q) / (100 * (0.25 / n + 0.25 / k) ** 0.5) if min(n, k) >= FEW_WAYS else 0          # (in luck's own size: twice it is a clear difference; under five of either never more than a lean)
+    size = luck_size(a, n, b, k) if min(n, k) >= FEW_WAYS else 0          # (in luck's own size: twice it is a clear difference; under five of either never more than a lean)
     return dict(do="Bat first" if p > q else "Bowl first", way="first" if p > q else "second", line=line,
-                sure=("a clear difference" if size >= 2 else "a slight edge" if size >= 1.3 else "only a lean") + f": {counted(n + k, 'match', 'matches')}")
+                sure=("a clear difference" if size >= CLEARLY else "a slight edge" if size >= SLIGHT else "only a lean") + f": {counted(n + k, 'match', 'matches')}")
 
 
 def _sides(career, ids, team: str) -> tuple:
@@ -134,11 +134,12 @@ def groups(career, sec: str, team: str, ids) -> dict | None:
     for key, name, says, ok in (("strong", "Stronger", "rated above them", lambda g: g > 0), ("even", "About as good", f"level, or up to {NEAR} below", lambda g: -NEAR <= g <= 0), ("weak", "Weaker", f"more than {NEAR} below", lambda g: g < -NEAR)):
         own = [r for r in reversed(rows) if ok(r["gap"])]
         w, lost, d = (sum(r["outcome"] == o for r in own) for o in "WLD")
-        out.append(dict(key=key, name=name, says=says, won=w, lost=lost, drawn=d, n=len(own), record=record(w, lost, d, multi) if own else "–",
+        out.append(dict(key=key, name=name, says=says, won=w, lost=lost, drawn=d, n=len(own), decided=w + lost + d, record=record(w, lost, d, multi) if own else "–",
                         rows=[dict(id=r["id"], date=r["date"], opp=r["opp"], o=r["outcome"], how=re.sub(r"^(won|lost) ", "", how(rs[r["id"]])), gap=r["gap"]) for r in own]))
     s, e, k = out
-    said = [f"{x['won']} of {x['n']} against {w}" for x, w in ((s, "stronger sides"), (e, "sides about as good"), (k, "weaker ones" if s["n"] or e["n"] else "weaker sides")) if x["n"]]
-    say = [f"Won {', '.join(said[:-1]) + ' and ' + said[-1] if len(said) > 1 else said[0]}.", "" if s["n"] else "They haven't met a stronger side yet."]
+    said = [f"{x['won']} of {x['decided']} against {w}" for x, w in ((s, "stronger sides"), (e, "sides about as good"), (k, "weaker ones" if s["decided"] or e["decided"] else "weaker sides")) if x["decided"]]
+    # (a tie and a match without a result are in no win figure: "won 19 of 39" stood beside 19–1–18, 31 December)
+    say = [f"Won {', '.join(said[:-1]) + ' and ' + said[-1] if len(said) > 1 else said[0]}." if said else "No match has had a winner yet.", "" if s["n"] else "They haven't met a stronger side yet."]
     wins, sunk = [r for r in rows if r["outcome"] == "W"], [r for r in rows if r["outcome"] == "L" and r["gap"] < 0]
     if sunk:
         r = min(sunk, key=lambda r: (r["gap"], r["date"]))
@@ -151,6 +152,9 @@ def groups(career, sec: str, team: str, ids) -> dict | None:
 
 
 # --------------------------------------------------------------------------- 79B · did they do what they should?
+FAVOURITE = 15          # points of win chance between the two sides before one is the favourite
+
+
 def should(career, sec: str, team: str) -> dict | None:
     """Every match of a side with the chance it had before it (winprob.chances_before: the ratings, the form, the meetings and the ground, as the site would have said it that day)."""
     d = WP.chances_before(career, team)
@@ -163,7 +167,8 @@ def should(career, sec: str, team: str) -> dict | None:
         x = rs[r["id"]]
         a, b = round(r["win"]), round(r["lose"])
         rows.append(dict(id=r["id"], date=x["date"], opp=x["opp"], o=x["outcome"], win=round(r["win"], 6), draw=round(r["draw"], 6), text=f"{r['win']:.0f}%", how=re.sub(r"^(won|lost) ", "", how(x)),
-                         tag="a let-down" if a > b and x["outcome"] == "L" else "a good one" if a < b and x["outcome"] == "W" else ""))
+                         # (a real favourite only: 52% to 47% is nobody's let-down, 31 December)
+                         tag="a let-down" if a - b >= FAVOURITE and x["outcome"] == "L" else "a good one" if b - a >= FAVOURITE and x["outcome"] == "W" else ""))
     due, won = sum(float(x) for x in d.win) / 100, sum(r["o"] == "W" for r in rows)
     down, up = sum(r["tag"] == "a let-down" for r in rows), sum(r["tag"] == "a good one" for r in rows)
     n = len(rows)

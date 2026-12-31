@@ -1,5 +1,5 @@
 """Debut classes (round 8, idea 7; the owner's pick of 18 December): each competition's players by the season of
-their first match there: how many, who's still playing (played in its latest season), and the best of each class by
+their first match there: how many, who's still playing (stillplaying.py: seen here in the last year), and the best of each class by
 runs, wickets and their marks out of 10. The competition's first season in the career is "already playing when your
 career began", not a class (tested on the owner's save: 2027's T20I class had 194 debuts, 39 still playing)."""
 
@@ -43,8 +43,9 @@ def classes(career, section) -> list[dict]:
     opening = {sec: season[season.index.isin(set(g.match_id))].min() for sec, g in m.groupby("section")}
     already = first.season == first.match_id.map(of).map(opening)
     first["season"] = first.season.where(~already, seasons[0])
-    latest = seasons[-1]
-    playing = set(xi[xi.match_id.map(season) == latest].player)
+    # (as everywhere a player is "still playing", seen in these competitions in the last year: "played in the latest season" left a month-old season with 7 of last year's 55)
+    from .stillplaying import playing as still_playing
+    playing = set().union(*(still_playing(career, s, "", frozenset(g.match_id)) for s, g in m.groupby("section")))
     runs = b.groupby("player").runs.sum()
     w = career.bowling[career.bowling.match_id.isin(set(m.match_id))]
     wkts = w.groupby("player").wickets.sum()

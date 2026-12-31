@@ -157,7 +157,7 @@ function Body({ tab, b, team, keep, race, scope }: { tab: string; b: TeamBody; t
     <Tile span={12} title="The innings, stand by stand" right={`${team} against the usual side`} note={b.stands?.rows.length ? NT.innings(b.stands, team) : undefined}>
       {b.stands?.rows.length ? <><StandByStand s={b.stands} team={team} />{b.stands.tell && <div className="plain">{b.stands.tell}</div>}<Explain {...three(b.stands)} /></>
         : m.stands ? <Missing why={m.stands} /> : <div className="plain">No partnerships yet.</div>}</Tile>
-    <Tile span={6} title="How deep does it go?" right="man by man" note={b.order ? NT.order(b.order, team) : undefined}>
+    <Tile span={6} title="How deep does it go?" right="player by player" note={b.order ? NT.order(b.order, team) : undefined}>
       {b.order ? <><ManByMan d={b.order} /><div className="plain"><T>{b.order.tell}</T></div><Explain {...three(b.order)} /></>
         : m.order ? <Missing why={m.order} /> : <div className="plain">No runs yet.</div>}</Tile>
     <Tile span={6} title="When the top three fail" note={b.fail ? NT.fail(b.fail, team) : undefined}>

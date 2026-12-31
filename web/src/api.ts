@@ -186,7 +186,7 @@ export type Finder = { section: string; ticked: string[]; name: string; team: st
 export type BestGame = { id: string; rating: number; rank: number; of: number; home: string; away: string; date: string;
   section: string; event: string; name: string; result: string; why: string; finish: number; twists?: number; comeback: number; stakes: number; show: number; shock?: number };
 export type BestGames = { section: string; team: string; rows: BestGame[] };
-export type Excitement = { rating: number; rank: number; of: number; why: string; start?: number; finish: number; twists?: number; comeback: number; stakes: number; show: number; shock?: number; whys?: string[]; usual?: number; lines?: Three };
+export type Excitement = { rating: number; rank: number; of: number; why: string; start?: number; finish: number; twists?: number; comeback: number; stakes: number; show: number; shock?: number; whys?: string[]; usual?: number; tenths: number[]; lines?: Three };
 /** `v`: the tug of war's number (the win chance of the side batting first; over several days a draw counts half) */
 export type WinPoint = { label: string; W: number | null; D: number | null; L: number | null; note: string; v?: number | null; at?: string };
 /** one stretch of the match one side won (ccstats/chapters.py): from point `a` to point `b`; `{t}` in the title is `team`, `{x}` the side batting */
@@ -292,7 +292,7 @@ export type MyTeam = {
 export type Bar = { label: string; value: number | null; note?: string; n?: number; runs?: number; ref?: number };
 /** The player against everyone here, for one band or position; `key`: the band that matters most in this format. */
 export type Pair = { label: string; me: number | null; all: number | null; note?: string; key?: boolean };
-export type Split = { title?: string; rows: Bar[]; shows: string; for_: string; luck?: LuckMark | null };
+export type Split = { title?: string; top?: string | null; rows: Bar[]; shows: string; for_: string; luck?: LuckMark | null };
 /** Who gets whom out: beside how often it was, how often it would usually have been, and whether each is more than luck. */
 export type Duels = Split & { is_?: string; best?: string; best_label?: string; usual?: number[]; lucks?: LuckMark[] };
 /** The three lines under a chart (design/CHART_LINES.md), written by the server; `shows` is the older second line. */
@@ -752,7 +752,7 @@ export type HonoursPage = { tabs: string[]; tab: string; none: string; boards?: 
 export type SeriesMarkRow = { player: string; mark: number; said: string; games: number; line: string; best: string; best_match: string; rank: number; of: number };
 export type SeriesMarksPage = { groups: string[]; group: string; comps: string[]; ticked: string[]; series: { v: string; label: string; mine: boolean }[];
   pick: string; none: string; body?: { label: string; format: string; start: string; end: string; note: string;
-    sides: { team: string; mine: boolean; rows: SeriesMarkRow[] }[];
+    sides: { team: string; mine: boolean; label: string; rows: SeriesMarkRow[] }[];
     team: { player: string; team: string; role: string; said: string; line: string }[];
     improved: { player: string; team: string; rise: number; now: string; before: string; before_label: string } | null } };
 

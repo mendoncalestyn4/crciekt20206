@@ -21,7 +21,7 @@ from ccstats import teamplay as TP
 from ccstats import whatfor as WF
 from ccstats import whobatted as WB
 from ccstats import winprob as WP
-from ccstats.stats import FEW_WAYS, as_word, counted, Scope, bars_for, kind_of, ordinal, poss, signed_num, plain
+from ccstats.stats import FEW_WAYS, as_word, between, counted, Scope, bars_for, kind_of, ordinal, poss, signed_num, plain
 from ccstats.competitions import ordered as in_order
 
 from . import deepbat as DBT
@@ -628,7 +628,7 @@ def how_they_win(career, section, season, team, venue) -> dict:
             return dict(title=title, none=f"Fewer than {RCP.RECIPE_MIN} games each way for any ingredient yet.")
         out = table(["Ingredient", "Won with it", "Mat", "Won without", "Mat", "Difference"],
                     [[r["what"], pct(r["with_won"]), r["with_n"], pct(r["without_won"]), r["without_n"],
-                      f"{signed_num(r['diff'])} pts"] for r in rows], num={1, 2, 3, 4, 5})
+                      f"{signed_num(between(r['with_won'], r['without_won']))} pts"] for r in rows], num={1, 2, 3, 4, 5})
         out.update(title=title, right=f"{team}: what changes their results most in {section}{every}",
                    note=f"Each of {poss(team)} games here with a result (draws count as not won, ties are left out), split by whether it "
                         f"happened: biggest difference first, from {RCP.RECIPE_MIN} games each way. The par is the middle "

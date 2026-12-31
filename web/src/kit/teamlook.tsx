@@ -61,7 +61,7 @@ export function JobLadder({ x, team, door }: { x: XRayT; team: string; door: str
         {rows.map((r, j) => (own[j]! < 0 ? null : <span key={r.job} className={`jl-t${r.weak ? " weak" : ""}`} title={`${team}: ${ord(r.place)} of ${r.of} at ${r.job.toLowerCase()}`} style={{ left: at(j) - tw / 2, top: mid(own[j]!) - sh / 2, width: tw, height: sh }}>
           {tw >= 94 && <Disc team={team} px={38} />}<b>{ord(r.place)}</b></span>))}</div>
       <div className="jl-g jl-f" style={cols}><span className="jl-k">avg</span>{rows.map((r, j) => [j === bats && split ? <span key="s" /> : null, (
-        <div key={r.job}><b className={`nm${r.weak ? " weak" : ""}`}>{fig(r.average)}</b><small>{per ? "of the usual average" : `usual ${fig(r.usual_average)}`}</small><small title={r.best_team}>best {fig(r.best_average)}</small>
+        <div key={r.job}><b className={`nm${r.weak ? " weak" : ""}`}>{fig(r.average)}</b><small>{per ? "of the usual average" : `usual ${fig(r.usual_average)}`}</small><small title={r.best_team}>top side {fig(r.best_average)}</small>
           {r.rate != null && <small className="jl-r"><b>{r.side === "bat" ? "SR" : "econ"} {rate(r, r.rate)}</b>{per ? "" : `, usual ${rate(r, r.usual_rate)}`}</small>}
           <span className="jl-w">{r.who.map((p) => <PName key={p.player} p={p.player} px={17} />)}</span>
           {r.weak && <Link className="lk" to={door}>Who could do it →</Link>}</div>)])}</div>

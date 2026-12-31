@@ -7,6 +7,7 @@ site's Matches page (views/match.py)."""
 
 from __future__ import annotations
 
+import math
 import re
 
 import pandas as pd
@@ -29,6 +30,18 @@ from ccstats.bygroup import of_match
 from ccstats.stats import on_day
 
 BEST = 15
+
+
+def tenths(parts: list[float], total: float) -> list[float]:
+    """The parts said in tenths that add up to the total as it's said: 1.0, 2.7, 0.8 and 1.0 make 5.6 (they were 1.0, 2.7, 0.82 and 1.0: 5.5, 30 December). A rating held at 10
+    has more in its parts. Worked out here, once: the list said the finish gave 2.6 and the words under it 2.7 (31 December)."""
+    parts = [float(x) for x in parts]
+    want, low = round(float(total) * 10), [math.floor(x * 10 + 1e-9) for x in parts]
+    left = want - sum(low)
+    if not 0 <= left <= len(parts):
+        return [round(x, 1) for x in parts]
+    up = set(sorted(range(len(parts)), key=lambda i: -(parts[i] * 10 - low[i]))[:left])
+    return [(x + (i in up)) / 10 for i, x in enumerate(low)]
 
 
 def name_of(r) -> str:
@@ -357,8 +370,8 @@ def page(career, match_id: str, mine: list[str], notes: dict) -> dict:
                            comeback=x.comeback, stakes=x.stakes, show=x.show, shock=x.shock,
                            whys=[str(q or "") for q in x.whys], usual=float(rt.rating.mean())))
         # the part that added the most to the rating (its own points, as the rating adds them up)
-        parts = [("The finish", x.finish), ("Twists and turns", x.twists), ("A comeback", x.comeback),
-                 ("The stakes", x.stakes), ("Big moments", x.show), ("A shock result", x.shock)]
+        ex["tenths"] = tenths([X.START, x.finish, x.twists, x.comeback, x.stakes, x.show, x.shock], x.rating)
+        parts = list(zip(("The finish", "Twists and turns", "A comeback", "The stakes", "Big moments", "A shock result"), ex["tenths"][1:]))
         ex["lines"] = SG.lines(f"How exciting the match was, out of 10, against every other in {row.section}, and what each of "
                                "its six parts gave.",
                                SG.best_line([(k, v) for k, v in parts], fmt=lambda v: f"{v:.1f} of the {x.rating:.1f}",

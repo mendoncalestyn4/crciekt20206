@@ -146,11 +146,18 @@ def breakouts(bat: pd.DataFrame, bowl: pd.DataFrame, season: str, least: int, se
         return dict(improved_none=f"Nobody with {least} innings or more in {season} and before it improved.")
     what = "runs added an innings by a batter, runs saved by a bowler, against the usual player" + (" (as a share of a usual innings)" if several else "")
     cards = [dict(x, job=j) for j, some in (("batter", B[:2]), ("bowler", W[:2])) for x in some]
+    # (by the figures as they're shown: "0%" isn't below the usual player, 31 December)
+    for x in cards:
+        for k in ("before_v", "now_v"):
+            x[k] = 0.0 if round(x[k], 0 if several else 1) == 0 else x[k]
     up = [x["player"] for x in cards if x["before_v"] < 0 < x["now_v"]]
-    still = [x["player"] for x in cards if x["now_v"] <= 0]
+    level = [x["player"] for x in cards if x["before_v"] < 0 == x["now_v"]]
+    still = [x["player"] for x in cards if x["now_v"] < 0]
     say = f"{SG.listed(up)} {'was' if len(up) == 1 else 'were'} below the usual player before {season} and {'is' if len(up) == 1 else 'are'} above it now." if up else ""
-    if len(up) + len(still) < len(cards):
-        rest = [x["player"] for x in cards if x["player"] not in up and x["player"] not in still]
+    if level:
+        say += (" " if say else "") + f"{SG.listed(level)} {'was' if len(level) == 1 else 'were'} below it before {season} and {'is' if len(level) == 1 else 'are'} level with it now."
+    if len(up) + len(still) + len(level) < len(cards):
+        rest = [x["player"] for x in cards if x["player"] not in [*up, *still, *level]]
         say += (" " if say else "") + f"{SG.listed(rest)} {'was' if len(rest) == 1 else 'were'} good already, and {'has' if len(rest) == 1 else 'have'} gone further."
     if still:
         say += (" " if say else "") + f"{SG.listed(still)} {'is' if len(still) == 1 else 'are'} still below the usual, but nearer to it."

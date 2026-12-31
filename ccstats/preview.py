@@ -9,7 +9,7 @@ import pandas as pd
 
 from . import teamplay as TP
 from .players import kind_of_ids
-from .stats import begun, begun_in, ordinal, series_score
+from .stats import begun, begun_in, on_usual, ordinal, series_score
 from .bygroup import of_match
 from .stats import on_day
 
@@ -53,8 +53,13 @@ def _meetings(career, ids, mine: str, opp: str) -> dict:
                chasing_wins={mine: int(((me.outcome == "W") & me.batted_second).sum()),
                              opp: int(((me.outcome == "L") & me.batted_first).sum())})
     inn = begun_in(career)[begun_in(career).match_id.isin(games.match_id)]
-    first_inns = inn[inn.team_innings == 1].groupby("team").runs.mean()
-    typical = {mine: first_inns.get(mine, np.nan), opp: first_inns.get(opp, np.nan)}
+    first = inn[inn.team_innings == 1]
+    # (each format on its own: a Test's 340 and a T20's 160 made a "typical 292", 31 December)
+    from .together import apart
+    typical = []
+    for sec, own in apart(career, games.match_id):
+        a = first[first.match_id.isin(set(own))].groupby("team").runs.mean()
+        typical.append((sec, a.get(mine, np.nan), a.get(opp, np.nan)))
     # key players in these games
     bat = career.batting[career.batting.match_id.isin(games.match_id) & career.batting.did_bat]
     bowl = career.bowling[career.bowling.match_id.isin(games.match_id)]
@@ -182,36 +187,43 @@ KEY_SETTLE = 10      # matches at the side's usual win % added to each half befo
 KEY_EDGE = 8.0       # points of win %, steadied like that, that make somebody the key wicket in the plan
 
 
-def key_wicket(career, ids, team: str, min_innings: int = 5) -> pd.DataFrame:
+KEY_EACH = 5              # matches with a decent score, and without one, before a batter is said to decide the results
+
+
+def key_wicket(career, ids, team: str, min_innings: int = 2 * KEY_EACH) -> pd.DataFrame:
     """The batters still theirs whose score decides their results: team win % when they make a
     decent score (20 in T20, 30 in one-day, 50 in a Test match) against when they don't. In the order of the gap once
     both halves are steadied (`edge`), so a few matches don't put anybody on top."""
     from .stats import bars_for
     from .stillplaying import theirs
+    from .together import apart, bars_said, kinds
     kind = kind_of_ids(career, ids)
-    bar = bars_for(kind)["decent"]
+    of = kinds(career, ids)
+    several = len(set(of.values())) > 1          # (each format by its own bar: 30 isn't a decent score in a Test, 31 December)
+    bar = "a decent score" if several else f"{bars_for(kind)['decent']}+"
     g = TP.games(career, ids)
     res = g[g.team == team].set_index("match_id").outcome
     multi = kind == "multi"
     b = career.batting[career.batting.match_id.isin(res.index) & (career.batting.team == team) & career.batting.did_bat]
     b = b[b.player.isin(theirs(career, ids, team))]
     per = b.groupby(["match_id", "player"]).runs.sum().reset_index()
+    per["bar"] = per.match_id.map({i: bars_for(of[s])["decent"] for s, own in apart(career, ids) for i in own})
     rows = []
     usual = TP.record(pd.DataFrame({"outcome": res.values, "kind": kind}))["win_pct"]
     settled = lambda r: (r["won"] * 100 + KEY_SETTLE * usual) / (r["won"] + r["lost"] + r["drawn"] + KEY_SETTLE)        # noqa: E731
     for p, x in per.groupby("player"):
         if len(x) < min_innings:
             continue
-        good = x[x.runs >= bar].match_id
-        bad = x[x.runs < bar].match_id
-        if len(good) < 2 or len(bad) < 2:
+        good = x[x.runs >= x.bar].match_id
+        bad = x[x.runs < x.bar].match_id
+        if len(good) < KEY_EACH or len(bad) < KEY_EACH:              # (100% of three scores of 30 or more in 107 matches says nothing: 31 December)
             continue
         pg = TP.record(pd.DataFrame({"outcome": res.loc[good].values, "kind": kind}))
         pb = TP.record(pd.DataFrame({"outcome": res.loc[bad].values, "kind": kind}))
         rows.append(dict(player=p, innings=len(x), good=len(good), win_good=pg["win_pct"], win_bad=pb["win_pct"], edge=settled(pg) - settled(pb)))
     d = pd.DataFrame(rows, columns=["player", "innings", "good", "win_good", "win_bad", "edge"])
     d["gap"] = d.win_good - d.win_bad
-    d.attrs.update(bar=bar, multi=multi)
+    d.attrs.update(bar=bar, multi=multi, bars=bars_said(career, ids, "decent"))
     return d.dropna(subset=["gap"]).sort_values(["edge", "player"], ascending=[False, True], kind="stable").reset_index(drop=True)
 
 
@@ -224,9 +236,20 @@ def weak_spot(career, ids, team: str) -> pd.DataFrame:
     stands after the 6th wicket are the tail's, so they are never called a weak spot (anywhere it's used: the game
     plan, About them, the match plan, your own weak spots)."""
     from . import partnerships as P
+    from .together import apart
     s = P.stands(career, ids)
     mine = P.by_wicket(s[s.team == team])[["wicket", "average", "stands"]]
-    allw = P.by_wicket(s)[["wicket", "average"]].rename(columns={"average": "all"})
+    parts = apart(career, ids)
+    if len(parts) < 2:
+        allw = P.by_wicket(s)[["wicket", "average"]].rename(columns={"average": "all"})
+    else:                 # (each format's own usual, as often as their stands were broken there: a side with more T20s isn't weak for it, 31 December)
+        each = []
+        for sec, own in parts:
+            x = s[s.match_id.isin(set(own))]
+            each.append(P.by_wicket(x[x.team == team])[["wicket", "broken"]].merge(P.by_wicket(x)[["wicket", "average"]], on="wicket"))
+        e = pd.concat(each).dropna(subset=["average"])
+        e = e[e.broken > 0]
+        allw = (e.assign(k=e.broken * e.average).groupby("wicket")[["k", "broken"]].sum().pipe(lambda g: g.k / g.broken)).rename("all").reset_index()
     d = mine.merge(allw, on="wicket", how="left").dropna(subset=["average"]).reset_index(drop=True)
     d = d[d.wicket <= WEAK_UPTO].reset_index(drop=True)
     d["vs"] = (d.average - d["all"]) / d["all"].replace(0, np.nan) * 100
@@ -234,7 +257,9 @@ def weak_spot(career, ids, team: str) -> pd.DataFrame:
 
 
 def attack_to_target(career, ids, team: str, min_balls: int = 60) -> pd.DataFrame:
-    """Their regular bowlers, still theirs (in the side to bowl, not a batter who has had a few overs), most expensive first (economy in limited overs, average in multi-day)."""
+    """Their regular bowlers, still theirs (in the side to bowl, not a batter who has had a few overs), most expensive first (economy in limited overs, average in multi-day). `on_usual`:
+    that figure against the usual bowler's (+24: 24% dearer), which is each competition's own, as much as they bowled in it (31 December: over every format together a T20
+    bowler was always the dearest); with days and overs games together it's the economy."""
     kind = kind_of_ids(career, ids)
     w = career.bowling[career.bowling.match_id.isin(ids)]
     econ0 = w.runs.sum() / max(w.balls.sum(), 1) * 6
@@ -246,10 +271,24 @@ def attack_to_target(career, ids, team: str, min_balls: int = 60) -> pd.DataFram
     t = t[(t.balls >= min_balls) & t.index.isin(theirs(career, ids, team)) & t.index.isin(who(career, set(career.matches[career.matches.match_id.isin(set(ids))].section), "bowl"))].copy()
     t["economy"] = t.runs / t.balls * 6
     t["average"] = t.runs / t.wickets.replace(0, np.nan)
-    key = "average" if kind == "multi" else "economy"
-    t = t.sort_values(key, ascending=False, na_position="first", kind="stable").reset_index()
-    t.attrs.update(economy=econ0, average=avg0, key=key)
+    from .together import kinds
+    of = kinds(career, ids)
+    key = "average" if set(of.values()) == {"multi"} else "economy"
+    unit = "wickets" if key == "average" else "balls"
+    sec = career.matches.set_index("match_id").section
+    w = w.assign(section=w.match_id.map(sec))
+    each = w.groupby("section")[["runs", unit]].sum()
+    due = w[w.team == team].assign(due=lambda d: d[unit] * d.section.map(each.runs / each[unit].replace(0, np.nan))).groupby("player").due.sum(min_count=1)
+    t["on_usual"] = t.runs / due.reindex(t.index).replace(0, np.nan) * 100 - 100
+    t = t.sort_values([key if len(of) < 2 else "on_usual"], ascending=False, na_position="first", kind="stable").reset_index()
+    t.attrs.update(economy=econ0, average=avg0, key=key, several=len(of) > 1)
     return t
+
+
+def begun_batting(career, ids) -> pd.DataFrame:
+    """The innings batted in these matches."""
+    b = career.batting
+    return b[b.match_id.isin(set(ids)) & b.did_bat.astype(bool)]
 
 
 def batting_strip(career, ids, team: str, top: int = 7) -> pd.DataFrame:
@@ -261,9 +300,22 @@ def batting_strip(career, ids, team: str, top: int = 7) -> pd.DataFrame:
     m = career.matches[career.matches.match_id.isin(ids)]
     secs = list(m.section.unique())
     bat, _, _, base = player_tables(career, Scope(sections=secs), by_team=True)
+    if len(secs) > 1:              # each batter beside the usual of the same formats, as much as they batted there (31 December: a T20 batter was always "fast")
+        b = begun_batting(career, ids)
+        b = b.assign(section=b.match_id.map(m.set_index("match_id").section))
+        each = b.groupby("section")[["runs", "out", "balls"]].sum()
+        due = {k: b.assign(k=b[k] * b.section.map(each.runs / each[k].replace(0, np.nan))).groupby(["team", "player"]).k.sum() for k in ("out", "balls")}
+        mine = only(career, secs, "bat", bat[(bat.team == team) & bat.player.isin(theirs(career, ids, team))].sort_values("runs", ascending=False, kind="stable")).head(top).copy()
+        mine = mine[mine.average.notna() & mine.strike_rate.notna()]
+        fair = lambda k: np.array([r.runs / due[k].get((team, r.player), np.nan) * 100 for r in mine.itertuples()])   # noqa: E731
+        mine["usual_avg"], mine["usual_sr"] = fair("out"), fair("balls")
+        lots, fast = mine.usual_avg >= 100, mine.usual_sr >= 100
+        mine["style"] = np.select([lots & fast, lots & ~fast, ~lots & fast], ["Scores lots, scores fast", "Scores lots, steadily", "Fast but out often"], "Slow and out often")
+        return mine.sort_values("runs", ascending=False, kind="stable").reset_index(drop=True)
     mine = only(career, secs, "bat", bat[(bat.team == team) & bat.player.isin(theirs(career, ids, team))].sort_values("runs", ascending=False, kind="stable")).head(top)
     out = batting_styles(mine, base).sort_values("runs", ascending=False, kind="stable").reset_index(drop=True) if len(mine) else mine
-    out.attrs["usual_sr"] = float(base.strike_rate)
+    if len(out):
+        out["usual_sr"] = out.strike_rate / float(base.strike_rate) * 100
     return out
 
 
@@ -370,7 +422,7 @@ def game_plan(career, ids, mine: str, opp: str) -> list[str]:
     kw = key_wicket(career, ids, opp)
     if len(kw) and kw.edge.iloc[0] >= KEY_EDGE:
         r = kw.iloc[0]
-        lines.append(f"**Key wicket: {r.player}.** {opp} win {r.win_good:.0f}% when they make {kw.attrs['bar']}+ and "
+        lines.append(f"**Key wicket: {r.player}.** {opp} win {r.win_good:.0f}% when they make {kw.attrs['bar']} and "
                      f"{r.win_bad:.0f}% when they don't.")
     ws = weak_spot(career, ids, opp)
     ws = ws[ws.stands >= 3]
@@ -386,7 +438,10 @@ def game_plan(career, ids, mine: str, opp: str) -> list[str]:
         r = at.iloc[0]
         key = at.attrs["key"]
         v, v0 = r[key], at.attrs[key]
-        if np.isfinite(v) and v > v0 * 1.05:
+        if at.attrs["several"]:
+            if np.isfinite(r.on_usual) and r.on_usual > 5:
+                lines.append(f"**Go after {r.player}:** {'an average' if key == 'average' else 'an economy'} {on_usual(r.on_usual)} on the average bowler's in the same formats.")
+        elif np.isfinite(v) and v > v0 * 1.05:
             what = f"economy {v:.2f} against {v0:.2f}" if key == "economy" else f"average {v:.1f} against {v0:.1f}"
             lines.append(f"**Go after {r.player}:** {what} for the average bowler here.")
     return lines + [x["line"] for x in key_duels(career, ids, mine, opp)]

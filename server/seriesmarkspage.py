@@ -62,7 +62,7 @@ def _one(career, s: pd.DataFrame, pick: str, mine: list[str]) -> dict:
     sides = []
     for t in teams:
         p = x[x.team == t].sort_values("rank", kind="stable")
-        sides.append(dict(team=t, mine=t in mine, rows=[dict(
+        sides.append(dict(team=t, mine=t in mine, label=p.label.iloc[0], rows=[dict(
             player=r.player, mark=float(r.mark), said=MK.said(r.mark), games=int(r.games), line=r.line, best=r.best,
             best_match=r.best_match, rank=int(r["rank"]), of=int(r["of"])) for _, r in p.iterrows()]))
     return dict(label=x.label.iloc[0], format=x.format.iloc[0], start=str(pd.Timestamp(x.start.min()).date()),

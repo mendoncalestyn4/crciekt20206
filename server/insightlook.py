@@ -132,12 +132,13 @@ def home_sides(career, ticked: list[str], mine: list[str], where: str) -> dict |
     a, z, sure = d.iloc[0], d.iloc[-1], int(d.sure.sum())
     sides = {r.team: r for r in d.iloc[::-1].itertuples()}
     own = next((sides[t] for t in mine if t in sides), None)
-    tell = (f"{a.team} are the ones to fear at home: they win {a.home:.0f}% there and {a.away:.0f}% away." if a.gap >= 1 else "Nobody does better at home than away.") + (
+    # (who gains most from home isn't who wins most there: India's 68% was over the "ones to fear", 55%, 31 December)
+    tell = (f"{a.team} gain the most from playing at home: they win {a.home:.0f}% there and {a.away:.0f}% away." if a.gap >= 1 else "Nobody does better at home than away.") + (
         f" {own.team} win {own.home:.0f}% at home and {own.away:.0f}% away." if own is not None and own.team != a.team else "") + (
         f" Only {sure} of the {len(d)} gaps {'is' if sure == 1 else 'are'} more than luck would make." if 0 < sure < len(d) else " None of the gaps is more than luck would make of so few games." if not sure else "")
     return dict(rows=rows, tell=tell, few=few, least=IL.HOME_LEAST, **SG.lines(
         f"Each side's wins in every 100 matches at home (gold) and away (blue) in {where} (ties left out), the ones who gain most from home at the top" + ("; both of the same mix of competitions, so no format is set against another" if len(ticked) > 1 else "") + ".",
-        f"{a.team}, {a.home:.0f}% at home against {a.away:.0f}% away; the other way round, {z.team} ({z.home:.0f}% and {z.away:.0f}%)", "Who to fear at home, and who travels well. A solid label is more than luck; a pale one could easily be nothing.", best_label="Gain most from home"))
+        f"{a.team}, {a.home:.0f}% at home against {a.away:.0f}% away; the other way round, {z.team} ({z.home:.0f}% and {z.away:.0f}%)", "Whose home ground is worth the most, and who travels well. A solid label is more than luck; a pale one could easily be nothing.", best_label="Gain most from home"))
 
 
 def own_home(career, ticked: list[str], team: str, mine: list[str], where: str) -> dict:
@@ -190,12 +191,14 @@ def trends(charts: list[dict]) -> dict:
             continue
         v, w = [p["v"] for p in pts], [p["matches"] for p in pts]
         t = IL.trend(v, w)
-        cards.append(dict(id=c["id"], label=c["label"], dec=c["dec"], points=pts, low=t["low"], high=t["high"], way=t["way"], says="too early" if len(pts) < SEASONS else {1: "going up", -1: "going down", 0: "steady"}[t["way"]]))
         k = 2 if len(pts) >= 4 else 1
         share = "%" in c["label"] or c.get("usual") or c["id"] in ("boundary_pct", "bat_first_win_pct")
         a, z = (float(np.average(v[s], weights=w[s])) for s in (slice(0, k), slice(-k, None)))
         gap = z - a if share else (z - a) / a * 100 if a else 0.0
         big = abs(gap) >= (3 if share else 5)
+        # (one rule for both charts: nothing is "going down" that has hardly changed since the first seasons, or is up on them, 31 December)
+        way = t["way"] if big and (gap > 0) == (t["way"] > 0) else 0
+        cards.append(dict(id=c["id"], label=c["label"], dec=c["dec"], points=pts, low=t["low"], high=t["high"], way=way, says="too early" if len(pts) < SEASONS else {1: "going up", -1: "going down", 0: "steady"}[way]))
         name = lambda x: x[0]["season"] if len(x) == 1 else f"{x[0]['season']} and {x[-1]['season']}"   # noqa: E731
         then.append(dict(id=c["id"], label=c["label"], a=_fig(a, c), b=_fig(z, c), change=signed_num(gap) + ("" if share else "%"), way=0 if not big else 1 if gap > 0 else -1,
                          says="hardly changed" if not big else ("points more" if gap > 0 else "points fewer") if share else ("more than then" if gap > 0 else "less than then"), was=name(pts[:k]), now=name(pts[-k:])))
@@ -223,7 +226,7 @@ def _up(words: str) -> str:
 
 def _name(c: dict) -> str:
     """"the share of runs in boundaries" from "Share of runs in boundaries (%)"."""
-    n = _low(c["label"].split(" (")[0])
+    n = _low(c["label"].split(" (")[0]).replace(", against", " against")
     return "the " + n if n.startswith(("share", "average", "win %")) else n
 
 

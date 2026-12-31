@@ -360,8 +360,9 @@ def _achievements(career, ids) -> pd.DataFrame:
         if run == 3:
             hits.append(i)
     if hits:
-        x = s_.iloc[hits]
-        add(x, "", x.section)
+        # (the three scores: it said "ODIs" beside a column that says ODIs, 31 December)
+        x, outs = s_.iloc[hits], s_.out.to_numpy()
+        add(x, "", [", ".join(f"{int(runs[j])}{'' if outs[j] else '*'}" for j in range(i - 2, i + 1)) for i in hits])
         parts[-1]["badge"] = [f"Three {int(bv)}s in a row" for bv in bars[hits]]  # the bar of that section's format
     d = pd.concat(parts, ignore_index=True)[BADGE_COLUMNS] if parts else pd.DataFrame(columns=BADGE_COLUMNS)
     return d.sort_values(["date", "badge", "player"], ascending=[False, True, True], kind="stable").reset_index(drop=True)

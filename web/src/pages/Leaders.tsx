@@ -353,7 +353,7 @@ export function Rankings() {
           </Tile>}
         </>}
         {d.tab === d.tabs[1] && !d.none && <>
-          {d.race67 && <Tile span={12} title="The race for number one" right={d.race67.days.length < d.race67.of ? `${d.race67.days.length} of the ${d.race67.of} match days` : "match day by match day"} note={NL.race67(d)}>
+          {d.race67 && <Tile span={12} title="The race for number one" right={d.race67.days.length < d.race67.of ? `${d.race67.days.length} of the ${thou(d.race67.of)} match days` : "match day by match day"} note={NL.race67(d)}>
             <PlaceRace r={d.race67} /><RaceRest r={d.race67} />{d.race67.tell && <div className="plain"><T>{d.race67.tell}</T></div>}<Explain {...three(d.race67)} /></Tile>}
           {d.cards && d.cards.rows.length > 0 && <Tile span={12} title={d.cards.rows.length === 1 ? "The one followed" : "A card each"} right={`${d.kinds.find((k) => k.id === d.what)?.label.toLowerCase()} · ${d.where}`} note={NL.cards67(d)}>
             <RankCards c={d.cards} />{d.cards.tell && <div className="plain"><T>{d.cards.tell}</T></div>}<Explain {...three(d.cards)} /></Tile>}

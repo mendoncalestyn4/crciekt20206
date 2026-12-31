@@ -312,7 +312,7 @@ function SideUpClose({ d, comp, set }: { d: InsightsPage; comp: ReactNode; set: 
       <SeasonPairs p={s.pairs} /><div className="plain"><T>{s.pairs.tell}</T></div><Explain {...three(s.pairs)} /></Tile>}
     {s.steps && <Tile span={12} title="Batting depth: the eleven steps" right={`${s.team}, ${s.where}`} note={NI.steps(d)}>
       <ElevenSteps s={s.steps} /><div className="plain">{s.steps.tell}</div><Explain {...three(s.steps)} /></Tile>}
-    {s.ring && <Tile span={12} title="Where the runs come from, man by man" right={`${s.team}, ${s.where}`} note={NI.ring(d)}>
+    {s.ring && <Tile span={12} title="Where the runs come from, player by player" right={`${s.team}, ${s.where}`} note={NI.ring(d)}>
       <RunRing d={s.ring} /><div className="plain"><T>{s.ring.tell}</T></div><Explain {...three(s.ring)} /></Tile>}
     {s.given && <Tile span={12} title="Given and got" right="wides and no-balls, game by game" note={NI.given(d)}>
       <GivenGot d={s.given} several={(d.ticked?.length ?? 1) > 1} /><div className="plain">{s.given.tell}</div><Explain {...three(s.given)} /></Tile>}

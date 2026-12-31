@@ -10,7 +10,7 @@ import pandas as pd
 from ccstats import ranking as RK
 from ccstats import rankings as R
 from ccstats import whatfor
-from ccstats.stats import counted, ordinal, poss
+from ccstats.stats import counted, num, ordinal, poss
 
 from . import styleguide as SG
 
@@ -206,7 +206,7 @@ def peaks(top: pd.DataFrame, now: dict, what: str, where: str) -> dict | None:
     far = max(fell, key=lambda r: r["value"] - r["now"], default=None)
     tell = (f"{SG.listed(r['player'] for r in best)} {'is' if len(best) == 1 else 'are'} at their best right now." if 0 < len(best) <= 3 else f"{len(best)} of the {len(rows)} are at their best right now." if best else "Nobody here is at their best today.")
     tell += f" {far['player']} has come down the furthest: {far['text']} then, {far['now_text']} today." if far else ""
-    tell += f" {counted(len(gone), 'player')} of these {'is' if len(gone) == 1 else 'are'}n't ranked any more." if gone else ""
+    tell += f" {num(len(gone))} of them {'is' if len(gone) == 1 else 'are'}n't ranked any more." if gone else ""
     mark = int(rows[min(2, len(rows) - 1)]["value"])
     ever = top[top.rating.round(2) >= mark]
     still = [p for p in ever.player if p in now and round(float(now[p]), 2) >= mark]

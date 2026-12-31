@@ -801,7 +801,7 @@ def _goals(career, team, tracked, goals, ctx) -> dict:
             seen.add(k)
             uniq.append(g)
     ch = GL.choices(career, team)
-    series_opts = [s["series"] for s in FX.series_groups(tracked, team)] if len(tracked) else []
+    series_opts = [s["series"] for s in FX.series_groups(tracked, team) if s["state"] in ("to come", "under way")] if len(tracked) else []          # (one that's over can't be a goal any more)
     kinds = [dict(v=k, label=v, group="Team") for k, v in FX.GOAL_KINDS.items() if k != "player"] + \
             [dict(v=k, label=v, group="Team") for k, v in GL.TEAM_KINDS.items()] + \
             [dict(v="player", label=FX.GOAL_KINDS["player"], group="Player")] + \

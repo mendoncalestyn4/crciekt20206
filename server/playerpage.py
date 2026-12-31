@@ -1509,9 +1509,8 @@ def _bowl_rules(career, player, section, season, ids, spells, kind) -> dict:
                                              "both innings: the ones to bowl on a final day.")
     ww = PD.with_without(career, ids, player)
     a, b = ww["with"], ww["without"]
-    test = ww["kind"] == "multi"
     shows = ""
-    for_ = "Tells a strike bowler from a containing one, so you know who to bowl when you must stop the runs." + (" In Tests, maidens show the control too." if test else "")
+    for_ = "Tells a strike bowler from a containing one, so you know who to bowl when you must stop the runs." + (" Maidens show the control too." if np.isfinite(a["maidens_per_10"]) or np.isfinite(b["maidens_per_10"]) else "")
     if min(a["spells"], b["spells"]) < FEW_SPELLS:
         shows = f"Too few spells yet to say which kind they are: {FEW_SPELLS} with a wicket and {FEW_SPELLS} without are needed." if a["spells"] + b["spells"] else ""
     elif np.isfinite(a["economy"]) and np.isfinite(b["economy"]) and a["economy"]:
@@ -1520,10 +1519,10 @@ def _bowl_rules(career, player, section, season, ids, spells, kind) -> dict:
                 "a container: tight whether or not the wickets come" if d < 5 else "in between")
         shows = f"Economy {fmt(a['economy'], 2)} in spells with a wicket, {fmt(b['economy'], 2)} without ({signed_pct(d)}): {word}."
     out["with_without"] = dict(rows=[dict(label="Took a wicket", spells=a["spells"], wickets=a["wickets"], economy=fmt(a["economy"], 2),
-                                          maidens=fmt(a["maidens_per_10"], 1) if test else "–",
+                                          maidens=fmt(a["maidens_per_10"], 1),
                                           parts=dict(bruns=a["runs"], bballs=a["balls"], wkts=a["wickets"], binns=a["spells"])),
                                      dict(label="Wicketless", spells=b["spells"], wickets=0, economy=fmt(b["economy"], 2),
-                                          maidens=fmt(b["maidens_per_10"], 1) if test else "–",
+                                          maidens=fmt(b["maidens_per_10"], 1),
                                           parts=dict(bruns=b["runs"], bballs=b["balls"], wkts=0, binns=b["spells"]))],
                                shows=shows, for_=for_)
     out["streaks"] = E.bowling_streaks(spells, kind)
@@ -1589,7 +1588,7 @@ def _bowling(career, player, section, season, ids, spells, bowl_t, kind, season_
             ("first", "Bowling first or second", spells.assign(s=np.where(spells.batting_first, "Their side batted first", "Their side bowled first")), "s"),
             ("opposition", "Against each team", spells, "opposition")]):
         t = A.split_bowling(d, col).sort_values("wickets", ascending=False, kind="stable")
-        splits.append(dict(title=title, rows=bars(t, col, "economy", [f"{counted(wk, 'wicket')}, {averaging(a)}" if wk else "no wickets" for wk, a in zip(t.wickets, t.average)]),
+        splits.append(dict(title=title, top=split_top(t.assign(overs=t.balls / 6), col, "economy", low_better=True, count="overs"), rows=bars(t, col, "economy", [f"{counted(wk, 'wicket')}, {averaging(a)}" if wk else "no wickets" for wk, a in zip(t.wickets, t.average)]),
                            shows=split_shows(t.assign(overs=t.balls / 6), col, "economy",
                                              econ if econ is not None else np.nan,
                                              "overs", low_better=True, dec=2) + " Lower is better.",

@@ -316,14 +316,6 @@ export function RaceChart({ inns, par, mine, first, second }: { inns: Wickets["i
 const PARTS: [string, keyof Excitement, string][] = [["The finish", "finish", ""], ["Twists and turns", "twists", ""], ["A comeback", "comeback", ""],
   ["The stakes", "stakes", "1"], ["Big moments", "show", "½"], ["A shock result", "shock", "½"]];
 
-/** The parts said in tenths that add up to the rating as it's said: 1.0, 2.7, 0.8 and 1.0 make 5.6 (they were 1.0, 2.7, 0.82 and 1.0: 5.5, 30 December). A rating held at 10 has more in its parts. */
-function tenths(v: number[], total: number): number[] {
-  const want = Math.round(total * 10), low = v.map((x) => Math.floor(x * 10 + 1e-9)), left = want - low.reduce((a, x) => a + x, 0);
-  if (left < 0 || left > v.length) return v;
-  const up = new Set(v.map((x, i) => [x * 10 - low[i]!, i] as const).sort((a, b) => b[0] - a[0]).slice(0, left).map(([, i]) => i));
-  return low.map((x, i) => (x + (up.has(i) ? 1 : 0)) / 10);
-}
-
 /** Chart 5: the rating out of 10 on a dial, the coloured arc made of what earned it (after the 1 every match starts at), a notch at the usual rating
  *  here, and beside it each part with its points and why. */
 export function ExcitementMeter({ ex, what }: { ex: Excitement; what: string }) {
@@ -334,7 +326,7 @@ export function ExcitementMeter({ ex, what }: { ex: Excitement; what: string }) 
   const said = (name: string, why: string) => (why.toLowerCase().startsWith(`${name.toLowerCase()} (`) && why.endsWith(")") ? why.slice(name.length + 2, -1) : why);
   const parts = [{ name: "Every match starts at", most: "", v: Number(ex.start ?? 0), col: t.grey, why: "" },
     ...PARTS.map(([name, key, most], i) => ({ name, most, v: Number(ex[key] ?? 0), col: cols[i]!, why: said(name, ex.whys?.[i] ?? "") }))];
-  const tenth = tenths(parts.map((p) => p.v), ex.rating);
+  const tenth = ex.tenths;             // (as the server says them, so the words under the chart give the same)
   const size = Math.min(w, 430), r = Math.max(80, size / 2 - 58), th = Math.max(26, r * 0.2), cx = size / 2, cy = r + 46, big = Math.round(r * 0.4), H = cy + 26 + Math.ceil(big * 1.22);
   const ang = (v: number) => Math.PI - (Math.min(v, 10) / 10) * Math.PI, pt = (v: number, rr: number): [number, number] => [cx + rr * Math.cos(ang(v)), cy - rr * Math.sin(ang(v))];
   const arc = (a: number, b: number, r1: number, r2: number) => { const [x1, y1] = pt(a, r1), [x2, y2] = pt(b, r1), [x3, y3] = pt(b, r2), [x4, y4] = pt(a, r2); return `M${x1} ${y1} A${r1} ${r1} 0 0 1 ${x2} ${y2} L${x3} ${y3} A${r2} ${r2} 0 0 0 ${x4} ${y4} Z`; };

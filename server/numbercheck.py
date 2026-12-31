@@ -375,7 +375,7 @@ def _records_of(n: SC.Count, sec: str, innings: list, spells: list, several: boo
     if n.wins.get(sec):
         out["Biggest wins by runs"] = best([(x[0], x[1], x[2], counted(x[0], "run").replace(",", "")) for x in n.wins[sec]])
     if n.by_innings.get(sec):
-        out["Innings wins"] = best([(x[0], x[1], x[2], f"inns & {counted(x[0], 'run')}".replace(",", "")) for x in n.by_innings[sec]])
+        out["Innings wins"] = best([(x[0], x[1], x[2], f"inns & {int(x[0])}") for x in n.by_innings[sec]])
     if n.stands.get(sec):
         out["Highest partnerships"] = best([(x[0], None, x[3], f"{x[0]}{'*' if x[1] else ''}") for x in n.stands[sec]])
     if n.chases.get(sec):

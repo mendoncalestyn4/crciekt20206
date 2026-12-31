@@ -138,18 +138,19 @@ def _cards(career, section: str) -> tuple:
     return on_career(career, ("hall_cards", section), make)
 
 
-def plaque(career, section: str, player: str, bowler_first: bool = False) -> dict:
-    """His best moments in the competition: the three highest innings and the two best bowling figures, each with its
-    match, and his figures."""
+def plaque(career, section: str, player: str, does: str = "both") -> dict:
+    """Their best moments in the competition, each with its match, and their figures: a batter's three highest innings, a bowler's three best figures (`does`: "bat", "bowl"; the
+    owner's rule, 23 December: a bowler had scores of 22 and 7* among them till 31 December), two of each for an all-rounder."""
+    bats, bowls = {"bat": (3, 0), "bowl": (0, 3)}.get(does, (2, 2))
     b, of_b, w, of_w, date = _cards(career, section)
     b, w = b.iloc[of_b.get(player, [])], w.iloc[of_w.get(player, [])]
-    best_bat = b.assign(k=b.runs * 2 + (~b.out)).sort_values(["k", "match_id"], ascending=[False, True]).head(3)
-    best_bowl = w.assign(k=w.wickets * 1000 - w.runs).sort_values(["k", "match_id"], ascending=[False, True]).head(2)
+    best_bat = b.assign(k=b.runs * 2 + (~b.out)).sort_values(["k", "match_id"], ascending=[False, True]).head(bats)
+    best_bowl = w.assign(k=w.wickets * 1000 - w.runs).sort_values(["k", "match_id"], ascending=[False, True]).head(bowls)
     moments = [dict(what=f"{int(r.runs)}{'' if r.out else '*'} v {r.opposition}", date=date[r.match_id], id=r.match_id)
                for r in best_bat.itertuples() if r.runs > 0]
     spells = [dict(what=f"{int(r.wickets)}/{int(r.runs)} v {r.opposition}", date=date[r.match_id], id=r.match_id)
               for r in best_bowl.itertuples() if r.wickets > 0]
-    moments = spells + moments if bowler_first else moments + spells   # what took him in comes first
+    moments += spells
     outs = int(b.out.sum())
     return dict(moments=moments, runs=int(b.runs.sum()), average=(b.runs.sum() / outs) if outs else None,
                 wickets=int(w.wickets.sum()), bowl_average=(w.runs.sum() / w.wickets.sum()) if w.wickets.sum() else None)

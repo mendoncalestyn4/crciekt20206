@@ -16,7 +16,7 @@ from ccstats import points as PT
 from ccstats import teamplay as TP
 from ccstats import together as TG
 from ccstats import whatfor as WF
-from ccstats.stats import Scope, counted, kind_of, player_tables, signed_num
+from ccstats.stats import FEW_WAYS, SLIGHT, Scope, counted, kind_of, luck_size, player_tables, signed_num
 
 from . import boxlook as BX
 from . import insightlook as IK
@@ -366,10 +366,11 @@ def _bat_or_bowl(career, ids, where, mine, ticked, team) -> dict:
             continue
         d = (r.bf_win_pct or 0) - (r.ch_win_pct or 0)
         rows.append([r.team, f"{pct(r.bf_win_pct)} ({r.bf_decided})", f"{pct(r.ch_win_pct)} ({r.ch_decided})",
-                     "Bat first" if d >= 10 else "Bowl first" if d <= -10 else "Either"])
+                     "Either" if abs(d) < 10 or min(r.bf_decided, r.ch_decided) < FEW_WAYS or luck_size(r.bf_win_pct / 100 * r.bf_decided, r.bf_decided, r.ch_win_pct / 100 * r.ch_decided, r.ch_decided) < SLIGHT
+                     else "Bat first" if d > 0 else "Bowl first"])
     if rows:
         t = table(["Team", "Batting first", "Batting second" if multi or several else "Chasing", "Advice"], rows, num=[1, 2],
                   hi=[r[0] in set(mine) for r in rows])
-        t["note"] = "Their own win % each way (decided games in brackets). Advice needs a 10-point gap; with few games it is only a hint."
+        t["note"] = "Their own win % each way (decided games in brackets). Advice needs a 10-point gap, five games each way and more between them than luck often makes."
         out["teams_table"] = t
     return out

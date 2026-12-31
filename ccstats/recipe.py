@@ -23,8 +23,8 @@ TOP = {"t20": 50, "one": 70, "multi": 100}
 HAUL = {"t20": 4, "one": 4, "multi": 5}
 
 
-def ingredients(career, ids, team: str) -> pd.DataFrame:
-    """One row per game of `team` here with a result: won (bool) and each ingredient (bool)."""
+def _of_one(career, ids, team: str) -> pd.DataFrame:
+    """`ingredients`, of one competition."""
     from . import partnerships as P
     from .stats import bars_for, kind_of
     m = career.matches[career.matches.match_id.isin(set(ids))]
@@ -65,19 +65,45 @@ def ingredients(career, ids, team: str) -> pd.DataFrame:
     return d
 
 
+def ingredients(career, ids, team: str) -> pd.DataFrame:
+    """One row per game of `team` here with a result: won (bool) and each ingredient (bool). Every competition by its own bars, par and usual extras (attrs: `bars`, one of
+    each competition in the agreed order): one par of 226 for Tests, ODIs and T20Is together was above every T20's total (31 December)."""
+    from .together import apart
+    parts = [(sec, _of_one(career, own, team)) for sec, own in apart(career, ids)]
+    parts = [(sec, d) for sec, d in parts if len(d)]
+    if not parts:
+        return pd.DataFrame()
+    out = pd.concat([d for _, d in parts], ignore_index=True)
+    out.attrs["bars"] = [dict(d.attrs, section=sec) for sec, d in parts]
+    return out
+
+
 def recipe(career, ids, team: str) -> list[dict]:
     """[{what, with_n, with_won (%), without_n, without_won (%), diff}] biggest difference first; only ingredients with
     RECIPE_MIN games each way."""
     d = ingredients(career, ids, team)
     if d.empty:
         return []
-    k = d.attrs
-    words = {"opening": f"An opening stand of {k['good']} or more",
-             "top": f"A batter making {TOP[k['kind']]} or more",
-             "haul": f"A bowler taking {HAUL[k['kind']]} wickets or more",
-             "above_par": f"A first-innings total above the par ({k['par']:.0f})",
-             "under_par": f"Keeping them under the par ({k['par']:.0f}) in their first innings",
-             "few_extras": f"Giving away fewer extras than usual (under {k['extras']:.0f})",
+    bars = d.attrs["bars"]
+
+    def each(value, of=lambda v: f"{v}") -> str:
+        """The bar, or each competition's own: "60", "100 in Tests, 60 in ODIs, 50 in T20Is"; past four of them, "its own competition's"."""
+        got: dict[str, list[str]] = {}
+        for k in bars:
+            got.setdefault(of(value(k)), []).append(k["section"])
+        if len(got) == 1:
+            return next(iter(got))
+        return ", ".join(f"{v} in {' and '.join(ss)}" for v, ss in got.items()) if len(bars) <= 4 else ""
+    whole = lambda v: f"{v:.0f}"   # noqa: E731
+    good, top, haul = each(lambda k: k["good"]), each(lambda k: TOP[k["kind"]]), each(lambda k: HAUL[k["kind"]])
+    par, extras = each(lambda k: k["par"], whole), each(lambda k: k["extras"], whole)
+    one = lambda v: len(bars) == 1 or v.isdigit()   # noqa: E731
+    words = {"opening": f"An opening stand of {good} or more" if one(good) else "A good opening stand for the format" + (f" ({good})" if good else ""),
+             "top": f"A batter making {top} or more" if one(top) else "A big score from one batter" + (f" ({top})" if top else ""),
+             "haul": f"A bowler taking {haul} wickets or more" if one(haul) else "A big haul from one bowler" + (f" ({haul})" if haul else ""),
+             "above_par": f"A first-innings total above the par ({par})" if par else "A first-innings total above the par of its competition",
+             "under_par": f"Keeping them under the par ({par}) in their first innings" if par else "Keeping them under the par of its competition in their first innings",
+             "few_extras": "Giving away fewer extras than usual" + (f" (under {extras})" if extras else ""),
              "bat_first": "Batting first"}
     out = []
     for col, what in words.items():

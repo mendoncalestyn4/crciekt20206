@@ -376,7 +376,7 @@ def story(career, secs, player: str, ids, label, whole: bool) -> dict | None:
         after = "" if last is None or not rows[-1]["place"] else f" Now {SG._ordinal(rows[-1]['place'])} of {rows[-1]['of']}."
         out["acts"] = dict(acts=got, top=a["top"], top_said=top_said, tell=SG.listed(say)[0].upper() + SG.listed(say)[1:] + "." + after, **SG.lines(
             f"The career cut where it changes: before the first season in {top_said} {who} {here}, from it to the last of them, and since. Each column is a season: {'a match as a share of ' + usual_said if several else 'the average impact of a match'}, with the place on top.",
-            f"{rows[mid['seasons'][0]]['season']}" + (f" to {rows[mid['seasons'][-1]]['season']}" if len(mid["seasons"]) > 1 else "") + f", {val(mid['value'])} {unit}, {mid['at_top']} of {counted(len(mid['seasons']), 'season')} in {top_said}",
+            f"{rows[mid['seasons'][0]]['season']}" + (f" to {rows[mid['seasons'][-1]]['season']}" if len(mid["seasons"]) > 1 else "") + f", {val(mid['value'])} {unit}, " + (f"{mid['at_top']} of {counted(len(mid['seasons']), 'season')} in {top_said}" if mid["at_top"] < len(mid["seasons"]) else f"{'every season' if len(mid['seasons']) > 1 else 'that season'} in {top_said}"),
             "The whole career at a glance: how long it took, how long it lasted, and what's come since.", best_label="The best years"))
     # 30G: the five greatest matches
     if len(five):

@@ -764,14 +764,13 @@ def _rain_games(career, ticked, mine, fits=None) -> dict:
               f"Of those with a winner, the side batting first won {r['first'] or 'none'} and the side chasing {r['second'] or 'none'}." if r["decided"] else "")]
     for t, x in r["yours"].items():
         lines.append(f"{t} in rain games here: {only_these((x['W'], 'won'), (x['L'], 'lost'), (x['DT'], 'drawn or tied'), (x['NR'], 'with no result'))}.")
-    games = table(["Date", *(["Competition"] if several else []), "Match", "Result"], [[x["date"], *([of[x["match_id"]]] if several else []), x["match"], x["result"]] for x in r["rows"][:40]],
-                  links=[x["match_id"] for x in r["rows"][:40]])
+    games = table(["Date", *(["Competition"] if several else []), "Match", "Result"], [[x["date"], *([of[x["match_id"]]] if several else []), x["match"], x["result"]] for x in r["rows"]],
+                  links=[x["match_id"] for x in r["rows"]])
     return dict(tiles=[_tile("Rain games", lines, right=counted(r['games'], 'game'),
                              note="A game shortened by rain is one whose scorecard shows a revised target or overs, or a "
                                   "no result; the rain rule is DLS (or the game's own). These games are left out of the "
                                   "score-to-aim-for sums and judged on their margin by the excitement rating."),
-                       _tile("Every rain game here, newest first", table_=games,
-                             right=f"the newest 40 of {len(r['rows'])}" if len(r["rows"]) > 40 else "")])
+                       _tile("Every rain game here, newest first", table_=games)])
 
 
 def _predictions(career, ticked, mine, fits=None) -> dict:

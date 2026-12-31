@@ -95,7 +95,7 @@ function per<X>(list: Each<X>[] | undefined, one: X | null | undefined, draw: (x
 
 const lines = (x: Lines) => ({ is_: x.is_, best: x.best, best_label: x.best_label, best_id: x.best_id, shows: x.shows, for_: x.for_ ?? "", luck: x.luck });
 const Sp = ({ s, overall, dec = 1, unit, low }: { s: Split; overall?: number | null; dec?: number; unit?: string; low?: boolean }) =>
-  <><SplitBars rows={s.rows} reference={overall} dec={dec} unit={unit} lowBetter={low} /><Explain {...lines(s)} /></>;
+  <><SplitBars rows={s.rows} reference={overall} dec={dec} unit={unit} lowBetter={low} top={s.top} /><Explain {...lines(s)} /></>;
 // (the numbers all one size, as big as lets the longest stay on one line: "14,770", "11/44"; found on 23 December, "11 / 44" broke in two and made
 // the whole row twice as tall)
 const emOf = (v: ReactNode) => [...String(v ?? "")].reduce((a, c) => a + (/[\d–-]/.test(c) ? 0.63 : 0.36), 0);

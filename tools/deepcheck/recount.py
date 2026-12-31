@@ -338,7 +338,7 @@ def main() -> None:
                                        for ci in main_inns], result=card["result"]))
         teams = {card["home"], card["away"]}
         # (two of one name in a side's batting list, and only one of them bowls: whichever the site says)
-        twice = {ci["team"]: {n for n, k in Counter(b["name"] for b in ci["bat"]).items() if k > 1} for ci in main_inns}
+        twice = {t: {n for n, k in xi.items() if k > 1} for t, xi in elevens(card).items()}       # (one of two printed alike who plays alone too: with_seconds)
         for ci, si in pairs:
             k = int(si.innings_no)
             counts["innings"] += 1
@@ -364,7 +364,7 @@ def main() -> None:
                 printed = Counter(b["name"] for b in ci["bat"])
                 for cb, sr in zip(ci["bat"], sb.itertuples()):
                     counts["batting rows"] += 1
-                    if sr.player not in expected(cb["name"], ci["team"], printed[cb["name"]] > 1):
+                    if sr.player not in expected(cb["name"], ci["team"], printed[cb["name"]] > 1 or cb["name"] in twice.get(ci["team"], ())):
                         names[(cb["name"], sr.player)] += 1
                         diff(k, "batter", cb["name"], sr.player)
                         continue

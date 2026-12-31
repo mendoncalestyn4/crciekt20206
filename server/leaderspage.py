@@ -896,15 +896,15 @@ def _inducted(career, ticked, mine) -> dict:
     for sec in ticked:
         job = WF.jobs(career, sec)
         for r in H.inductions(career, sec).itertuples():
-            pl = H.plaque(career, sec, r.player, bowler_first="wickets" in r.route and "runs" not in r.route)
-            figs = [counted(r.matches, "match")]
             does = job.get(r.player, "both") if "runs and" not in r.route else "both"       # (in their own terms: a bowler by wickets)
+            pl = H.plaque(career, sec, r.player, does)
+            figs = [counted(r.matches, "match")]
             if r.runs and does != "bowl":
                 figs.append(counted(r.runs, "run") + (f" at {fmt(pl['average'], 2)}" if pl["average"] is not None else ""))
             if r.wickets and does != "bat":
                 figs.append(counted(r.wickets, "wicket") + (f" at {fmt(pl['bowl_average'], 2)}" if pl["bowl_average"] is not None else ""))
             if r.pom:
-                figs.append(f"{int(r.pom)} Player of the Match")
+                figs.append(f"{counted(r.pom, 'Player of the Match award')}")
             plaques.append(dict(player=r.player, team=r.team, date=on_day(r.date), id=r.match_id, route=r.route, on=r.date,
                                 also=r.also, figures=" · ".join(figs), section=sec if several else "",
                                 moments=[dict(what=x["what"], date=on_day(x['date']), id=x["id"]) for x in pl["moments"]],

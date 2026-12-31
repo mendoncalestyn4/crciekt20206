@@ -23,7 +23,7 @@ from ccstats import realluck as RL
 from ccstats import teamdeep as TD
 from ccstats import together as TG
 from ccstats import whatfor as WF
-from ccstats.stats import counted, enough, kind_of, poss, two_of
+from ccstats.stats import between, counted, enough, kind_of, poss, two_of
 
 from . import insightlook as IK
 from . import round9 as R9
@@ -169,7 +169,7 @@ def _fire(career, ids, hi, ticked) -> dict:
             some, least = _enough(d, "times")
             x = some.head(20)
             part["table"] = table(["Player", "Team", "Times", "Win % then", "Win % otherwise", "Lift"],
-                                  [[r.player, r.team, int(r.times), pct(r.pct_when), pct(r.pct_other), signed(r.lift)]
+                                  [[r.player, r.team, int(r.times), pct(r.pct_when), pct(r.pct_other), signed(between(r.pct_when, r.pct_other))]
                                    for r in x.itertuples()], num=[2, 3, 4, 5], hi=hi(x.team))
             part["table"]["luck"] = [R9.fire_mark(career, ticked, r.player, side, ids) for r in x.itertuples()]        # round 9
             part["table"]["note"] = ("" if not several else ("A big score" if side == "bat" else "A haul") + f", by each format's own bar: {TG.bars_said(career, ids, bars)}"
@@ -615,8 +615,8 @@ def _debuts(career, ticked, mine) -> dict:
     t["note"] = (f"Every player here by the season of their first match in {where}. "
                  + ("Whoever was first seen in a competition's opening season was already playing when your career began, not in a class. " if several else
                     "The first season in the career is everyone already playing when your career began, not a class. ")
-                 + "Still playing: played in the latest "
-                 f"season here. Best marks: the highest average mark out of 10 over {DB.MARKS_FROM} or more series (or "
+                 + "Still playing: a match here in the last year. "
+                 f"Best marks: the highest average mark out of 10 over {DB.MARKS_FROM} or more series (or "
                  "tournaments). Lit: a class with one of your players still playing.")
     still = [dict(season=r["season"], players=[dict(player=p, team=r["teams"].get(p, ""), mine=r["teams"].get(p) in mine_s)
                                                for p in r["still"]][:30], more=max(0, len(r["still"]) - 30))

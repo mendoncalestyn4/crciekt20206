@@ -8,7 +8,7 @@ import numpy as np
 import pandas as pd
 
 from . import teamplay as TP
-from .stats import KIND, UsualBatter, runs_saved
+from .stats import KIND, SLIGHT, UsualBatter, luck_size, runs_saved
 
 FEW = 5                # games each way before one way is called better
 CLEAR = 5.0            # points of win % between the two before it is a difference at all
@@ -30,9 +30,9 @@ def both_ways(career, groups: list, team: str) -> list[dict]:
         pa, pb = a["win_pct"], b["win_pct"]
         call = "few"
         if a["decided"] >= FEW and b["decided"] >= FEW:
-            p = (a["won"] + b["won"]) / (a["decided"] + b["decided"])
-            wobble = 100 * np.sqrt(max(p * (1 - p), 1e-9) * (1 / a["decided"] + 1 / b["decided"]))      # (how far the two are apart by luck alone, usually)
-            call = "" if abs(pa - pb) < max(CLEAR, wobble) else "first" if pa > pb else "second"
+            # (as everywhere a way is called better, stats.luck_size: 5 of 7 against 5 of 5 was called till 31 December)
+            sure = luck_size(a["won"], a["decided"], b["won"], b["decided"]) >= SLIGHT
+            call = "" if abs(pa - pb) < CLEAR or not sure else "first" if pa > pb else "second"
         way = lambda r, f: dict(won=r["won"], decided=r["decided"], lost=r["lost"], drawn=r["drawn"], pct=r["win_pct"], every=TP.record(e[e.batted_first == f])["win_pct"])   # noqa: E731
         out.append(dict(section=section, first=way(a, True), second=way(b, False), call=call, multi=TP.is_multi(t)))
     return out

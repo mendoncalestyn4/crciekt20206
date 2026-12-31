@@ -45,7 +45,7 @@ export function SeriesMarks() {
                 set={(v) => open(d.group, d.ticked, v)} /></div></Tile>
           {b && <>
             {b.sides.map((side) => (
-              <Tile key={side.team} span={12} title={`${side.mine ? "⭐ " : ""}${side.team} · ${b.label}`} right="every player, best first" note={<p>{b.note}</p>}>
+              <Tile key={side.team} span={12} title={`${side.mine ? "⭐ " : ""}${side.team} · ${side.label}`} right="every player, best first" note={<p>{b.note}</p>}>
                 <MarksTable r={{ players: side.rows }} keep={keep} /></Tile>))}
             <Tile span={12} title="Team of the series" right="both sides, by their marks" note={<p>The best eleven of the series from both sides: the six best batters, the four best bowlers and the best of the rest, each by their mark.</p>}>
               <table className="c"><thead><tr><th>Player</th><th>Role</th><th className="r">Mark</th><th>In the series</th></tr></thead>

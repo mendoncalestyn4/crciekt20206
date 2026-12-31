@@ -5,6 +5,8 @@
     "module": "ESNext",
     "moduleResolution": "bundler",
     "jsx": "react-jsx",
+    "jsxImportSource": "whole",
+    "paths": { "whole/*": ["./src/whole/*"] },
     "strict": true,
     "noUnusedLocals": true,
     "noUnusedParameters": true,

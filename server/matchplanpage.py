@@ -15,7 +15,7 @@ from ccstats import preview as PV
 from ccstats import realluck as RL
 from ccstats import whatfor as WF
 from ccstats import worth as WO
-from ccstats.stats import counted, often, ordinal, poss
+from ccstats.stats import counted, often, on_usual, ordinal, poss
 
 from . import oppolook as OPL
 from . import round9 as R9
@@ -434,7 +434,10 @@ def weak_spots(career, ids, me: str) -> list[str]:
         r = at.iloc[0]
         key = at.attrs["key"]
         v, v0 = r[key], at.attrs[key]
-        if np.isfinite(v) and v > v0:
+        if at.attrs["several"]:
+            if np.isfinite(r.on_usual) and r.on_usual > 0:
+                lines.append(f"{r.player} is your most expensive regular bowler: {'an average' if key == 'average' else 'an economy'} {on_usual(r.on_usual)} on the usual in the same formats.")
+        elif np.isfinite(v) and v > v0:
             lines.append(f"{r.player} is your most expensive regular bowler: "
                          + (f"economy {v:.2f} against {v0:.2f}." if key == "economy" else f"average {v:.1f} against {v0:.1f}."))
     ct = MP.collapses_and_tail(career, ids, me)

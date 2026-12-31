@@ -13,8 +13,9 @@ import { inkOn, throughLine } from "./measure";
 
 /** One stat split one way, as horizontal bars: the label on the left, the number at the end, the player's overall as a
  *  dashed line. `lowBetter`: economy (the shortest bar is the best). */
-export function SplitBars({ rows, reference, dec = 1, height, unit = "", lowBetter = false }: {
+export function SplitBars({ rows, reference, dec = 1, height, unit = "", lowBetter = false, top }: {
   rows: Bar[]; reference?: number | null; dec?: number; height?: number; unit?: string; lowBetter?: boolean;
+  /** the part its words call the best (null: none is): it's the lit one, whatever a part with three overs in it shows (31 December) */ top?: string | null;
 }) {
   const t = useTheme();
   const [box, w] = useWidth();
@@ -25,6 +26,7 @@ export function SplitBars({ rows, reference, dec = 1, height, unit = "", lowBett
     const best = lowBetter ? Math.min(...vals) : Math.max(...vals), max = Math.max(...vals, reference ?? 0, 1) * 1.05;
     // (a figure the dashed line would run through stands inside its bar instead: 23 December)
     const inside = (v: number, lit: boolean) => throughLine(v, reference, max, fx(v, dec) + unit, 17) ? { label: { position: "insideRight", color: lit ? inkOn(t.led) : t.ink } } : {};
+    const lit = (r: Bar) => shown.length > 1 && (top === undefined ? r.value === best : r.label === top);
     return {
       grid: { left: 6, right: 70, top: 8, bottom: 8, containLabel: true },
       xAxis: { show: false, max },
@@ -32,13 +34,13 @@ export function SplitBars({ rows, reference, dec = 1, height, unit = "", lowBett
         axisLabel: { color: t.ink, fontFamily: "Bebas Neue", fontSize: ts(15), margin: 10, ...names.axis } },
       tooltip: { ...L.TT, formatter: (p: { dataIndex: number }) => { const r = shown[p.dataIndex]; return r ? `${r.label}: ${r.value == null ? "–" : fx(+r.value, dec)}${unit}${r.note ? `<br/><span style="opacity:.75">${r.note}</span>` : ""}` : ""; } },
       series: [{ type: "bar", barWidth: "58%",
-        data: shown.map((r) => ({ value: r.value, itemStyle: { color: r.value === best && shown.length > 1 ? t.led : alpha(t.led, 0.55), borderRadius: 0 },
-          ...inside(r.value ?? 0, r.value === best && shown.length > 1) })),
+        data: shown.map((r) => ({ value: r.value, itemStyle: { color: lit(r) ? t.led : alpha(t.led, 0.55), borderRadius: 0 },
+          ...inside(r.value ?? 0, lit(r)) })),
         label: { show: true, position: "right", ...L.VAL(17), formatter: (p: { value: number }) => fx(+p.value, dec) + unit },
         ...(reference != null ? { markLine: { silent: true, symbol: "none", label: { show: false }, lineStyle: { color: t.ink, type: "dashed", width: 1.5, opacity: 0.6 },
           data: [{ xAxis: reference }] } } : {}) }],
     };
-  }, [t, shown, reference, dec, unit, lowBetter, names.key]);
+  }, [t, shown, reference, dec, unit, lowBetter, names.key, top]);
   if (!shown.length) return <div className="empty">Nothing to show yet.</div>;
   const tall = names.lines > 1 ? 34 + shown.length * Math.max(40, ts(15) * names.lines + 10) : 0;
   return <div ref={box}><EChart option={option} height={Math.max(tall, height ?? Math.max(110, 34 + shown.length * 40))} label="Split" /></div>;

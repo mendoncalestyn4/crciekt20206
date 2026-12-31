@@ -238,6 +238,13 @@ def best_and_worst(edges: dict, apart: float = 0.0):
     return (hi, lo) if hi != lo and edges[hi][0] - edges[lo][0] > apart and plain(hi) > plain(lo) else None
 
 
+def luck_size(a: float, n: float, b: float, k: float) -> float:
+    """How far a of n and b of k are apart in luck's own size: under 1.3 luck makes such a difference easily (5 of 7 against 5 of 5), twice it is a clear one. At an even
+    chance's wobble: a side that won all of five isn't sure to win the sixth. 0 with either empty."""
+    return abs(a / n - b / k) / (0.25 / n + 0.25 / k) ** 0.5 if n and k else 0.0
+
+
+SLIGHT, CLEARLY = 1.3, 2.0         # luck_size: a slight edge, a clear one
 FEW_WAYS, FEW_IN_100 = 5, 20        # games each way before one is called better; games before a share is said "in 100"
 
 
@@ -261,6 +268,11 @@ def better_way(ways, none: str = "No games yet.") -> str:
 def times_won(share: float, n: int) -> str:
     """How often, in words that say how much it rests on: "64 in 100", and under twenty games "6 of 7" (until 29 December: "100 in 100", from one match)."""
     return f"{share:.0f} in 100" if n >= FEW_IN_100 else f"{round(share * n / 100):,} of {n:,}"
+
+
+def between(a: float, b: float, dec: int = 0) -> float:
+    """What lies between two figures as they're read: 81% and 36% are 45 apart (+46 stood beside them, 31 December), 69% and 68% one."""
+    return round(round(float(a), dec) - round(float(b), dec), dec) if np.isfinite(a) and np.isfinite(b) else np.nan
 
 
 def on_usual(pct: float) -> str:
