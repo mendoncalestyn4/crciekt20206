@@ -141,7 +141,8 @@ Read these at the start of every session. They come from the owner and hold unti
 - **In bulk** (31 December, about 23:30 IST, the owner: "add it to read me do it in bulk find it in bulk like u did 110 and fix together"): bugs are found in bulk and fixed in bulk, as with the 110 of 31 December. Many long
   checks run side by side on GitHub's machines (overnight, or when the limits run out; each run written down with what it checks, `design/deepcheck/night1jan.md`); when they're over, all their results are read in one go and
   listed by kind; then everything is mended together, with one build and one round of tests for the whole group, while the next checks run. Never one bug, one test round at a time. Still every bug at its root with
-  its own test, and no check skipped or shortened. When a big group is mended and every test is green, it may go out as an update before the last checks are done.
+  its own test, and no check skipped or shortened. **One update, at the very end**, when all 77 checks are done (the owner, a few minutes later, asked about
+  sending the first group sooner: "No no all together"): nothing goes out before that unless the owner asks for it.
 - **No target date** (25 December, about 11:25 IST, the owner: "Don't keep a target take time"): no finishing time is aimed for or promised for the 77 checks; they're done when everything found is put right.
 - **One short note in the evening, nothing in between** (25 December, about 11:35 IST, the owner: "No need to update me with ss or texts or anything only in the evening once"; an hour
   before: "Don't give me summary each thing give it once it's all done"): no pictures and no texts during the day; one short note each evening, one summary at the very end with the
