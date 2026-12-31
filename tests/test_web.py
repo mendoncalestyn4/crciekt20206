@@ -787,7 +787,7 @@ def test_a_saved_picture_is_the_tile_as_it_looks(browser, site, tmp_path, size, 
     tip). The whole kind: every chart tile of these pages, saved with its own button, is laid over the page itself."""
     live, _ = site
     live.request("/api/program", json.dumps({"action": "size", "size": size}).encode(), "application/json")
-    pg = browser.new_page(viewport={"width": 1440, "height": 900}, accept_downloads=True, device_scale_factor=screen)
+    pg = browser.new_page(viewport={"width": 1440, "height": 1300}, accept_downloads=True, device_scale_factor=screen)        # (higher than any chart: a taller one is photographed a few dots short)
     mid = live.json("/api/matches")["matches"][0]["id"]
     seen, bad = 0, []
     try:

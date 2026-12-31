@@ -78,7 +78,7 @@ export function Competitions() {
             {d.league.note && <div className="note">{d.league.note}</div>}
           </Tile>}
           {d.race_on && (rm.race ? <Tile span={12} title="Title race"><Missing why={rm.race} /></Tile> : r && <><Tile span={12} title="Title race" note={r.title ? NC.whoWins(d) : undefined}>
-            <div className="drops">
+            {(r.title || r.groups.length > 0 || !r.fixed) && <div className="drops">
               <div className="drop"><label className="droplab" htmlFor="cp-games">League games per team</label>
                 <input id="cp-games" className="typed num" type="number" min={1} max={60} value={r.games} disabled={r.fixed} title={known} onChange={(e) => set({ games: e.target.value })} /></div>
               <div className="drop"><label className="droplab" htmlFor="cp-places">Places that go through{r.many ? " (per group)" : ""}</label>
@@ -88,17 +88,18 @@ export function Competitions() {
                 <input id="cp-extra" className="typed num" type="number" min={0} max={8} value={r.extra} disabled={!r.knockouts || r.fixed} title={known}
                   onChange={(e) => set({ extra: e.target.value })} /></div>}
               {r.teams.length > 0 && <Pick label="Team in colour" value={r.pick} options={r.teams} set={(v) => set({ pick: v })} />}
-            </div>
+            </div>}
             {r.title && <><WhoWins d={r.title} pick={r.pick} right={`${d.event} ${d.season}`} /><div className="plain">{r.title.tell}</div><Explain {...three(r.title)} /></>}
             {r.groups.length > 0 && <div className="glabel" style={{ marginTop: 18 }}>The table and the chances now</div>}
             {r.groups.map((g, i) => <div key={i}>{g.label && <div className="glabel">{g.label}</div>}<Grid t={g} /></div>)}
             {r.caption && <div className="note">{r.caption}</div>}
-            <div className="note">{r.note}</div>
+            {(r.title || r.groups.length > 0) && <div className="note">{r.note}</div>}
           </Tile>
           {r.road && <Tile span={12} title={`${poss(r.road.team)} road to the trophy`} note={NC.trophyRoad(d)}><RoadToTrophy d={r.road} right={`${d.event} ${d.season}`} />
             {r.road.tell && <div className="plain">{r.road.tell}</div>}<Explain {...three(r.road)} /></Tile>}</>)}
           {m.knockouts ? <Tile span={12} title="Knockouts"><Missing why={m.knockouts} /></Tile> : d.knockouts && (d.knockouts.road || d.knockouts.beside.length > 0) && <Tile span={12} title={d.knockouts.road ? "The road to the cup" : "Knockouts"} right={`${d.event} ${d.season}`} note={NC.road(d)}>
             {d.knockouts.road && <><CupRoad d={d.knockouts.road} /><div className="plain">{d.knockouts.road.tell}</div></>}
+            {d.knockouts.note && <div className="plain">{d.knockouts.note}</div>}
             <Aside games={[...(d.knockouts.road?.rest ?? []), ...d.knockouts.beside]} />
             {d.knockouts.road && <Explain {...three(d.knockouts.road)} />}
           </Tile>}

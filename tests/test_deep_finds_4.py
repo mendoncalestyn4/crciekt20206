@@ -621,3 +621,18 @@ def test_runs_before_the_rain_are_nobodys_luck():
     wet = PL.expected_wins(b.career(), {r["match_id"] for r in b.m}).set_index("team")
     assert dry.expected.to_dict() == wet.expected.to_dict() and dry.won.to_dict() == wet.won.to_dict()
     assert wet.expected.sum() == pytest.approx(6)
+
+
+def test_two_finals_in_a_season_name_no_champion():
+    """The files of two playthroughs: Honours names nobody, while the title race said "Sydney won it" by the later final and the road to the cup hung one final under the other (31 December)."""
+    from server import comppage as CP, cuplook as CUPL
+    b = Book()
+    for i, (day, home, away, stage, won) in enumerate([("2028-01-01", "Perth", "Sydney", "", "Perth"), ("2028-01-02", "Hobart", "Sydney", "", "Hobart"), ("2028-01-05", "Perth", "Hobart", "Final", "Perth"),
+                                                       ("2028-03-01", "Perth", "Sydney", "", "Sydney"), ("2028-03-05", "Sydney", "Hobart", "Final", "Sydney")]):
+        b.match(f"m{i}", day, home, away, section="Big Bash League", fmt="T20", level="Domestic", winner=won, stage=stage)
+        b.inns(f"m{i}", 1, home, away, [(f"{home} {q}", 30, 20, True) for q in range(5)])
+        b.inns(f"m{i}", 2, away, home, [(f"{away} {q}", 31, 20, True) for q in range(5)])
+    c = b.career()
+    assert CUPL.two_finals(c.matches) and not CUPL.two_finals(c.matches[c.matches.date < "2028-02-01"])
+    import inspect
+    assert inspect.getsource(CP).count("CUPL.two_finals(") == 2            # the race and the road both ask it

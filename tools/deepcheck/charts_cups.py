@@ -83,8 +83,10 @@ def road(look, got):
     look.eq("there are knock-outs", bool(k), bool(ko))
     if not k or not ko:
         return
-    r, main = k["road"], [m for m in ko if m.stage != "Plate Final"]
-    look.eq("the games beside it", sorted(g["id"] for g in k["beside"]), sorted(m.id for m in ko if m.stage == "Plate Final"))
+    two = sum(m.stage == "Final" for m in ko) > 1           # (two finals: no champion, so no road to it: every game by itself)
+    r, main = k["road"], [] if two else [m for m in ko if m.stage != "Plate Final"]
+    look.eq("the games beside it", sorted(g["id"] for g in k["beside"]), sorted(m.id for m in ko if two or m.stage == "Plate Final"))
+    look.eq("it says there are two finals", "Two finals" in k["note"], two)
     for g in k["beside"]:
         one(look, g, ko)
     if not look.eq("there is a road", bool(r), bool(main)) or not r:

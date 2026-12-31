@@ -680,7 +680,7 @@ export type CompPage = { choices: { event: string; matches: number; seasons: str
   every?: GridT & { note?: string };
   missing?: Record<string, string>; bilateral?: boolean; race_on?: boolean;
   league?: { title: string; groups: CompGrid[]; note: string } | null;
-  knockouts?: { road: CupRoadT | null; beside: KoGame[] } | null;
+  knockouts?: { road: CupRoadT | null; beside: KoGame[]; note?: string } | null;
   series?: { table: CompGrid; each: { label: string; team: string; id: string; teams: string; matches: GridT }[] } | null;
   series_pick?: number;
   series_one?: { missing: Record<string, string>; team: string; ladder?: Series | null; xi?: (NGrid & { title: string }) | null; tournament?: Tour | null } | null;

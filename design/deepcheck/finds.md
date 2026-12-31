@@ -499,6 +499,7 @@ Every find: what was wrong, where, how many times in the owner's career when it 
 | 493 | 48 | "They have played …" and its buttons on the Team page and Opponent preview, and My team's history within a season, in the alphabet's order | the agreed order |
 | 494 | 1 | Analytics, Luck: in limited overs, runs made before the rain with no reply counted as runs for and none against, so the side was due more wins | the runs of the games somebody won |
 | 495 | 40 | Records, the record timeline: the crown lay on the last words before it when the reign that stands is short (one window in a thousand) | those words go one row up |
+| 496 | 30 | Competitions, a season with two finals among its scorecards (files of two playthroughs): Honours named no champion, the title race said "Sydney won it" and the road to the cup hung one final under the other ("lost the final but had a second chance in the final") | both say that there are two finals; every knockout stands by itself |
 
 Counters' own mistakes in the same runs (seeds 64733–64756): two innings of a match with a third-wicket stand of 63 each, "Trinidad & Tobago Stars" taken for a pair, "the last match" of a list of one, a chance rounded twice, Home or Away picked.
 

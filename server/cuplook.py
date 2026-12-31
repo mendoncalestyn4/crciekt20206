@@ -53,6 +53,15 @@ def _said(r, team: str) -> str:
 
 
 # --------------------------------------------------------------------------- 63A · the road to the cup
+TWO_FINALS = "Two finals of this season are among your scorecards, so nobody can be called its champion"
+
+
+def two_finals(m: pd.DataFrame) -> bool:
+    """Whether a season's matches hold more than one final (files of two playthroughs): Honours names no champion then (extras.py), so nothing else does either (31 December: "Sydney won it", and a
+    road on which a side "lost the final but had a second chance in the final")."""
+    return int((m.stage == "Final").sum()) > 1
+
+
 def road(career, ko: pd.DataFrame, event: str, season: str) -> dict | None:
     """The knockouts as a tree with the final in the middle: each side's last game before it hangs on that side, and its two sides' games on it in turn. `nodes`: the game, how many rounds out from
     the final (1 is next to it), left or right, and the game and the row it leads to."""

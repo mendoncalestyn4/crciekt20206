@@ -254,8 +254,10 @@ def _body(career, event, season, ids) -> dict:
         ko = T.knockouts(career, ids)
         if ko.empty:
             return None
-        plate = ko[ko.stage == CUPL.BESIDE]
-        return dict(road=CUPL.road(career, ko, event, season), beside=[CUPL.game(career, r) for r in plate.itertuples()])
+        twice = CUPL.two_finals(ko)
+        plate = ko if twice else ko[ko.stage == CUPL.BESIDE]
+        return dict(road=None if twice else CUPL.road(career, ko, event, season), beside=[CUPL.game(career, r) for r in plate.itertuples()],
+                    note=f"{CUPL.TWO_FINALS} and there's no one road to the cup. Settings, Data check lists them." if twice else "")
     part("knockouts", knockouts)
 
     def series():
@@ -401,7 +403,10 @@ def _race(career, event, season, q, mine, sched=None) -> dict:
         elif now["state"] == "league over":
             res["caption"] = "The league stage is over" + (" (see the knockouts below)." if m.knockout.any() else
                                                            "; its knockouts aren't among your scorecards." if ko else ".")
-        got = RL.title(career, event, season, hist, col, what) if len(hist) else None
+        twice = CUPL.two_finals(m)
+        if twice:
+            res["caption"] = f"{CUPL.TWO_FINALS} and the race can't be told. Settings, Data check lists them."
+        got = RL.title(career, event, season, hist, col, what) if len(hist) and not twice else None
         if got:
             res["teams"] = [x["team"] for x in got["sides"]]                  # (the plate's sides play for their own final)
             if pick not in res["teams"]:

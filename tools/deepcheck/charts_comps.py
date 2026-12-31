@@ -229,6 +229,8 @@ def title_race(look, got):
     knock-outs, one title in all, who is out and since when (no game after it, by the points or by a lost knock-out), the champions at the end, each side's game that day and its next one,
     the best days, the favourites, and every stop of the road. (Nothing looked at it till 29 December: a side on "0%" won the title, and a season long over was still open.)"""
     ms, r = here(look, got), ((got.get("race") or {}).get("race") or {})
+    if ms and r and sum(m.stage == "Final" for m in ms) > 1:
+        look.eq("two finals: no champion, no race", (r["title"], r["road"], "Two finals" in r.get("caption", "")), (None, None, True))
     if not ms or not r.get("title"):
         return
     from charts_more import champion

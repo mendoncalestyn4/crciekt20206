@@ -131,9 +131,9 @@ def host_record(career) -> pd.DataFrame:
                 continue
             final = g[g.stage == "Final"]
             finish = "out before the knockouts"
-            if len(final) and h in (final.winner.iloc[-1], final.tiebreak_winner.iloc[-1]):
+            if len(final) == 1 and h in (final.winner.iloc[-1], final.tiebreak_winner.iloc[-1]):
                 finish = "champions"
-            elif len(final) and h in (final.home.iloc[-1], final.away.iloc[-1]):
+            elif len(final) == 1 and h in (final.home.iloc[-1], final.away.iloc[-1]):
                 finish = "runners-up"
             elif mine.knockout.any():
                 stages = mine[mine.knockout].stage

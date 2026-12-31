@@ -11,6 +11,7 @@ from charts_elevens import same
 from charts_leaders import lists, number
 from charts_season import scope
 from charts_stands import stands_of
+from truth import award
 
 
 def day(d, year: bool = True) -> str:
@@ -66,7 +67,7 @@ def season(look, got):
     f = rv.get("final")
     look.eq("the final", f and f["id"], final[0].id if len(final) == 1 else None)
     if f:
-        look.eq("the final's sides and best player", (set(f["teams"].split(" v ")), f["pom"]), (set(final[0].teams if hasattr(final[0], "teams") else (final[0].home, final[0].away)), final[0].motm or f["pom"]))
+        look.eq("the final's sides and best player", (set(f["teams"].split(" v ")), f["pom"]), (set(final[0].teams), (award(final[0]) or ("", final[0].motm or f["pom"]))[1]))
     # the records that stood when the season began and fell in it
     earlier = [m for m in t.pick(section=got["section"]) if ms and m.date < min(x.date for x in ms)]
     then, now = lists(earlier), lists(earlier + ms)
