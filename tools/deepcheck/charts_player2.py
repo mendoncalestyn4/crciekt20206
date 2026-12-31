@@ -453,3 +453,39 @@ def spells_by_match(t, sec: str) -> dict:
             out[z[1].id].append(z)
         t._sbm[sec] = out
     return t._sbm[sec]
+
+
+# ---------------------------------------------------------------- numbers no check had read till 31 December ("Chases lost" had innings in it with nothing to chase)
+def _per_out(g: list) -> float | None:
+    return per(sum(i.runs for i in g), sum(i.out for i in g))
+
+
+@check("a player when chasing, and after a poor game", "players pages", "")
+def chasing_and_after(look, got):
+    q = page(look, got)
+    if not q:
+        return
+    p, secs, mine, balls = q
+    c = (got.get("batting") or {}).get("chasing") if isinstance(got.get("batting"), dict) else None
+    g = [i for i in mine if i.x.no == (4 if i.kind == "multi" else 2) and i.m.how == "win"]
+    if isinstance(got.get("batting"), dict) and "chasing" in got["batting"]:
+        look.eq("has batted in a chase", c is not None, bool(g))
+    if c:
+        w, lost = [i for i in g if i.m.winner == i.team], [i for i in g if i.m.winner != i.team]
+        look.eq("chases won, lost, not out in wins", (c["won_innings"], c["lost_innings"], c["not_out_in_wins"]), (len(w), len(lost), sum(not i.out for i in w)))
+        near(look, "average in wins", c["won_average"], _per_out(w), 0.0501)
+        near(look, "average in defeats", c["lost_average"], _per_out(lost), 0.0501)
+    b = got.get("bounce") or {}
+    for side, rows, bad in (("bat", [(i.m, i.runs, i.out) for i in mine], lambda r: r[1] < 10 and r[2]), ("bowl", [(m, w.wkts, w.runs) for w, m, _ in balls], lambda r: r[1] == 0 and r[2] >= 30)):
+        d = b.get(side)
+        poor = [r for r in rows if bad(r)]
+        look.eq(f"{side}: poor ones", d["poor"] if d else 0, len(poor)) if "bounce" in got else None
+        if not d or not d["shown"] or len(secs) > 1:
+            continue
+        games = list(dict.fromkeys(r[0].id for r in rows))
+        after = {y for x, y in zip(games, games[1:]) if x in {r[0].id for r in poor}}
+        then = [r for r in rows if r[0].id in after]
+        mean = (lambda v: per(sum(r[1] for r in v), sum(r[2] for r in v))) if side == "bat" else (lambda v: per(sum(r[2] for r in v), sum(r[1] for r in v)))
+        look.eq(f"{side}: games after one", d["followed"], len(after))
+        near(look, f"{side}: the game after", d["after_avg"], mean(then), 0.0501)
+        near(look, f"{side}: the usual", d["usual_avg"], mean(rows), 0.0501)

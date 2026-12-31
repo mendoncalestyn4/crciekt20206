@@ -444,7 +444,7 @@ def test_data_check_counts_every_line_its_tabs_list_and_never_gives_a_name_twice
     c2.fixes = f
     sm = DC.summary(c2)
     assert sm["counts"]["Shared names"] == 0 and sm["counts"]["Your changes"] == len(DC.your_changes(c2)) == 1
-    with pytest.raises(DC.Refused, match="There's a B Azam already"):
+    with pytest.raises(DC.Refused, match="B Azam is somebody's name already"):
         DC.change(c, "split", dict(player="M Khan", team="Rajshahi", new_name="B Azam"))
     DC.change(c, "split", dict(player="M Khan", team="Rajshahi", new_name="M Khan (Rajshahi)"))
 

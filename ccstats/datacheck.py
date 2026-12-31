@@ -198,7 +198,7 @@ def change(career, action: str, b: dict) -> tuple[Fixes, str]:
         if not new or new == p:
             raise Refused("Give them a different name to show.")
         if new in set(players(career)):          # (two players under one name again, maybe in the very same match)
-            raise Refused(f"There's a {new} already. Give them a name nobody has.")
+            raise Refused(f"{new} is somebody's name already. Give them one nobody has.")
         f.splits.append({"player": p, "team": t, "new_name": new})
         return f, f"Done: {p} at {t} is now {new}."
     if action == "join":                     # one player under two names: only by your click
