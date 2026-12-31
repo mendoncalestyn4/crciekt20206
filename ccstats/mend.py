@@ -128,7 +128,8 @@ def career_back(store, name: str, why: Exception) -> Career:
             write_atomic(f, data)
             if folder:
                 Watcher(store).rescan(folder)
-            store.mended.append(f"The file of {name} couldn't be read ({type(why).__name__}), so its newest backup is in its place"
+            gone = "was gone" if isinstance(why, FileNotFoundError) else f"couldn't be read ({type(why).__name__})"
+            store.mended.append(f"The file of {name} {gone}, so its newest backup is in its place"
                                 + (", and the matches since come back from your Scorecards folder." if folder else "."))
             return Career.from_pack(data)
     if folder and Path(folder).is_dir():

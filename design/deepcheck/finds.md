@@ -542,3 +542,8 @@ Looked at and left: MAX_SOLUTIONS in `ccstats/partnerships.py` (the first 400 or
 633. **"12 / Dec" in a headline:** a sentence taken apart at its names was a list in a list, and its pieces weren't held together (`web/src/whole/jsx-runtime.ts`).
 
 The checks' own: the readers outside pytest saw the joiners in "2027–28" (`tools/deepcheck/asread.py` now, for them all); two figures one under the other in a cell read as one ("296" and "7": "2967" without its comma); the program started by `oldversions.py` closed by itself after four minutes because no window was open (as it should).
+634. **A career whose own file is gone** (a cleaner, a hand slipped) while its settings, Scorecards folder and backups are there: "No career is open yet" on every page, and with nothing new in the folder its cards were never read again. It's put back at the first page asked for, from the newest backup and the folder, or the folder alone (`server/site.py`, `ccstats/mend.py`; `test_a_careers_file_that_is_gone`). Found by check 55.
+
+Check 55 (`tools/deepcheck/oldversions.py`), from 2026.12.24.258, the version on the owner's PC: settings, notes, goals, schedule, plans, a joined name, the backup: nothing lost; 360 of 360 answers as a new user's; new matches come in after it.
+
+Tests written for the rules of 31 December that had none (`tests/test_look31.py`), and `tests/frozen/wide.json.gz`: a mark of each part of 720 answers of three odd careers with a schedule and goals (weekly, or `WIDE=1`), for check 59.

@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import gzip
 import json
+import os
 import sys
 from pathlib import Path
 
@@ -54,6 +55,19 @@ def test_every_number_on_every_page_is_as_frozen():
     from test_small_careers import blank_lines
     blank = sorted({f"{u.split('?')[0]}{w}" for u in now for w in blank_lines(now[u])})
     assert not blank, blank
+
+
+@pytest.mark.skipif(not (os.environ.get("WEEKLY") or os.environ.get("WIDE")) or sys.platform == "win32", reason="once a week (or WIDE=1), a minute or two each")
+@pytest.mark.parametrize("seed", list(freeze.WIDE))
+def test_the_odd_careers_are_as_frozen(seed):
+    """Three small careers of the odd kinds, 240 answers of each (every page, players, sides, competitions, matches, with a schedule and goals): a mark of every part of each answer is kept
+    (tools/freeze.py, save-wide). It was made on 31 December, when 1,171 of 1,228 small mistakes put into the program on purpose, in lines no test looked at, still slipped through."""
+    with gzip.open(FROZEN / "wide.json.gz", "rt", encoding="utf-8") as f:
+        kept = json.load(f)[str(seed)]
+    now = {u: freeze.marks(v) for u, v in freeze.wide(seed).items()}
+    assert set(now) == set(kept)
+    moved = [f"{u} {at}" for u in kept for at in sorted(set(kept[u]) | set(now[u])) if kept[u].get(at) != now[u].get(at)]
+    assert not moved, (f"{len(moved)} parts of answers moved (what they say: python tools/freeze.py wide-moved COMMIT; if meant: save-wide \"why\"):\n" + "\n".join(moved[:20]))
 
 
 def test_every_kept_answer_is_of_the_tab_it_was_asked_for():

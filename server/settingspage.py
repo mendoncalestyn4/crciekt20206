@@ -155,7 +155,7 @@ def add_folder(site, name: str, folder: str) -> dict:
         raise Refused("Give the career a name.")
     if name in site.names():
         raise Refused("A career with that name already exists. Pick another name.")
-    res = site.watcher.create(name, Path(folder))
+    res = site.watcher.create(name, Path(folder), together=site.lock)
     site.select(name)
     return dict(name=name, **report(res.career))
 
@@ -168,7 +168,7 @@ def save_new(site, career: Career, name: str) -> dict:
     if name in site.names():
         raise Refused("A career with that name already exists. Pick another name.")
     career.name = name
-    site.store.save(career, CareerSettings(name=name))
+    site.store.save(career, CareerSettings(name=name), together=site.lock)
     site.select(name)
     return dict(name=name, **report(career))
 

@@ -66,7 +66,15 @@ class Site:
             try:
                 sig = self._sig(name)
             except OSError:
-                return None
+                # (its file is gone, while its settings, its Scorecards folder and its backups are there: put back from those, as a damaged one is. Until 31 December the site
+                #  said "No career is open yet" till the next new match, and a folder nothing new came to was never read again)
+                try:
+                    self.store.load(name)
+                    sig = self._sig(name)
+                except Exception as e:  # noqa: BLE001 - nothing to put it back from
+                    if not isinstance(e, FileNotFoundError):
+                        hidden.note(e, "a career's file that is gone")
+                    return None
             hit = self._careers.get(name)
             if hit is None or hit[0] != sig:
                 c, _ = self.store.load(name)

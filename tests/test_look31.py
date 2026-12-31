@@ -122,3 +122,107 @@ def test_the_three_columns_say_when_they_do_not_add_up():
     c = b.career()
     t = PG._bowling(c, set(c.matches.match_id), "Kent", "One-Day Cup", False)["plan"]
     assert t["rows"] and all(r[3] + r[4] + r[5] < r[2] for r in t["rows"]) and "can add up to fewer than Wkts" in t["note"]
+
+
+# ---- the rules of that day that had no test of their own yet, each worked out by hand
+
+def test_how_far_apart_in_lucks_own_size():
+    """5 of 5 against 3 of 5: 0.4 over the root of 0.25/5 + 0.25/5 (0.3162) is 1.26, luck's own; against 2 of 5 it's 1.90, a slight edge; 10 of 10 against 3 of 10 it's 3.13, a clear one."""
+    from ccstats.stats import CLEARLY, SLIGHT, luck_size
+    assert luck_size(5, 5, 3, 5) == pytest.approx(1.2649, abs=1e-4) and luck_size(5, 5, 3, 5) < SLIGHT
+    assert SLIGHT < luck_size(5, 5, 2, 5) == pytest.approx(1.8974, abs=1e-4) and luck_size(5, 5, 2, 5) < CLEARLY
+    assert CLEARLY < luck_size(10, 10, 3, 10) == pytest.approx(3.1305, abs=1e-4) and luck_size(3, 10, 10, 10) == luck_size(10, 10, 3, 10)
+    assert luck_size(4, 8, 5, 10) == 0 and luck_size(0, 0, 3, 5) == luck_size(3, 5, 0, 0) == 0
+
+
+def test_the_runs_it_takes_to_see_a_chase_home_in_words():
+    from ccstats.stats import finish_words
+    assert finish_words({"t20"}) == "20 or more" and finish_words({"one"}) == "30 or more" and finish_words({"multi", "one"}) == "30 or more"
+    assert finish_words({"one", "t20"}) == "20 or more in a T20 and 30 or more in a one-day game" and finish_words({"multi"}) == ""
+
+
+def test_nothing_isnt_something_they_did():
+    """"350 runs, 0 wkts" of somebody who does both."""
+    from ccstats import whatfor as WF
+    assert WF.did(None, 350, 0, "year") == "350 runs" and WF.did(None, 0, 12, "year") == "12 wickets" and WF.did("both", 350, 12, "year") == "350 runs, 12 wickets"
+    assert WF.did("bat", 41, 0) == "41 runs" and WF.did("bowl", 0, 1) == "1 wicket" and WF.did("bat", 1, 0) == "1 run"
+
+
+def test_the_arrow_beside_five_innings_is_about_those_five():
+    """Ten ODIs of 20 and then five T20Is of 50, the only ones: no arrow beside those five (there is nothing to set them beside); the way of old it was about the five ODIs before them.
+    With three of the last five in ODIs, it's about those three; with two, it's too early."""
+    from ccstats.form import against_own
+    spread = {"ODIs": 1.0, "T20Is": 1.0}
+    told = lambda secs, runs, **k: against_own(np.array(secs), np.array(runs, dtype=float), 5, 6, spread, 2.0, **k)  # noqa: E731
+    secs, runs = ["ODIs"] * 10 + ["T20Is"] * 5, [20, 22, 18, 20, 21, 19, 20, 20, 22, 18] + [50] * 5
+    assert told(secs, runs, these=True) is None and told(secs, runs)["recent"] == pytest.approx(np.mean(runs[5:10]))
+    three = told(["ODIs"] * 10 + ["T20Is", "ODIs", "T20Is", "ODIs", "ODIs"], runs, these=True)
+    assert three["recent"] == 50 and three["due"] == pytest.approx(20) and three["z"] > 1
+    assert told(["ODIs"] * 10 + ["T20Is", "ODIs", "T20Is", "T20Is", "ODIs"], runs, these=True) is None
+    assert told(["ODIs"] * 4, [20, 22, 18, 20], these=True) is None
+
+
+def test_an_arrow_never_says_the_other_thing_than_the_figures_beside_it():
+    from ccstats.players import _agrees
+    z, now, was = (pd.Series(x, dtype=float) for x in ([1.4, 1.4, -1.2, -1.2, 0.9, np.nan], [19.3, 40.0, 12.0, 30.0, 25.04, 10.0], [36.3, 20.0, 30.0, 12.0, 25.01, 9.0]))
+    got = _agrees(z, now, was)
+    assert got.tolist()[:5] == [0.0, 1.4, -1.2, 0.0, 0.0], "25.04 and 25.01 are both read as 25.0: no arrow"
+
+
+def test_the_usual_in_the_form_guide_is_from_before_the_last_five():
+    """Six innings of 10, out each time, then five of 40: 40 against 10, not against the 23.6 they themselves had made it."""
+    from ccstats.players import form_guide
+    b = Book()
+    for i in range(11):
+        b.match(f"m{i:02}", f"2026-05-{i + 1:02}", "India", "Kenya", section="ODIs", fmt="ODI", winner="India")
+        b.inns(f"m{i:02}", 1, "India", "Kenya", [("A Batter", 10 if i < 6 else 40, 30, True), ("B Other", 5, 10, True)])
+        b.bowl(f"m{i:02}", 1, "Kenya", "India", [("K Bowler", 60, 30, 1 if i < 6 else 3)])
+    c = b.career()
+    bat, bowl = form_guide(c, c.matches.match_id)
+    me = bat.set_index("player").loc["A Batter"]
+    assert (me.recent_avg, me.career_avg, me.trend) == (40, 10, 30) and me["last"] == "40 40 40 40 40"
+    assert bowl.set_index("player").loc["K Bowler"].trend == 2
+
+
+def test_a_test_sets_no_mark_for_a_chase():
+    """625/5 in the second innings of a Test was "the highest winning chase" beside one-day games."""
+    from ccstats.preview import chase_extremes
+    b = Book()
+    b.match("t", "2026-01-01", "Kenya", "India", winner="India")
+    b.inns("t", 1, "Kenya", "India", [("K1", 200, 300, True)]).inns("t", 2, "India", "Kenya", [("I1", 625, 700, False)]).inns("t", 3, "Kenya", "India", [("K1", 100, 300, True)])
+    for i, (a, z, won) in enumerate(((240, 241, "India"), (260, 263, "India"), (300, 280, "Kenya"))):
+        b.match(f"o{i}", f"2026-02-0{i + 1}", "Kenya", "India", section="ODIs", fmt="ODI", winner=won)
+        b.inns(f"o{i}", 1, "Kenya", "India", [("K1", a, 280, False)]).inns(f"o{i}", 2, "India", "Kenya", [("I1", z, 280, False)])
+    c = b.career()
+    got = chase_extremes(c, c.matches.match_id, "India")
+    assert got["best_chase"][:3] == (263, 0, "o1") and got["low_defend"] is None
+    assert chase_extremes(c, c.matches.match_id, "Kenya")["low_defend"][:3] == (300, 0, "o2")
+
+
+def test_a_sides_scoring_against_what_is_usual_in_each_format():
+    """India make 6 an over in ODIs where 5 is usual, 9 in T20Is where 9 is: 100 balls of each. Due: 100 x 5/6 and 100 x 9/6 a ball, 233.3 runs; made 250: 7.1% more. All balls together (the
+    side in more T20Is is quicker) isn't it."""
+    from ccstats.preview import _on_usual
+    b = Book()
+    b.match("o", "2026-02-01", "Kenya", "India", section="ODIs", fmt="ODI", winner="India")
+    b.inns("o", 1, "India", "Kenya", [("I1", 100, 100, False)]).inns("o", 2, "Kenya", "India", [("K1", 200, 260, False)])           # 300 in 360 balls: 5 an over
+    b.match("t", "2026-02-05", "Kenya", "India", section="T20Is", fmt="T20I", winner="India")
+    b.inns("t", 1, "India", "Kenya", [("I1", 150, 100, False)]).inns("t", 2, "Kenya", "India", [("K1", 150, 100, False)])           # 300 in 200 balls: 9 an over
+    c = b.career()
+    got = _on_usual(c, c.matches.match_id, "rpo_for")
+    assert got["India"] == pytest.approx((250 / (100 * 300 / 360 + 100 * 300 / 200) - 1) * 100) == pytest.approx(7.142857)
+    assert got["Kenya"] == pytest.approx((350 / (260 * 300 / 360 + 150) - 1) * 100)
+
+
+def test_nothing_is_said_of_a_bowler_from_under_five_innings():
+    """"Top-order hunter · Cheap" of somebody seen twice."""
+    from ccstats.players import bowling_plan
+    b = Book()
+    for i in range(5):
+        b.match(f"m{i}", f"2026-05-0{i + 1}", "India", "Kenya", section="ODIs", fmt="ODI", winner="India")
+        b.inns(f"m{i}", 1, "Kenya", "India", [("K1", 5, 10, True), ("K2", 5, 10, True), ("K3", 90, 100, False)])
+        b.b[-3]["bowler"] = b.b[-2]["bowler"] = "Often" if i else "Seldom"
+        b.bowl(f"m{i}", 1, "India", "Kenya", [("Often", 60, 30, 2 if i else 0), ("Seldom", 60, 70, 0 if i else 2)] if i < 4 else [("Often", 60, 30, 2), ("Third", 60, 70, 0)])
+    c = b.career()
+    got = bowling_plan(c, c.matches.match_id, "India").set_index("player").tags
+    assert got["Often"].startswith("Top-order hunter · Cheap") and got["Seldom"] == got["Third"] == "Too early to say"

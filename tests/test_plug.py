@@ -96,6 +96,32 @@ def test_a_file_no_disk_can_read_back(home, how):
     assert site.current() == NAME and len(site.career().matches) == 9 and json.loads((store.root / "folders.json").read_text(encoding="utf-8"))[str(folder)]["career"] == NAME
 
 
+@pytest.mark.parametrize("backup", [True, False])
+def test_a_careers_file_that_is_gone(home, backup):
+    """31 December (deep check 55): the file of the matches gone (a cleaner, a hand slipped), everything else there: "No career is open yet" on every page, and since nothing new was in the
+    folder its cards were never read again. It's put back at the first page asked for: the newest backup and the folder, or the folder alone."""
+    store, _ = home
+    _again(store)
+    if not backup:
+        for b, _ in store.backups(NAME):
+            b.unlink()
+    d = store._dir(NAME)
+    (d / MEND.PACK).unlink()
+    (d / "career.ready.pickle").unlink(missing_ok=True)
+    site, said = _again(store)
+    assert len(site.career().matches) == 8 and site.settings(NAME).notes == {"a": "an old note"} and ("was gone, so its newest backup is in its place" in said) == backup, said
+    # nothing to put it back from: no career, and no fault either
+    (d / MEND.PACK).unlink()
+    st = store.load_settings(NAME)[1]
+    st.folder = ""
+    store.save_settings(st)
+    for b, _ in store.backups(NAME):
+        b.unlink()
+    L._JSON_CACHE.clear()
+    from server.site import Site
+    assert Site(L.CareerStore(store.root)).career() is None
+
+
 def test_a_whole_file_is_never_swapped_for_a_backup(home, monkeypatch):
     """A fault of the site's own while it reads a career: said as it is, and the file stays where it is."""
     store, _ = home

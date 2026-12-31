@@ -7,6 +7,8 @@ fails, unless the change is meant: then this is run again and the reason written
     python tools/freeze.py moved     # what isn't as it was frozen, put together by the page and the figure (looked at before saving)
     python tools/freeze.py save "why the numbers changed"    # keep a new frozen copy, with the reason
     python tools/freeze.py save-long "why"                   # the same for the 20-season career (the weekly check)
+    python tools/freeze.py save-wide "why"                   # the same for three odd made-up careers (WIDE), a mark of each part of 700 answers
+    python tools/freeze.py wide-moved OLD-COMMIT             # what moved there, in full: the same answers asked of that commit's code and of this
 
 The careers: "fixtures" (the test scorecards, played as India, as the browser tests have it; every test run) and
 "long" (the 20-season made-up career, tests/longcareer.py; the weekly run)."""
@@ -140,6 +142,84 @@ def part(which: str, k: int, out: Path) -> None:
         live.stop()
 
 
+# three small careers of the odd kinds (tools/deepcheck/makecareer.py): matches given up half way; dates at the edges of the year; anything that can happen in a card. 31 December: of 1,228 small
+# mistakes put into the program on purpose, most of those no test noticed were in what only such careers show
+WIDE = {69001: 240, 67001: 240, 68001: 240}
+
+
+def wide_site(seed: int):
+    """The career, served; and which of its answers are asked for (the same ones every time)."""
+    import random
+    sys.path[:0] = [str(ROOT / "tools" / "deepcheck")]
+    import counted
+    import harvest
+    from ccstats.local import CareerStore
+    from server.app import create_app
+    from serverkit import Live
+    store = CareerStore(counted.made(_folder("wide-"), seed, 2, 0.25))          # (with a schedule and goals of every kind)
+    store.save_preference("tour_done", True)
+    c, s = store.load(store.names()[0])
+    dice, urls = random.Random(seed), []
+    of = harvest.addresses(c, s.my_teams[:2], ["pages", "players", "matches", "teams", "comps", "close"])
+    for kind, share in (("pages", .5), ("players", .1), ("teams", .1), ("comps", .15), ("close", .1), ("matches", .05)):
+        urls += dice.sample(of[kind], min(len(of[kind]), round(WIDE[seed] * share)))
+    return Live(create_app(store, web=ROOT / "web" / "dist", watch_every=0)), urls
+
+
+def marks(x, at: str = "", deep: int = 3) -> dict[str, str]:
+    """A short mark of each part of an answer: {where: mark}."""
+    import hashlib
+    if isinstance(x, dict) and deep:
+        out: dict = {}
+        for k, v in x.items():
+            out |= marks(v, f"{at}.{k}", deep - 1)
+        return out
+    return {at: hashlib.md5(json.dumps(x, sort_keys=True, ensure_ascii=False).encode()).hexdigest()[:6]}
+
+
+def wide(seed: int) -> dict:
+    """{address: the whole answer} of one of them."""
+    from urllib.parse import quote
+    live, urls = wide_site(seed)
+    try:
+        return nameless(ask(live, [u if "%" in u else quote(u, safe="/?&=+|") for u in urls]))
+    finally:
+        live.stop()
+
+
+def nameless(x):
+    """Without the letters and figures a series or a goal of the schedule is known by: made up anew each time one is written down."""
+    if isinstance(x, dict):
+        return {k: "" if k == "id" and re.fullmatch(r"[0-9a-f]{10}", str(v)) else nameless(v) for k, v in x.items()}
+    return [nameless(v) for v in x] if isinstance(x, list) else x
+
+
+def wide_all(root: Path = ROOT) -> dict:
+    """{seed: {address: answer}} of all of them, side by side, by the code in `root`."""
+    import subprocess
+    tmp = _folder("freeze-wide-")
+    todo = [subprocess.Popen([sys.executable, str(root / "tools" / "freeze.py"), "wide-part", str(s), str(tmp / f"{s}.json")]) for s in WIDE]
+    if any([p.wait() for p in todo]):
+        sys.exit("a part failed")
+    return {str(s): json.loads((tmp / f"{s}.json").read_text(encoding="utf-8")) for s in WIDE}
+
+
+def told(was: dict, now: dict) -> None:
+    """Every difference between two sets of answers, put together by the page and the figure: how many there are and the first few of each."""
+    from test_frozen import differences
+    kinds: dict = {}
+    for u in was:
+        for d in differences(was[u], now.get(u), limit=10 ** 6):
+            at, what = d.split(": ", 1)
+            k = (u.split("?")[0] + "".join(f" {x}" for x in re.findall(r"[?&]tab=([^&]*)", u)), re.sub(r"\[\d+\]", "[]", at))
+            kinds.setdefault(k, []).append((what, u))
+    for (page, at), got in sorted(kinds.items()):
+        print(f"{page} {at}: {len(got)}")
+        for what, u in got[:3]:
+            print(f"      {what[:170]}")
+    print(f"{sum(map(len, kinds.values()))} differences of {len(kinds)} kinds in {len(was)} answers")
+
+
 def find_urls(pages: list[str]) -> list[str]:
     from playwright import sync_api
     from serverkit import chrome
@@ -166,22 +246,10 @@ def find_urls(pages: list[str]) -> list[str]:
 
 
 def moved(which: str) -> None:
-    """Every difference from the frozen copy, put together by the page and the figure: how many there are and the first few of each."""
-    from test_frozen import differences
+    """Every difference from the frozen copy."""
     with gzip.open(FROZEN / f"{which}.json.gz", "rt", encoding="utf-8") as f:
         was = json.load(f)
-    now = ask_in_parts(which, list(was))
-    kinds: dict = {}
-    for u in was:
-        for d in differences(was[u], now.get(u), limit=10 ** 6):
-            at, what = d.split(": ", 1)
-            k = (u.split("?")[0] + "".join(f" {x}" for x in re.findall(r"[?&]tab=([^&]*)", u)), re.sub(r"\[\d+\]", "[]", at))
-            kinds.setdefault(k, []).append((what, u))
-    for (page, at), got in sorted(kinds.items()):
-        print(f"{page} {at}: {len(got)}")
-        for what, u in got[:3]:
-            print(f"      {what[:170]}")
-    print(f"{sum(map(len, kinds.values()))} differences of {len(kinds)} kinds in {len(was)} answers")
+    told(was, ask_in_parts(which, list(was)))
 
 
 def main() -> None:
@@ -189,6 +257,28 @@ def main() -> None:
     FROZEN.mkdir(parents=True, exist_ok=True)
     if what == "part":
         part(sys.argv[2], int(sys.argv[3]), Path(sys.argv[4]))
+    elif what == "wide-part":
+        Path(sys.argv[3]).write_text(json.dumps(wide(int(sys.argv[2]))), encoding="utf-8")
+    elif what == "save-wide":
+        why = " ".join(sys.argv[2:]).strip()
+        if not why:
+            sys.exit("say why the numbers changed: python tools/freeze.py save-wide \"...\"")
+        got = wide_all()
+        bad = [u for g in got.values() for u, v in g.items() if isinstance(v, dict) and "error" in v]
+        if bad:
+            sys.exit(f"{len(bad)} answers failed, nothing frozen: {bad[:5]}")
+        with gzip.open(FROZEN / "wide.json.gz", "wt", encoding="utf-8") as f:
+            json.dump({s: {u: marks(v) for u, v in g.items()} for s, g in got.items()}, f, sort_keys=True, separators=(",", ":"))
+        with (FROZEN / "CHANGES.md").open("a", encoding="utf-8") as f:
+            f.write(f"- {date.today():%d %B %Y} (the three odd careers): {why}\n")
+        print(f"{sum(map(len, got.values()))} answers of three odd careers marked")
+    elif what == "wide-moved":
+        import subprocess
+        old = _folder("freeze-old-")
+        subprocess.run(f"git archive {sys.argv[2]} | tar x -C '{old}'", shell=True, check=True, cwd=ROOT)
+        (old / "tools" / "freeze.py").write_text(Path(__file__).read_text(encoding="utf-8"), encoding="utf-8")
+        was, now = wide_all(old), wide_all()
+        told({f"{u}&career={s}": v for s, g in was.items() for u, v in g.items()}, {f"{u}&career={s}": v for s, g in now.items() for u, v in g.items()})
     elif what == "moved":
         moved(sys.argv[2] if len(sys.argv) > 2 else "fixtures")
     elif what == "urls":

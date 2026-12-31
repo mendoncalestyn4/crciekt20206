@@ -169,7 +169,7 @@ def used(old: Run, cards: Path, mine: list[str], seed: int, say) -> dict:
     pair = next(((x, y) for t, g in met.groupby(level=0) for x in g.index.get_level_values(1) for y in g.index.get_level_values(1) if x < y and not g[(t, x)] & g[(t, y)]), None)
     if pair:
         code, out = old.ask("/api/datacheck", {"action": "join", "name": pair[0], "keep": pair[1]})
-        did["joined"] = code
+        did["joined"], did["pair"] = code, list(pair)
         if code == 200:
             time.sleep(2)
             old.wait("the joined name is on every page", lambda: not (old.ask("/api/datacheck")[1].get("change") or {}).get("busy") and all(p["player"] != pair[0] for p in old.ask("/api/players")[1].get("players", [{"player": ""}])), 300)
@@ -283,6 +283,10 @@ def main() -> None:
         try:
             c.ask("/api/program", {"action": "size", "size": 80})
             c.matches(did["matches"])
+            if did.get("joined") == 200:          # (the two names joined by the old version's user: a choice kept with the matches, not in the settings)
+                assert c.ask("/api/datacheck", {"action": "join", "name": did["pair"][0], "keep": did["pair"][1]})[0] == 200
+                c.wait("the joined name is on every page", lambda: not (c.ask("/api/datacheck")[1].get("change") or {}).get("busy")
+                       and all(p["player"] != did["pair"][0] for p in c.ask("/api/players")[1].get("players", [])), 300)
             from harvest import addresses
             from onwindows import said
 

@@ -730,8 +730,8 @@ class Watcher:
             data[folder]["snapshot"] = {}
             self._write(data)
 
-    def create(self, name: str, folder: Path) -> SyncResult:
-        """Start a career on a folder, taking everything already in it."""
+    def create(self, name: str, folder: Path, together=contextlib.nullcontext()) -> SyncResult:
+        """Start a career on a folder, taking everything already in it. (`together`: as for CareerStore.save, so nobody finds its settings there and its matches not.)"""
         folder_key = str(folder)
         if self.owner(folder_key):
             raise ValueError(f"{folder} is already watched by {self.owner(folder_key)}")
@@ -740,7 +740,7 @@ class Watcher:
         use_game_names(folder)
         career = Career.build(name, read_files(folder, _in_order(snap)), times=_times(snap))
         settings = CareerSettings(name=name, folder=folder_key)
-        self.store.save(career, settings)
+        self.store.save(career, settings, together)
         data[folder_key] = {"snapshot": snap, "career": name, "times": True}
         self._write(data)
         return _result(career, settings)
