@@ -1443,8 +1443,7 @@ def _wins_goal(career, tracked, goal: dict) -> dict:
         return dict(done=done, text=text, status="missed")
     to_come = PLN.coming(career, tracked, team, fmt)
     if year:
-        to_come = PLN.in_season(to_come, pd.Timestamp(year=int(year), month=1, day=1), pd.Timestamp(year=int(year) + 1, month=1, day=1),
-                                now=int(year) == int(m.date.max().year))
+        to_come = PLN.in_season(to_come, pd.Timestamp(year=int(year), month=1, day=1), pd.Timestamp(year=int(year) + 1, month=1, day=1), career.matches.date.max())
     left = len(to_come)
     if not left:
         return dict(done=done, text=text, status="under way")

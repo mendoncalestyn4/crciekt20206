@@ -267,6 +267,7 @@ def test_a_folder_nothing_has_come_to_is_not_looked_through_again_and_a_new_card
     assert w.sync(str(folder)) is None and len(looks) == 2                       # (asked for without `every`: always)
     shutil.copy2(FIXTURES[3], folder / FIXTURES[3].name)
     assert len(look().added) == 1 and len(looks) == 3
+    os.utime(folder)                                                             # (however long the new card took to be read: the folder changed just now)
     look()
     assert len(looks) == 4                                                       # (so soon after a change another could have the same date: looked at once more)
     time.sleep(0.4)

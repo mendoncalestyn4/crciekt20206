@@ -140,3 +140,13 @@ def test_data_check_lists_them_and_can_give_them_all_back():
     assert told(Career.build("two", files, back)) == PLAN
     with pytest.raises(DC.Refused):
         DC.change(after, "first_always", dict(team="Worcestershire", player=TWO))
+
+
+def test_the_award_goes_to_the_one_who_played_alone():
+    """The number eleven, alone in the side, player of the match: the award went to the opener who wasn't there (GitHub's count of 31 December; his first match was before his debut)."""
+    cards = [(n, t.replace(b"Man of the match: Z Opener", b"Man of the match: R Edavalath")) for n, t in season(PLAN)]
+    c = Career.build("two", cards)
+    assert told(c) == PLAN
+    who = dict(zip(c.matches.sort_values("date").match_id, PLAN))
+    got = dict(zip(c.matches.match_id, c.matches.player_of_match))
+    assert {got[m] for m, x in who.items() if x == "e"} == {ELEVEN} and {got[m] for m, x in who.items() if x != "e"} == {OPENER}

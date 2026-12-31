@@ -42,7 +42,7 @@ def to_come(career, team: str, sched: list | None) -> pd.DataFrame:
 
 def of_year(d: pd.DataFrame, y: int, career) -> pd.DataFrame:
     """Those of an April-to-March year (one with no month yet belongs to the year being played)."""
-    return PLN.in_season(d, pd.Timestamp(year=y, month=4, day=1), pd.Timestamp(year=y + 1, month=4, day=1), SN.april_year(career.matches.date.max()) == y)
+    return PLN.in_season(d, pd.Timestamp(year=y, month=4, day=1), pd.Timestamp(year=y + 1, month=4, day=1), career.matches.date.max())
 
 
 def in_competition(d: pd.DataFrame, career, section: str, season: str) -> pd.DataFrame:
@@ -216,8 +216,11 @@ def easy_hard(career, ticked: list[str], team: str, sched: list | None) -> dict 
     if d.empty:
         return None
     dated = d.anchor[d.anchor.map(lambda x: pd.notna(x) and x.year < 2200).astype(bool)]
-    y = SN.april_year(dated.min() if len(dated) else career.matches.date.max())
-    d = PLN.in_season(d, pd.Timestamp(year=y, month=4, day=1), pd.Timestamp(year=y + 1, month=4, day=1), True)
+    today = career.matches.date.max()
+    y = max(SN.april_year(dated.min() if len(dated) else today), SN.april_year(today))          # (never a season that's over)
+    d = PLN.in_season(d, pd.Timestamp(year=y, month=4, day=1), pd.Timestamp(year=y + 1, month=4, day=1), max(today, pd.Timestamp(year=y, month=4, day=1)))
+    if d.empty:
+        return None
     ss = series_left(d, PLN.chances(career, FX.tracked(career, sched, (team,)), team))
     boxes = []
     for k, name, what in LEVELS:

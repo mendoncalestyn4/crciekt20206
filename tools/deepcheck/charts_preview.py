@@ -163,7 +163,7 @@ def about(look, got):
             look.eq(f"{r[0]} matches and good ones", (r[1], r[2]), (len(x), sum(v >= DECENT[kind] for v in x.values())))
             look.text(f"{r[0]} when", r[3], a, 0, "%")
             look.text(f"{r[0]} when not", r[4], z, 0, "%")
-            look.text(f"{r[0]} gap", r[5], a - z, 0)
+            look.text(f"{r[0]} gap", r[5], None if a is None or z is None else round(a) - round(z), 0)          # (between the two as they're read)
     a = b.get("attack")
     if a and a.get("rows"):
         by = defaultdict(list)

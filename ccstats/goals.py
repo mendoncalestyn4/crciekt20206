@@ -149,19 +149,17 @@ def _april(year: int) -> tuple[pd.Timestamp, pd.Timestamp]:
 def _coming(career, tracked, team: str, fmt: str, year: int) -> pd.DataFrame:
     """The side's matches still to come in the schedule in this format and April-to-March season, each with its chances (planning.coming)."""
     from .planning import coming, in_season
-    from .seasonal import april_year
     d = coming(career, tracked, team, fmt)
-    return in_season(d, *_april(year), now=int(year) == april_year(career.matches.date.max())) if len(d) else d
+    return in_season(d, *_april(year), career.matches.date.max()) if len(d) else d
 
 
 def _to_play(career, tracked, team: str, sections=None, fmt: str = "", year: int = 0) -> pd.DataFrame:
     """The same matches as the projections see them (ahead.rows), by competition or by format and season."""
     from . import ahead as AH
     from .planning import in_season
-    from .seasonal import april_year
     d = AH.rows(career, tracked, team).rename(columns=dict(when="anchor"))
     d = d[d.section.isin(set(sections))] if sections is not None else d[d.format == fmt]
-    return in_season(d, *_april(year), now=int(year) == april_year(career.matches.date.max())) if year and len(d) else d
+    return in_season(d, *_april(year), career.matches.date.max()) if year and len(d) else d
 
 
 def _left(n: int, fmt: str, what: str = "") -> str:

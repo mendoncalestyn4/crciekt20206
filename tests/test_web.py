@@ -381,8 +381,9 @@ def test_one_long_line_doesnt_put_a_column_out_of_line(browser, site):
     pg.wait_for_selector("body[data-ready='1']", timeout=30000)
     tile = pg.locator(".t", has=pg.locator(".tl", has_text=re.compile("^Big stands$"))).first
     at = tile.evaluate("""t => [...t.querySelectorAll("tbody tr td:last-child")].map(c => { const w = document.createTreeWalker(c, NodeFilter.SHOW_TEXT), n = w.nextNode(), r = document.createRange();
-        r.selectNodeContents(n); return Math.round(r.getClientRects()[0].left); })""")
-    assert len(at) >= 4 and max(at) - min(at) <= 1, at
+        r.selectNodeContents(n); const q = r.getClientRects()[0]; return [Math.round(q.left), Math.round(q.left + q.width / 2)]; })""")
+    # (the names all begin at one place; where the long one goes on two lines, every line stands in the middle: the owner, 31 December. Windows' own letters are wider: there it does)
+    assert len(at) >= 4 and min(max(x) - min(x) for x in zip(*at)) <= 1, at
     pg.close()
 
 

@@ -63,7 +63,6 @@ def page(career, q: dict, mine_all: list[str], mine_order: list[str], sched: lis
     choices = ([INTL] if intl else []) + [s for s in in_order(m, counts.index) if s not in intl]
     up = kept(career, ("upcoming", repr(sched), tuple(mine_order)), lambda: FX.upcoming(career, sched, tuple(mine_order))) \
         if mine_order else None
-    nxt = up.iloc[0] if up is not None and len(up) else None
 
     def place_of(team, fmt_):
         if fmt_ in FMT_SECTION and FMT_SECTION[fmt_] in intl:
@@ -72,7 +71,6 @@ def page(career, q: dict, mine_all: list[str], mine_order: list[str], sched: lis
         return (x.section.iloc[-1] if len(x) else None), None
 
     pick, fmt_pick, mine, opp = q.get("section", ""), q.get("format", ""), q.get("mine", ""), q.get("opp", "")
-    where_default = "Neutral"
     if pick not in choices:      # a competition, or several, named as the other pages' addresses have them
         named = [x for x in pick.split("|") if x in intl]
         pick, fmt_pick = (INTL, named[0] if len(named) == 1 else "All") if named else (first_of(pick, choices) or pick, fmt_pick)
@@ -80,9 +78,10 @@ def page(career, q: dict, mine_all: list[str], mine_order: list[str], sched: lis
         start = None
         last_pick = (remembered or {}).get("section", "")
         asked = [mine] if mine in set(m.home) | set(m.away) else []     # (a team named without its competition: that team's next match, or latest game)
-        if asked:
-            theirs = up[up.team == mine] if up is not None and len(up) else None
-            nxt = theirs.iloc[0] if theirs is not None and len(theirs) else None
+        coming = up if up is None or not asked else up[up.team == mine]
+        if coming is not None and opp in set(coming.opponent):          # (an opponent picked on My team: the format of the next match against them)
+            coming = coming[coming.opponent == opp]
+        nxt = coming.iloc[0] if coming is not None and len(coming) else None
         if nxt is not None:
             start = (nxt["team"], nxt["format"], nxt["opponent"])
         elif not asked and (last_pick in intl or last_pick in choices):   # no next match: the competition you last picked anywhere
@@ -99,11 +98,6 @@ def page(career, q: dict, mine_all: list[str], mine_order: list[str], sched: lis
             sec_, fmt_ = place_of(start[0], start[1])
             if sec_ in choices:
                 pick, fmt_pick, mine, opp = sec_, fmt_ or fmt_pick, mine or start[0], opp or start[2]
-                if nxt is not None and nxt["venue"] in ("home", "away", "neutral"):
-                    where_default = nxt["venue"].title()
-                elif nxt is not None and _next_hosts(nxt, hosts):   # a tournament with its hosts picked
-                    hs = _next_hosts(nxt, hosts)
-                    where_default = ("Home" if nxt["team"] in hs else "Away" if nxt["opponent"] in hs else "Neutral")
     group = m[m.section.isin(intl)] if pick == INTL else m[m.section == pick]
     formats = []
     if pick == INTL:
@@ -174,10 +168,15 @@ def page(career, q: dict, mine_all: list[str], mine_order: list[str], sched: lis
                         if me and me not in fmt_teams else "")
     out["where_note"] = where_note
     key = (tuple(sections), me, opp)
+    # where your next match against them is, by your schedule: the same however the page was come to (until 31 December it was your very next match's ground, whoever it's against, and
+    # neutral as soon as a tab or a format was clicked: the address names the competition then)
+    met = up[(up.team == me) & (up.opponent == opp) & up.format.isin(set(here.format))] if up is not None and len(up) and me else None
+    nxt = met.iloc[0] if met is not None and len(met) else None
+    hs = _next_hosts(nxt, hosts) if nxt is not None else []
+    where_default = "Neutral" if nxt is None else nxt["venue"].title() if nxt["venue"] in ("home", "away", "neutral") else "Home" if me in hs else "Away" if opp in hs else "Neutral"
     out["head"] = dict(kept(career, ("preview_head",) + key, lambda: _head(career, ids, me, opp, where_note, where_default)),
                        where_default=where_default)   # (decided now: the kept part is the same wherever it's played)
-    hs = _next_hosts(nxt, hosts) if nxt is not None else []
-    if hs and me and {nxt["team"], nxt["opponent"]} == {me, opp}:   # your next match, in a tournament with hosts
+    if hs:   # your next match against them, in a tournament with hosts
         name = str(nxt["series"]).split(" · ")[0]
         out["hosted"] = kept(career, ("preview_hosted", me, opp, str(nxt["format"]), tuple(hs), name),
                              lambda: _hosted(career, me, opp, str(nxt["format"]), hs, name))

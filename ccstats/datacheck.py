@@ -53,7 +53,6 @@ def summary(career) -> dict:
     left = career.leftovers
     auto = career.auto_splits
     failed = [r for r in getattr(career, "report", []) if r.status == "failed"]
-    fx = career.fixes
     dups = copies(career)
     todo, fine = [], []
     if len(merges):
@@ -103,12 +102,11 @@ def summary(career) -> dict:
                     f"({', '.join(names_[:4])}{' …' if len(names_) > 4 else ''}): each is a competition of its own, with its "
                     "format read from the scorecards. Renamed one in the game? Keep your name files in the game's "
                     "folder, beside the Scorecards folder")
-    n_changes = (len(fx.merges) + len(fx.splits) + len(fx.include) + len(fx.exclude) + len(fx.keep_together)
-                 + len(fx.keep_apart) + (len(joined) if joined is not None else 0))
-    counts = {"Shared names": int(auto.player.nunique()) + len(shared),
+    # (every line its tab lists: a name of two countries, two of a side printed alike, and "one player after all" were left out of the tabs' own counts till 31 December)
+    counts = {"Shared names": int(auto.player.nunique()) + len(shared) + len(two) + len(alike),
               "Player with two names": len(merges) + (len(joined) if joined is not None else 0),
               "Games left out": len(left) + int(conflicts.match_id.nunique()),
-              "Scorecards": len(failed), "Copies": len(dups), "Your changes": n_changes}
+              "Scorecards": len(failed), "Copies": len(dups), "Your changes": len(your_changes(career))}
     labels = {} if failed else {"Scorecards": "Scorecards ✓"}     # nothing to see: the tab says so, with no count
     return dict(todo=todo, fine=fine, counts=counts, labels=labels, needs_you=len(todo))
 
@@ -199,6 +197,8 @@ def change(career, action: str, b: dict) -> tuple[Fixes, str]:
             raise Refused("Pick the player and the team where it's really someone else.")
         if not new or new == p:
             raise Refused("Give them a different name to show.")
+        if new in set(players(career)):          # (two players under one name again, maybe in the very same match)
+            raise Refused(f"There's a {new} already. Give them a name nobody has.")
         f.splits.append({"player": p, "team": t, "new_name": new})
         return f, f"Done: {p} at {t} is now {new}."
     if action == "join":                     # one player under two names: only by your click

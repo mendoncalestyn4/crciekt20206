@@ -121,8 +121,8 @@ def _body(career, tab: str) -> dict:
                      "A mistake the game makes in its own scorecards is put right by the site (when the card proves the "
                      "answer, or else by the closest fair guess, so every total adds up), with a note on that match's "
                      "own page. Only a file that isn't a scorecard at all is listed here."),
-            failed=failed, failed_line=(f"{len(failed)} file(s) couldn't be read as a scorecard (empty or broken), so "
-                                        "they aren't in any stat." if failed else ""),
+            failed=failed, failed_line=("" if not failed else "One file couldn't be read as a scorecard (empty or broken), so it isn't in any stat." if len(failed) == 1 else
+                                        f"{len(failed):,} files couldn't be read as a scorecard (empty or broken), so they aren't in any stat."),
             ok="" if failed else ("✓ The one scorecard adds up." if len(career.matches) == 1 else
                                   f"✓ All {len(career.matches):,} scorecards add up.") + " Nothing needs you here.")
     if tab == "Copies":

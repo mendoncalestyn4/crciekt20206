@@ -112,10 +112,12 @@ def coming(career, tracked: pd.DataFrame, team: str, fmt: str | None = None) -> 
     return d.sort_values("anchor", kind="stable").reset_index(drop=True)
 
 
-def in_season(d: pd.DataFrame, start: pd.Timestamp, end: pd.Timestamp, now: bool) -> pd.DataFrame:
-    """The rows (`anchor`) between start and end; one with no date yet counts when that is the season being played (`now`)."""
-    if d.empty:
-        return d
+def in_season(d: pd.DataFrame, start: pd.Timestamp, end: pd.Timestamp, today: pd.Timestamp) -> pd.DataFrame:
+    """The rows (`anchor`) between start and end; one with no date yet counts when that is the season being played (`today`: the career's latest day). A season that's over has
+    nothing to come, whatever the schedule never crossed off ("7 left" of a year long gone, for a side the career has moved on from, 31 December)."""
+    if d.empty or end <= today:
+        return d.iloc[0:0]
+    now = start <= today
     undated = d.anchor.map(lambda x: pd.isna(x) or x.year >= 2200).astype(bool)
     return d[((d.anchor >= start) & (d.anchor < end)) | (undated & now)]
 
@@ -151,9 +153,8 @@ def projection(career, tracked: pd.DataFrame, team: str, start: pd.Timestamp, en
     g = team_games(career, team)
     g = g[(g.date >= start) & (g.date < end)]
     now = {k: int((g.outcome == k).sum()) for k in ("W", "L", "D", "T", "NR")}
-    from .seasonal import april_year          # (one with no month yet counts in the season being played, as in your goals: 30 December)
-    being = april_year(career.matches.date.max()) == start.year
-    ch, every = in_season(chances(career, tracked, team), start, end, being), in_season(coming(career, tracked, team), start, end, being)
+    today = career.matches.date.max()          # (one with no month yet counts in the season being played, as in your goals: 30 December)
+    ch, every = in_season(chances(career, tracked, team), start, end, today), in_season(coming(career, tracked, team), start, end, today)
     pw = list(every.win / 100) if len(every) else []
     dist = _wins_spread(pw)
     cum = np.cumsum(dist)

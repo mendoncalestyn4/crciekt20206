@@ -224,7 +224,7 @@ def chapters(points: pd.DataFrame, line: pd.DataFrame, innings: pd.DataFrame, st
                 words = f"{X} {done}"
             elif ends and lost <= 2:
                 title = first_new("A flat finish", "A quiet end", "{t} hold them")
-                words = f"only {runs:,} more: {done}" if wa or sa else done
+                words = (f"only {runs:,} more: {done}" if runs else f"not a run more: {done}") if wa or sa else done
             elif lost == 1:
                 title = first_new("{t} strike", "{t} strike again", "Another for {t}", "One more for {t}")
                 words = f"a wicket after {runs} run{'' if runs == 1 else 's'}: {done}" if runs else f"a wicket at once: {done}"

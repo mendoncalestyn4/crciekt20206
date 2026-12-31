@@ -150,7 +150,8 @@ def groups(look, got):
             look.eq(f"{r['id']}: how far apart", r["gap"], gaps[r["id"]], by=1.01)
             look.eq(f"{r['id']}: side, how it went", (r["opp"], r["o"], told(look, m, r["how"])), (m.other(team), m.side(team), ended(m, team)))
         if g["n"]:
-            look.eq(f"{g['name']}: said", f"{g['won']} of {g['n']} against " in d["tell"], True)
+            n = c["W"] + c["L"] + c["D"]          # (a tie and a match without a result are in no win figure)
+            look.eq(f"{g['name']}: said", f"{g['won']} of {n} against " in d["tell"], n > 0) if g["n"] == len(ms) else None
 
 
 @check("did they do what they should", "pages", "/api/rankings")

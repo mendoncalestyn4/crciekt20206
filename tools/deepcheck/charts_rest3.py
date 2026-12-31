@@ -127,7 +127,7 @@ def the_rest(look, got):
         for r in body["comebacks"]["rows"]:
             when, who, least, _, res = r[:5]
             g = [m for m in t.matches if m.section in secs and team in m.teams and day(m.date) == when and m.other(team) == who]
-            look.eq(f"comeback {when}", bool(g) and all(m.winner == team for m in g) and any(m.result == res for m in g), True)
+            look.eq(f"comeback {when}", bool(g) and all(m.winner == team for m in g) and any(m.result in (res, f"{team} won {res}") for m in g), True)          # (how it was won: whose win it is stands over the table)
             if g and look.t._low.get(g[0].id):
                 v = look.t._low[g[0].id]
                 x = min(q[g[0].inns[0].team != team] for q in v)

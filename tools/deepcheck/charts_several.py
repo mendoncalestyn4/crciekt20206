@@ -69,14 +69,16 @@ def two_figures(look, got):
             last = g[-5:]
             look.eq(f"{r['Player']} last five", r["Last 5"], ", ".join(f"{i.runs}{'' if i.out else '*'} {BRIEF.get(i.section, i.section)}" for i in last)) if all(i.section in BRIEF for i in last) else None
             a2(look, f"{r['Player']} average in them", r["Avg last 5"], per(sum(i.runs for i in last), sum(i.out for i in last)))
-            own = lambda k: sum(sum(getattr(i, k) for i in g if i.section == z.section) / sum(i.section == z.section for i in g) for z in last)      # noqa: E731, B023
-            outs = sum(max(sum(i.out for i in g if i.section == z.section), 1) / sum(i.section == z.section for i in g) for z in last)
-            a2(look, f"{r['Player']} usual average", r["Avg here"], own("runs") / outs)
+            # (beside the last five stands what they did before them, each in the competition it was made in: 31 December)
+            was = [[i for i in g[:-5] if i.section == z.section] for z in last]
+            made, outs = (sum(f(w) / len(w) for w in was if w) for f in (lambda w: sum(i.runs for i in w), lambda w: max(sum(i.out for i in w), 1)))
+            a2(look, f"{r['Player']} average before them", r["Avg before"], per(made, outs))
         for r in rows(got.get("bowl")):
             g = balls_(t, r["Player"], secs)
             last = g[-5:]
             a2(look, f"{r['Player']} wickets a spell", r["Wkts/inns last 5"], sum(x[2] for x in last) / len(last))
-            a2(look, f"{r['Player']} usual wickets", r["Wkts/inns"], sum(sum(x[2] for x in g if x[1] == z[1]) / sum(x[1] == z[1] for x in g) for z in last) / len(last))
+            was = [w for w in ([x[2] for x in g[:-5] if x[1] == z[1]] for z in last) if w]
+            a2(look, f"{r['Player']} wickets before them", r["Wkts/inns before"], per(sum(sum(w) / len(w) for w in was), len(was)))
             a2(look, f"{r['Player']} economy", r["Econ last 5"], per(sum(x[3] for x in last), sum(x[4] for x in last), 6), 2)
     if secs := several(look, got, "After a hundred"):
         for r in rows(got.get("after")):

@@ -719,8 +719,8 @@ def _award(m: Match, kind: str, fixes: Fixes, namesakes: dict[tuple[str, str], i
     for inn in m.innings:
         who.update({(raw, inn.team): 0.0 for b, raw in zip(inn.batting, _batting_raw(inn, second)) if b.player == name})
         who.update({(raw, inn.bowling_team): 0.0 for w, raw in zip(inn.bowling, _bowling_raw(inn, namesakes)) if w.player == name})
-    if len(who) < 2:
-        return fixes.rename(name, next(iter(who))[1] if who else "")
+    if len(who) < 2:            # (the name as he's told apart: "(2)" when it's the second of two who played, alone; the award went to the first of them till 31 December)
+        return fixes.rename(*next(iter(who), (name, "")))
     bat = [b for inn in m.innings for b in inn.batting if b.did_bat]
     ball = [w for inn in m.innings for w in inn.bowling]
     pace = sum(b.runs or 0 for b in bat) / max(sum(b.balls or 0 for b in bat), 1)

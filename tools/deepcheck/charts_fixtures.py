@@ -199,7 +199,9 @@ def season_ahead(look, got):
     k = dict((x[0], x[1]) for x in b["kpis"])
     look.eq("played", int(k["Played"].split(" of ")[0]), n["played"])
     res = Counter(r["result"].split(" · ")[0] for r in b["rows"] if r["status"] == "played")
-    look.eq("won and lost", k["Won–lost"].split(" ")[0], f"{res['W']}–{res['L']}")
+    draws = "Won–drawn–lost" in k
+    look.eq("won, drawn and lost", k["Won–drawn–lost" if draws else "Won–lost"].split(" ")[0], f"{res['W']}–{res['D']}–{res['L']}" if draws else f"{res['W']}–{res['L']}")
+    look.eq("a draw is said", draws, res["D"] > 0)
     for r in b["rows"]:
         if r["status"] == "played" and r.get("when"):
             ms = [m for m in t.matches if team in m.teams and f"{m.date.day} {m.date:%b %Y}" == r["when"]]

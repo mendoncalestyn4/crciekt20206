@@ -87,7 +87,7 @@ def check(career, added: list[str], my_teams: list[str], goals: list[dict], seen
                 s = tm[tm.series_id == r.series_id]
                 won, lost, _ = series_score(s, team)
                 n = n_games
-                if won > n // 2 or (len(s) >= n and won > lost):
+                if won > lost + max(n - len(s), 0):          # (as a goal's: 2–0 with two drawn and one to play can't be lost any more; it waited for the last match till 31 December)
                     opp = r.away if r.home == team else r.home
                     say(f"series|{team}|{r.series_id}", "series", "Series won",
                         f"{team} win the {r.format} series against {opp} {won}–{lost}.")

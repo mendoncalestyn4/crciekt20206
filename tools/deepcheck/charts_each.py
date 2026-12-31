@@ -217,13 +217,14 @@ def usual_out(look, got):
     """The preview's two tables (every match of the career says how often each of them takes a wicket or gets out; the meetings are the ones asked about) and Batter v bowler."""
     if look.path == "/api/preview":
         sides, me, opp = (got.get("body") or {}).get("matchups") or [], got.get("mine") or got.get("me"), got.get("opp")
+        on = {"Tests", "ODIs", "T20Is"} if got.get("format") == "All" else {got.get("format") or got.get("section")}
         for s in sides if me and opp else []:
             if "Usual" not in s.get("cols", []):
                 continue
             col = {c: j for j, c in enumerate(s["cols"])}
             for r in s["rows"]:
                 v = dues(look.t).get((r[col["Batter"]], r[col["Bowler"]]), {})
-                ours = lambda m: {me, opp} == set(m.teams) and m.section == (got.get("format") or got.get("section"))      # noqa: E731
+                ours = lambda m: {me, opp} == set(m.teams) and m.section in on      # noqa: E731, B023
                 look.eq(f"{r[col['Bowler']]} v {r[col['Batter']]}: the usual", float(r[col["Usual"]]), sum(e for k, e in v.items() if got.get("mu") or ours(look.t.by_id[k[0]])), by=0.0501)
     if look.path == "/api/stories" and got.get("tab") == "Batter v bowler" and got.get("one") and "Usual" in got["one"]["cols"]:
         g, bat = got["one"], got.get("batter")

@@ -127,7 +127,7 @@ def fire(look, got):
                 look.eq(f"{q} times", r["Times"], len(ids[q]))
                 look.text(f"{q} then", r["Win % then"], a, 0, "%")
                 look.text(f"{q} otherwise", r["Win % otherwise"], b, 0, "%")
-                look.eq(f"{q} lift", NUM(r["Lift"]), None if a is None or b is None else a - b, by=0.5 + 1e-9)
+                look.eq(f"{q} lift", NUM(r["Lift"]), None if a is None or b is None else round(a) - round(b), by=1e-9)          # (between the two as they're read)
     if sec := story(look, got, "Milestones and records"):
         for r in rows(there(look, got, "miles")):
             goal, what = r["Milestone"].replace(",", "").split(" ", 1)

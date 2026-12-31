@@ -121,3 +121,4 @@ Each time the frozen copy (tests/frozen/fixtures.json.gz) is saved again, the re
 - 31 December 2026: 31 December: report cards by the share of those played
 - 31 December 2026 (the three odd careers): 31 December: report cards by the share of those played
 - 31 December 2026 (the 20-season career): 31 December: report cards by the share of those played
+- 31 December 2026: The preview's ground is your next match's against them, whatever is clicked; a season that's over has nothing to come; Data check counts every line of its tabs (31 December)

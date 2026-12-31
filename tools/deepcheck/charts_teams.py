@@ -3,7 +3,7 @@
 
 from __future__ import annotations
 
-from collections import defaultdict
+from collections import Counter, defaultdict
 
 from charts import STAND_OF_NOBODY, Side, against, check, everywhere, mine_in, per, picked
 from charts_players import ave, innings, spells
@@ -136,8 +136,8 @@ def tape(look, got):
     met = [q for q in mx if y in q.teams]
     look.eq("their meetings", len(m["rows"]), len(met)) if not m["none"] else None
     if m["line"]:
-        w = [sum(q.winner == s for q in met) for s in (x, y)]
-        look.eq("the meetings' line", m["line"], f"{len(met)} meeting{'s' * (len(met) != 1)}: {x} {w[0]} – {w[1]} {y}" + (f", {len(met) - sum(w)} other" if len(met) - sum(w) else ""))
+        w, c = [sum(q.winner == s for q in met) for s in (x, y)], Counter(q.side(x) for q in met)
+        look.eq("the meetings' line", m["line"], f"{len(met)} meeting{'s' * (len(met) != 1)}: {x} {w[0]} – {w[1]} {y}" + "".join(f", {k} {q}" for q, k in (("drawn", c["D"]), ("tied", c["T"]), ("without a result", c["N"])) if k))
 
 
 @check("38C bat or bowl", "pages teams", "")
@@ -290,7 +290,9 @@ def c40(look, got):
         if r["bat"] is None or r["ball"] is None:
             look.eq(f"together {r['player']}", r["both"], bat.get(r["player"], 0) + ball.get(r["player"], 0), 0.0101)
         else:          # (the sum of the two as they're read, each counted on its own below)
-            look.eq(f"together {r['player']}", r["both"], round(r["bat"]) + round(r["ball"]), 1e-9)
+            read = lambda v: int(f"{v:.0f}") if abs(abs(v) % 1 - 0.5) > 1e-6 else None      # noqa: E731 - (half a run may be read either way)
+            if None not in (read(r["bat"]), read(r["ball"])):
+                look.eq(f"together {r['player']}", r["both"], read(r["bat"]) + read(r["ball"]), 1e-9)
         look.eq(f"together {r['player']} with the bat", r["bat"] or 0, bat.get(r["player"], 0), 0.0101)
         look.eq(f"together {r['player']} with the ball", r["ball"] or 0, ball.get(r["player"], 0), 0.0101)
         look.eq("the most first", last is None or r["both"] <= last + 1e-6, True)

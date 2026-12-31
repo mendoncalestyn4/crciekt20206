@@ -346,7 +346,7 @@ def like(look, got):
     best = sorted(alike.items(), key=lambda kv: (-kv[1], kv[0]))[:3]
     look.eq("who", [r["player"] for r in d["rows"]], [q for q, _ in best])
     for r, (q, v) in zip(d["rows"], best):
-        look.text(f"{q} alike", r["alike"], v, 0, "%")
+        look.text(f"{q} alike", r["alike"], v if v == 100 else min(v, 99), 0, "%")          # (100% is only for the very same figures)
     said = lambda v: (f"Avg {v[0]:.1f} · SR {v[1]:.1f} · Bdry runs % {v[2]:.1f} · Usual position {v[3]:.0f}" if disc == "Batting" else   # noqa: E731
                       f"Avg {v[0]:.1f} · Econ {v[1]:.2f} · SR {v[2]:.1f} · Usual bowling order {v[3]:.0f}")
     look.eq("their figures", d["own"], said(pool[p]))

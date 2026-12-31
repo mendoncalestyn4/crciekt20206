@@ -368,7 +368,8 @@ def _outlook(career, team, tracked) -> dict | None:
     if ch_all.empty:
         return None
     dated = ch_all.anchor[ch_all.anchor.map(lambda x: pd.notna(x) and x.year < 2200).astype(bool)]
-    sy = SN.april_year(dated.min() if len(dated) else career.matches.date.max())
+    today = SN.april_year(career.matches.date.max())
+    sy = max(SN.april_year(dated.min()), today) if len(dated) else today          # (never a season that's over)
     start, end = pd.Timestamp(year=sy, month=4, day=1), pd.Timestamp(year=sy + 1, month=4, day=1)
     pr = PLN.projection(career, tracked, team, start, end)
     ch = pr["chances"]

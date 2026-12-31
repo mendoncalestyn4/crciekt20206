@@ -147,7 +147,7 @@ def _tell(days: list, sides: list, champions: list, top: str, fav: list, last: d
             one = f"{champions[0]} won it. " + (f"They were at {said(had[0][0])} after {on(had[0][1])}" + (f" and at {said(low[0])} at their lowest, after {on(low[1])}." if whole(low[0]) < whole(had[0][0]) else ", and never lower."))
         f = by.get(top)
         if f and top not in champions:
-            one += f" {top} were the favourites on " + (f"every one of the {len(fav)} days before that" if fav.count(top) == len(fav) > 1 else f"{fav.count(top)} of the {counted(len(fav), 'day')} before that") + (f", and went out on {on(f['out'])}." if f["out"] is not None and f["out"] < len(days) - 1 else ", up to the last." if fav[-1] == top and fav.count(top) < len(fav) else ".")
+            one += f" {top} were the favourites on " + (f"every one of the {len(fav)} days before that" if fav.count(top) == len(fav) > 1 else "the only day before that" if len(fav) == 1 else f"{fav.count(top)} of the {len(fav)} days before that") + (f", and went out on {on(f['out'])}." if f["out"] is not None and f["out"] < len(days) - 1 else ", up to the last." if fav[-1] == top and fav.count(top) < len(fav) else ".")
         return one
     live = sorted((s for s in sides if s["out"] is None), key=lambda s: -(s["chance"][-1] or 0))
     if not live:

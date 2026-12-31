@@ -163,7 +163,7 @@ def road(look, got):
     look.eq("every series", sorted((m["key"], s["opponent"], s["format"], s["n"], round(s["win"], 1), s["level"]) for m in r["months"] for s in m["series"]), sorted(mine))
     by_month = Counter(f"{z.anchor:%Y-%m}" for z in rows if not undated(z))
     look.eq("the matches of each month", {m["key"]: m["games"] for m in r["months"] if m["key"] and m["games"]}, dict(by_month))
-    if q := re.search(r"(\w+) is the busiest month: (\d+) of the (\d+)", r["tell"]):
+    if by_month and (q := re.search(r"(\w+) is the busiest month: (\d+) of the (\d+)", r["tell"])):
         look.eq("the busiest month", (int(q[2]), int(q[3])), (max(by_month.values()), len(rows)))
     for q in re.findall(r"against (.+?) \((\d+)%", r["tell"]):
         look.eq(f"{q[0]}: the chance said", any(abs(int(q[1]) - x[4]) < 0.551 for x in mine if x[1] == q[0]), True)
@@ -272,14 +272,12 @@ def form_of(t, p: str, g: list) -> float | None:
         some = [v for v in per.values() if len(v) >= 10 and sum(v)] or [v for v in per.values() if len(v) >= 2 and sum(v)]
         sq = sum(sum((x - sum(v) / len(v)) ** 2 for x in v) for v in some)
         return sq / sum(sum(v) / len(v) * (len(v) - 1) for v in some) if some else 1.0
-    while len(g) >= 9:
-        late, first = g[-5:], g[:-5]
-        few = {m.section for _, m, _ in late if sum(n.section == m.section for _, n, _ in first) < 4}
-        if not few:
-            break
-        g = [x for x in g if x[1].section not in few]
-    else:
+    # (about these very five: as many of them as have four earlier ones in their competition, three at the least: 31 December)
+    first = g[:-5]
+    late = [x for x in g[-5:] if sum(n.section == x[1].section for _, n, _ in first) >= 4]
+    if len(g) < 9 or len(late) < 3:
         return None
+    g = first + late
     due = about = 0.0
     for sec in {m.section for _, m, _ in late}:
         was, k, every = [w.wkts for w, m, _ in first if m.section == sec], sum(m.section == sec for _, m, _ in late), [w.wkts for w, m, _ in g if m.section == sec]

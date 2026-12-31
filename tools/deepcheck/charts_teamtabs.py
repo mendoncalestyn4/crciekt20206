@@ -126,7 +126,7 @@ def wins(look, got):
             for k, (col, chasing) in enumerate(((1, True), (4, False))):
                 g = [m for m, w in here if team in m.teams and (w == team) == chasing and look.t.counts(m, team)]
                 c = Counter(m.side(team) for m in g)
-                look.eq(f"{'chasing' if chasing else 'defending'} {q[0]}", q[col], f"{c['W']}/{len(g)}" if g else "–")
+                look.eq(f"{'chasing' if chasing else 'defending'} {q[0]}", q[col], (f"{c['W']}/{len(g)}" + (f" ({c['T']} tied)" if c["T"] else "")) if g else "–")
                 look.text(f"{'chasing' if chasing else 'defending'} {q[0]} %", q[col + 1], won(g, team), 0, "%")
                 n = Counter(m.side(w if chasing else m.other(w)) for m, w in here)
                 look.text(f"{'chasing' if chasing else 'defending'} {q[0]}, every side", q[col + 2], per(n["W"], n["W"] + n["L"] + n["D"], 100), 0, "%")

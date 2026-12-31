@@ -378,3 +378,82 @@ def test_winning_a_series_of_the_schedule_is_a_goal_reached():
     said, seen = AL.check(c, new, ["India"], [goal], seen, sched)
     assert [x["text"] for x in said if x["kind"] == "goal"] == [f"{F.goal_label(goal)}: 2–0, won it with 1 match to play."]
     assert not [x for x in AL.check(c, new, ["India"], [goal], seen, sched)[0] if x["kind"] == "goal"]          # (once)
+
+
+def test_a_series_is_said_as_won_once_it_cant_be_lost():
+    """2–0 up in five Tests with two drawn: won, whatever happens in the last; and 1–0 up with one to play isn't."""
+    from ccstats import alerts as AL
+    b, seen, got = Book(), {}, []
+    _, seen = AL.check(_one_other(), [], ["India"], [], {})
+    for k, w in enumerate(["India", "", "India", "", ""]):
+        b.match(f"T{k}", f"2027-01-{1 + 6 * k:02d}", "India", "England", section="Tests", fmt="Test", winner=w, result="" if w else "draw", series="S1", no=k + 1, length=5, season="2026/27")
+        c = b.career()
+        new = c.matches.source[c.matches.match_id == f"T{k}"].tolist() if "source" in c.matches else [f"T{k}"]
+        said, seen = AL.check(c, new, ["India"], [], seen)
+        got.append([x["text"] for x in said if x["title"] == "Series won"])
+    assert got == [[], [], [], ["India win the Test series against England 2–0."], []]
+
+
+def _one_other():
+    b = Book()
+    b.match("Z", "2026-01-01", "India", "Pakistan", section="Tests", fmt="Test", winner="India")
+    return b.career()
+
+
+def test_the_preview_is_set_where_the_next_match_against_them_is():
+    """The ground was your very next match's, whoever that was against, and "Neutral" as soon as a tab or a format was clicked (the address names the competition then)."""
+    from ccstats import fixtures as F
+    from server import previewpage as PP
+    b = Book()
+    for k, (opp, sec, fmt) in enumerate([("England", "ODIs", "ODI"), ("Australia", "T20Is", "T20I"), ("Pakistan", "ODIs", "ODI"), ("Australia", "ODIs", "ODI")] * 3):
+        b.match(f"W{k}", f"2027-01-{1 + 2 * k:02d}", "India" if k % 2 else opp, opp if k % 2 else "India", section=sec, fmt=fmt, winner="India", season="2026/27")
+        b.inns(f"W{k}", 1, "India", opp, [("P One", 100, 90, True)])
+    c = b.career()
+    sched = F.make_series("India", "England", "ODI", 1, "home", month="2027-02") + F.make_series("India", "Australia", "T20I", 1, "away", month="2027-03")
+    page = lambda **q: PP.page(c, q, ["India"], ["India"], sched)          # noqa: E731
+    first = page()
+    assert (first["opp"], first["format"], first["head"]["where_default"]) == ("England", "ODIs", "Home")
+    named = {k: first[k] for k in ("section", "format", "mine", "opp")}
+    assert page(**named, tab="Side by side")["head"]["where_default"] == "Home"           # (the same match, come to by a click)
+    other = page(opp="Australia")                                                          # (My team's "Preview another opponent")
+    assert (other["format"], other["head"]["where_default"]) == ("T20Is", "Away")
+    assert page(**dict(named, opp="Pakistan"))["head"]["where_default"] == "Neutral"      # (nothing against them in the schedule)
+    assert page(**dict(named, opp="Australia"))["head"]["where_default"] == "Neutral"     # (only a T20I against them)
+
+
+def test_data_check_counts_every_line_its_tabs_list_and_never_gives_a_name_twice():
+    """A name of two countries and "one player after all" weren't in the tabs' counts ("Shared names · 0" under "3 names … → the Shared names tab"); and a player could be given the
+    name of another."""
+    import copy
+    import pytest
+    from ccstats import datacheck as DC
+    b = Book()
+    for k in range(4):
+        b.match(f"P{k}", f"2027-01-{1 + 3 * k:02d}", "Pakistan", "India", section="ODIs", fmt="ODI", level="International", winner="India", season="2027")
+        b.inns(f"P{k}", 1, "Pakistan", "India", [("M Khan", 40, 50, True), ("B Azam", 60, 70, True)])
+        b.match(f"B{k}", f"2027-03-{1 + 3 * k:02d}", "Rajshahi", "Dhaka", section="Bangla One-Day", fmt="List A", level="Domestic", winner="Dhaka", season="2027")
+        b.inns(f"B{k}", 1, "Rajshahi", "Dhaka", [("M Khan", 20, 30, True)])
+    import pandas as pd
+    c = b.career()
+    c.matches["country"] = ["Bangladesh" if x == "Domestic" else "" for x in c.matches.level]
+    c.leftovers, c.report = pd.DataFrame(columns=["match_id", "auto", "reason"]), []
+    sm = DC.summary(c)
+    assert any("two countries" in x for x in sm["todo"]) and sm["counts"]["Shared names"] == 1 and sm["counts"]["Your changes"] == 0
+    f, _ = DC.change(c, "one_player", dict(player="M Khan"))
+    c2 = copy.copy(c)
+    c2.fixes = f
+    sm = DC.summary(c2)
+    assert sm["counts"]["Shared names"] == 0 and sm["counts"]["Your changes"] == len(DC.your_changes(c2)) == 1
+    with pytest.raises(DC.Refused, match="There's a B Azam already"):
+        DC.change(c, "split", dict(player="M Khan", team="Rajshahi", new_name="B Azam"))
+    DC.change(c, "split", dict(player="M Khan", team="Rajshahi", new_name="M Khan (Rajshahi)"))
+
+
+def test_a_season_that_is_over_has_nothing_to_come():
+    """"The road ahead · 2027–28: 7 left" of a side the career has moved on from, a year later: the schedule never crossed those matches off."""
+    import pandas as pd
+    from ccstats import planning as PLN
+    d = pd.DataFrame(dict(anchor=pd.to_datetime(["2027-12-30", "2028-05-02", None]), n=[1, 2, 3]))
+    of = lambda y, today: PLN.in_season(d, pd.Timestamp(year=y, month=4, day=1), pd.Timestamp(year=y + 1, month=4, day=1), pd.Timestamp(today)).n.tolist()   # noqa: E731
+    assert of(2027, "2028-12-20") == [] and of(2027, "2027-11-01") == [1, 3]          # (over; being played, with the one that has no date yet)
+    assert of(2028, "2028-12-20") == [2, 3] and of(2028, "2027-11-01") == [2]          # (one that hasn't begun: only what is known to be in it)
