@@ -202,7 +202,7 @@ def test_what_counted_most_reads_as_the_meter_does(one_side):
     src = (P(__file__).resolve().parent.parent / "server" / "matchpage.py").read_text(encoding="utf-8")
     assert "{v:.1f} of the" in src
     ts = (P(__file__).resolve().parent.parent / "web" / "src" / "kit" / "matchcharts.tsx").read_text(encoding="utf-8")
-    assert "tenth = tenths(parts.map((p) => p.v), ex.rating)" in ts          # (both in tenths since 30 December, and the tenths add up)
+    assert "tenths(" in src and "tenths(" not in ts          # (in tenths that add up since 30 December, worked out by the server since the 31st: the words and the meter read the same ones)
     # and the parts add up to the rating with the 1 every match starts at, which the meter shows too (24 December)
     from ccstats.excitement import START
     assert START == 1 and '"Every match starts at"' in ts and "start=X.START" in src

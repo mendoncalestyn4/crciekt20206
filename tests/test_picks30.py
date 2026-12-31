@@ -533,7 +533,7 @@ def test_the_medal_shelf_by_hand(winners):
     assert [(r["place"], r["awards"], r["matches"], r["rate"]) for r in d["rows"]] == [(1, 2, 6, 33)] * 3 and {r["player"] for r in d["rows"] if r["mine"]} == {"India A", "India K"}
     d = LP.hall_page(winners, dict(section="ODIs|Tests", tab="Player of the Match"), ["India"])["shelf"]
     assert [(r["place"], r["player"], r["awards"], r["matches"], r["rate"]) for r in d["rows"]][0] == (1, "India A", 3, 7, 43) and [r["place"] for r in d["rows"]] == [1, 2, 2]
-    assert d["tell"] == "India A has the most, 3, and wins one the most often too: 3 in 7 matches (43%)."
+    assert d["tell"] == "India A has the most, 3, and wins it most often too: 3 in 7 matches (43%)."
 
 
 def test_what_won_them_their_awards_by_hand(winners):

@@ -454,7 +454,7 @@ export function HallOfFame() {
         {ind && <>
           {plaques.map((p) => (
             <Tile key={p.player + (p.section ?? "")} span={4} title={p.player} right={p.section ? `${p.team} · ${fmtsOf(p.section)}` : p.team} className={`plaque${p.mine ? " mine" : ""}`} note={NL.plaque(d, p)}>
-              <div className="plain"><b>Inducted {p.date}</b> · <MatchLink id={p.id} className="lk" style={{ whiteSpace: "nowrap" }}>the match</MatchLink></div>
+              <div className="plain"><b>Inducted {p.date}</b> <span style={{ whiteSpace: "nowrap" }}>(<MatchLink id={p.id} className="lk">the match</MatchLink>)</span></div>
               <div className="plain">{p.route}{p.also ? ` · also ${p.also}` : ""}</div>
               <div className="note">{p.figures}</div>
               {p.moments.length > 0 && <><div className="glabel" style={{ marginTop: 8 }}>Best moments</div>

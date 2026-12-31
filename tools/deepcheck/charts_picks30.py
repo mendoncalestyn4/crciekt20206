@@ -41,6 +41,8 @@ def left_in(look, team: str, y: int) -> list:
     a = ahead(look, team)
     now = max(m.date for m in look.t.matches)
     this = now.year if now.month >= 4 else now.year - 1
+    if y < this:                    # (a year that's over has nothing to come, whatever the schedule never crossed off)
+        return []
     inside = lambda d: (y, 4) <= (d.year, d.month) < (y + 1, 4)   # noqa: E731
     return [r for r in (a[1] if a else []) if (y == this if undated(r) else inside(r.anchor))]
 

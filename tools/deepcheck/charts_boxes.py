@@ -27,7 +27,7 @@ def boxes(look, got):
     secs, t = on(look, got, "Boom or bust"), look.t
     if not secs or not got.get("boom"):
         return
-    bats, by = whatfor.who((t.of or t).career, secs, "bat"), defaultdict(lambda: defaultdict(list))
+    bats, by = whatfor.who((t.of or t).career, [s for s in secs if s in {m.section for m in t.matches}], "bat"), defaultdict(lambda: defaultdict(list))
     for s in secs:
         for i in innings(t)[0][s]:
             if i.p in bats:

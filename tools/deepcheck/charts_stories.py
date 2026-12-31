@@ -59,16 +59,17 @@ def a2(look, what, v, want, dec=1):
 def small(look, got):
     t = look.t
     if sec := story(look, got, "Form guide"):
+        # (beside the last five stands what they did before them, 31 December)
         for r in rows(there(look, got, "bat")):
             g = mine(t, r["Player"], sec)
             look.eq(f"{r['Player']} last five", r["Last 5"], " ".join(f"{i.runs}{'' if i.out else '*'}" for i in g[-5:]))
             a2(look, f"{r['Player']} average of them", r["Avg last 5"], said_ave(g[-5:]))
-            a2(look, f"{r['Player']} average", r["Avg here"], said_ave(g))
+            a2(look, f"{r['Player']} average before them", r["Avg before"], said_ave(g[:-5]))
         for r in rows(there(look, got, "bowl")):
             g = [w for w, _, _ in bowled(t, r["Player"], sec)]
             look.eq(f"{r['Player']} last five spells", r["Last 5"], " ".join(f"{w.wkts}/{w.runs}" for w in g[-5:]))
             a2(look, f"{r['Player']} wickets a spell", r["Wkts/inns last 5"], sum(w.wkts for w in g[-5:]) / len(g[-5:]))
-            a2(look, f"{r['Player']} wickets a spell, always", r["Wkts/inns"], sum(w.wkts for w in g) / len(g))
+            a2(look, f"{r['Player']} wickets a spell before them", r["Wkts/inns before"], per(sum(w.wkts for w in g[:-5]), len(g[:-5])))
             a2(look, f"{r['Player']} economy of them", r["Econ last 5"], per(sum(w.runs for w in g[-5:]), sum(w.balls for w in g[-5:]), 6), 2)
     if sec := story(look, got, "Heroes in defeat"):
         lost = [i for i in innings(t)[0][sec] if i.m.side(i.team) == "L"]

@@ -391,6 +391,12 @@ def rotation_by_position(career, ids) -> dict[int, float]:
     return {p: float(tot[p][1] / tot[p][0] * 100) for p in sorted(tot) if tot[p][0] >= 300}
 
 
+def finish_words(kinds) -> str:
+    """The runs it takes to see a chase home, in words: "30 or more" where one length of game is ticked, "20 or more in a T20 and 30 or more in a one-day game" where both are."""
+    seen = [x for x in FINISH_RUNS if x in kinds]
+    return " and ".join(f"{FINISH_RUNS[x]} or more{'' if len(seen) == 1 else ' in a T20' if x == 't20' else ' in a one-day game'}" for x in seen)
+
+
 def finished_chase(career, rows: pd.DataFrame, kind: str = "") -> pd.Series:
     """For batting rows (did bat): True where the batter saw a chase home: the last innings of a match their side won
     batting last, not out, with FINISH_RUNS or more for that match's format (each row by its own match's format, so
@@ -687,7 +693,7 @@ def stat_definitions(base: Baseline) -> dict[str, list[Stat]]:
              reference=base.rotation),
         *([Stat("chases_finished", "Chases finished", "chases_finished", "high", 0,
                 "Won chases seen home: not out at the end with "
-                + " and ".join(f"{FINISH_RUNS[x]} or more{'' if len(seen) == 1 else ' in a T20' if x == 't20' else ' in a one-day game'}" for x in seen)
+                + finish_words(seen)
                 + " of their own (so a bowler on 2* at the end never counts).",
                 DotChart("innings", "chases_finished", "Innings batted", "Chases finished", "slope", base.finish_rate, "the usual rate",
                          "Sees chases home more often.", "Sees chases home less often.", "Has batted more often."))]

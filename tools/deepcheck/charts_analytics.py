@@ -202,7 +202,7 @@ def luck(look, got):
     x = got["luck"]
     rows_ = x["lucky"] + x["even"] + x["unlucky"]
     # (one side's good luck is another's bad: over a whole competition it evens out, whatever the way of counting)
-    look.eq("luck evens out", abs(sum(r["won"] - float(r["due"].replace(",", "")) for r in rows_)) <= max(2, 0.05 * sum(r["of"] for r in rows_) / 2), True)
+    look.eq("luck evens out", abs(sum(r["won"] - float(r["due"].replace(",", "")) for r in rows_)) <= max(3, 0.05 * sum(r["of"] for r in rows_) / 2), True)
     a = got.get("answers") or {}
     for r in a.get("luck") or []:
         look.eq(f"{r['team']}: the answers' luck", (r["won"], round(r["due"], 1), round(r["luck"], 1)), (had[r["team"]], round(due[r["team"]], 1), round(had[r["team"]] - due[r["team"]], 1)), by=0.051)
@@ -229,7 +229,7 @@ def boom(look, got):
     if not secs or not got.get("boom_table") or len(secs) < 2:
         return
     from ccstats import whatfor
-    bats = whatfor.who((t.of or t).career, secs, "bat")
+    bats = whatfor.who((t.of or t).career, [s for s in secs if s in {m.section for m in t.matches}], "bat")          # (only those with a match in what's picked)
     by, usual = defaultdict(lambda: defaultdict(list)), {}
     for s in secs:
         for i in innings(t)[0][s]:

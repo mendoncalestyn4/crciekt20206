@@ -106,12 +106,13 @@ def wdl(rec: dict, draws: bool | None = None) -> str:
     """'5–3' or '5–2–3' (W–D–L) with ties and no-results added when there are any; `draws` True writes W–D–L even with
     none, so two records side by side read alike ('0–1–4' next to '2–0–3', never '2–3')."""
     s = f"{rec['won']}–{rec['drawn']}–{rec['lost']}" if (rec["drawn"] if draws is None else draws) else f"{rec['won']}–{rec['lost']}"
-    extra = []
-    if rec["tied"]:
-        extra.append(f"{rec['tied']} tied")
-    if rec["no_result"]:
-        extra.append(f"{rec['no_result']} NR")
-    return s + (f" ({', '.join(extra)})" if extra else "")
+    return s + nothing(rec)
+
+
+def nothing(rec: dict) -> str:
+    """' (1 tied, 2 NR)': the matches no win % counts, said after a record; nothing when there are none. ("15/22" stood beside 71%: one was tied, 31 December.)"""
+    extra = [f"{rec[k]} {word}" for k, word in (("tied", "tied"), ("no_result", "NR")) if rec[k]]
+    return f" ({', '.join(extra)})" if extra else ""
 
 
 def records(recs) -> list[str]:
@@ -211,8 +212,8 @@ def target_buckets(career, ids, team: str = "") -> pd.DataFrame:
         x = g[g.bucket == b]
         c, d = record(x[x.chasing]), record(x[~x.chasing])
         out.append(dict(bucket=b, chase_played=c["played"], chase_won=c["won"], chase_lost=c["lost"],
-                        chase_drawn=c["drawn"], chase_pct=c["win_pct"], defend_played=d["played"], defend_won=d["won"],
-                        defend_lost=d["lost"], defend_drawn=d["drawn"], defend_pct=d["win_pct"]))
+                        chase_drawn=c["drawn"], chase_none=nothing(c), chase_pct=c["win_pct"], defend_played=d["played"], defend_won=d["won"],
+                        defend_lost=d["lost"], defend_drawn=d["drawn"], defend_none=nothing(d), defend_pct=d["win_pct"]))
     return pd.DataFrame(out)
 
 

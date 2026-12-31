@@ -33,7 +33,7 @@ def shelf(p: pd.DataFrame, where: str, mine) -> dict:
         often = p[(p.awards >= 2) & (p.matches >= 5)].sort_values("rate", ascending=False, kind="stable")
         if len(often):
             b = often.iloc[0]
-            tell = f"{b.player} has the most, {int(b.awards)}, and wins one the most often too: {of(b)}." if len(top) == 1 and b.player == a.player else f"{tell} {b.player} wins one the most often: {of(b)}."
+            tell = f"{b.player} has the most, {int(b.awards)}, and wins it most often too: {of(b)}." if len(top) == 1 and b.player == a.player else f"{tell} {b.player} wins it most often: {of(b)}."
     rows = [dict(place=k, player=r.player, team=r.team, awards=int(r.awards), matches=int(r.matches), rate=whole(r.rate) if r.rate == r.rate else None, mine=r.team in set(mine)) for k, r in zip(place[:SHELF], p.head(SHELF).itertuples())]
     return dict(rows=rows, of=len(p), tell=tell, **SG.lines(
         f"A medal for every Player of the Match award in {where}, and how many matches it took." + (f" The first {SHELF} of {len(p)} who have won one." if len(p) > SHELF else ""),

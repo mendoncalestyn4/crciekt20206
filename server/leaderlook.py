@@ -9,7 +9,7 @@ import pandas as pd
 
 from ccstats import leaderlook as LL
 from ccstats import whatfor as WF
-from ccstats.stats import counted, many_times, often, on_usual, ordinal, poss, signed_num, signed_pct
+from ccstats.stats import counted, many_times, often, on_usual, ordinal, signed_num, signed_pct
 
 from . import styleguide as SG
 from . import whoteams as WT
@@ -74,8 +74,8 @@ def look(career, scope, disc: str, b, best: bool, mine: list[str], where: str, f
         tell = f"Nobody is on both. {top.player}, first on the left, " + (f"is {ordinal(rank)} of {len(order):,} on the right." if rank else "hasn't enough to be on the right.")
     lists = dict(innings=two.many != "innings", left=dict(name=two.most, rows=[row(r) for r in long.itertuples()]), right=dict(name=good_name, rows=[row(r) for r in short.itertuples()]), both=both, tell=tell,
                  **SG.lines(f"Two lists of the same {noun} in {where}. On the left: {_low(two.most)}. On the right: {_low(good_name)} (from {counted(some, 'innings', 'innings')})"
-                            + (", against the usual in each competition, added up" if fair else "") + ". A line joins anybody who's on both: good, and for long.",
-                            f"{top.player}, {total(top.many)}; {first.player}, {words(first.good)}", "Who has done the most, and who has done it best: seldom the same names.", best_label="Top of each"))
+                            + (", against the usual in each competition, added up" if fair else "") + ". A line joins anybody who's on both: " + ("good" if best else "poor") + ", and for long.",
+                            f"{top.player}, {total(top.many)}; {first.player}, {words(first.good)}", f"Who has done the most, and who has done it {'best' if best else 'worst'}: seldom the same names.", best_label="Top of each" if best else "First on each"))
     # ---- four boxes: played a lot or not, better than average or not
     old, up = d.n >= lot, d.beat
     boxes = []
@@ -121,7 +121,7 @@ def throne(steps: pd.DataFrame, end, mine: list[str]) -> dict:
     for r in reigns:
         held[r["holder"]] = held.get(r["holder"], 0) + 1
     many = max(held, key=held.get)
-    tell = (f"{poss(now['holder'])} {now['value']} has stood for {now['long']}." if len(reigns) == 1 else
+    tell = (f"{now['value']} by {now['holder']} has stood for {now['long']}, never beaten." if len(reigns) == 1 else
             f"It has been beaten {often(len(reigns) - 1)}. {now['value']} by {now['holder']} has stood for {now['long']}"
             + (", longer than any before it." if most is now else f"; the longest was {most['value']} by {most['holder']}, {most['long']}.") + (f" {many} set it {often(held[many])}." if held[many] > 1 else ""))
     return dict(reigns=reigns, tell=tell, start=steps.date.iloc[0], end=end)

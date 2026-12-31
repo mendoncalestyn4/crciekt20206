@@ -28,6 +28,7 @@
 .wk-h small { display: block; font: 500 max(var(--fmin), 13.5px)/1.2 Inter; color: var(--bd-s); } .wk-h .nm { font: 700 28px/1 'Space Grotesk'; color: #fff; } .wk-h img { margin: 0; }
 .wk-m { justify-self: end; border-radius: 999px; padding: 5px 11px; font: 700 max(var(--fmin), 13.5px)/1.2 Inter; font-style: normal; white-space: nowrap; color: #0b1630; background: #c9d5f2; }
 .wk-m.wkm0 { background: #f08a86; } .wk-m.wkm1 { background: #f0b377; } .wk-m.wkm2 { background: #9ed3b4; } .wk-m.wkm3 { background: #5fc398; }
+.bds.five .wk-h { grid-template-columns: max-content minmax(0, 1fr); padding: 9px 10px 10px; } .bds.five .wk-m { grid-column: 1 / -1; grid-row: 1; justify-self: center; } .bds.five .wk-h small { white-space: nowrap; } .bds.five .wk-h > span { justify-self: start; } .bds.five .wk.none .wk-h { min-height: 0; }      /* (five beside each other: the word over the score, not on it) */
 .wk.none .bd-in { justify-content: flex-start; } .wk-h { box-sizing: border-box; min-height: 58px; } .wk.none .wk-h { grid-template-columns: 1fr; } .wk.none .wk-m { justify-self: center; }
 
 /* 28G: three small boards for each competition */

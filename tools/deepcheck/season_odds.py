@@ -229,7 +229,7 @@ class Season:
         real = next((g for g in self.supers() if any(at[s] == 0 for s in g)), None)       # (which two groups' winners go together, as it really was drawn)
         final = [[s for s in o if s in {x for m in self.two for x in m.teams}] for o in self.really()]
         side = next(g for g in self.supers() if final[0][0] in g)
-        j = next(i for i in (1, 2, 3) if final[i][0] in side)
+        j = next((i for i in (1, 2, 3) if final[i][0] in side), None) or rnd.choice((1, 2, 3))          # (no two winners together: the scorecards don't say how the pairs go)
         del real
         a = [into[i][0] if i in (0, j) else into[i][1] for i in range(4)]
         b = [into[i][1] if i in (0, j) else into[i][0] for i in range(4)]

@@ -42,6 +42,11 @@ def _own(v: str) -> str:
     return {"home": "at home", "away": "away from home"}.get(v, "on neutral grounds")
 
 
+def _total(x) -> str:
+    """A side's usual total inside a sentence: "nothing" for a side all out for 0, the only innings there is."""
+    return "nothing" if _r(x) == "0" else _r(x)
+
+
 def _r(x) -> str:
     return "–" if x is None or (isinstance(x, float) and not np.isfinite(x)) else f"{x:,.0f}"
 
@@ -190,13 +195,13 @@ def match_plan(career, ids, me, opp, where_note, mu, cur) -> dict:
             lines = []
             if multi:
                 if x["bat_first_n"] or x["second_n"]:
-                    lines.append("Their 1st innings: " + ", ".join(f"{_r(x[k])} batting {w} ({_n(x[n], 'game')})" for k, w, n in (("bat_first", "first", "bat_first_n"), ("second", "second", "second_n")) if x[n]) + ".")
+                    lines.append("Their 1st innings: " + ", ".join(f"{_total(x[k])} batting {w} ({_n(x[n], 'game')})" for k, w, n in (("bat_first", "first", "bat_first_n"), ("second", "second", "second_n")) if x[n]) + ".")
                 if x["keep_to_n"]:
-                    lines.append(f"Sides batting first against them make {_r(x['keep_to'])} ({_n(x['keep_to_n'], 'game')}).")
+                    lines.append(f"Sides batting first against them make {_total(x['keep_to'])} ({_n(x['keep_to_n'], 'game')}).")
             else:
-                lines.append(f"Batting first they make {_r(x['bat_first'])} ({_n(x['bat_first_n'], 'game')})."
+                lines.append(f"Batting first they make {_total(x['bat_first'])} ({_n(x['bat_first_n'], 'game')})."
                              if x["bat_first_n"] else "They haven't batted first here yet.")
-                lines.append(f"Bowling first they keep sides to {_r(x['keep_to'])} ({_n(x['keep_to_n'], 'game')})."
+                lines.append(f"Bowling first they keep sides to {_total(x['keep_to'])} ({_n(x['keep_to_n'], 'game')})."
                              if x["keep_to_n"] else "They haven't bowled first here yet.")
             res["All" if v == "all" else WHERE[v]] = dict(where=where, lines=lines, games=x["games"])
         return dict(venues=res, note="Average totals in the 1st innings of the match (rain-hit games left out); venues "

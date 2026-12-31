@@ -13,14 +13,16 @@ const MON = "(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec|January|February
 const RULES: [RegExp, string][] = [
   [new RegExp(`(\\d{1,2}) (${MON}) (\\d{4})\\b`, "g"), `$1${NB}$2${NB}$3`], [new RegExp(`\\b(\\d{1,2}) (${MON})\\b`, "g"), `$1${NB}$2`], [new RegExp(`\\b(${MON}) (\\d{4})\\b`, "g"), `$1${NB}$2`],
   [/(\d[)*]?)([–-])(?=\d)/g, `$1${WJ}$2${WJ}`],                                                  // 2027–28, 2–1, 300–349, 24-13
-  [/(\d)-(?=(?:wicket|run|match|ball|over|day|innings|Test)\b)/g, `$1${WJ}-${WJ}`], [/\b([Nn])ot-(?=out)/g, `$1ot${WJ}-${WJ}`],
+  [/(\d)-(?=(?:wicket|run|match|ball|over|day|innings|Test)\b)/g, `$1${WJ}-${WJ}`], [/\b([Nn]ot|[Oo]ne|[Aa]ll|[Rr]un)-(?=(?:out|day|round))/g, `$1${WJ}-${WJ}`],
   [/ ([·&|]) (?=\S)/g, `${NB}$1 `],                                                              // the mark ends a line, never begins one
   [/(\d) (?=(?:runs?|wickets?|wkts?|balls?|overs?|pts|points?|inns|innings|matches|games?|months?|days?|years?)\b)/g, `$1${NB}`],
+  [/\b(\d+) of (?=\d)/g, `$1${NB}of${NB}`], [/\b(usual) (?=[\d+−])/g, `$1${NB}`], [/(\d\*?) (?=(?:Test|ODI|T20I)\b)/g, `$1${NB}`],            // 7 of 10, usual 8.57, 2/81 Test
+  [/ (?=\d{1,3}%?[.)]?$)/, NB],                                                                   // ("Shown from / 3.": a number is never a line of its own)
   [/\((\d+) (\w{1,8})\)/g, `($1${NB}$2)`],                                                       // (1 tied)
   [/\b(Sri|South|West|New|Hong) (?=(?:Lanka|Africa|Indies|Zealand|Kong)\b)/g, `$1${NB}`],
   [/([\u2705\u274c\u231b\u23f3\u26a0\u2b50\u{1f300}-\u{1faff}]\ufe0f?) (?=\S)/gu, `$1${NB}`],    // a symbol and its word
 ];
-const NAME = /\b([A-Z]{1,3}) (?=[A-Z][a-z'’]+)/g, ANY = /[\d·&|]|[A-Z] [A-Z]|(?:Sri|South|West|New|Hong) |[\u231b-\u2b50\u{1f300}-\u{1faff}]/u;
+const NAME = /\b([A-Z]{1,3}) (?=[A-Z][a-z'’]+)/g, ANY = /[\d·&|]|(?:ot|ne|ll|un)-(?:out|day|round)|[A-Z] [A-Z]|(?:Sri|South|West|New|Hong) |[\u231b-\u2b50\u{1f300}-\u{1faff}]/u;
 
 /** A text with what belongs together held together. A name on its own ("P Scott") may still go on two lines where it's meant to: only among other words is it kept whole. */
 export function held(s: string): string {

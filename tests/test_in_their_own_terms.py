@@ -91,7 +91,7 @@ def test_a_job_over_several_competitions():
 def test_how_it_is_said():
     assert WF.did("bowl", 12, 3) == "3 wickets" and WF.did("bat", 76, 1) == "76 runs" and WF.did("both", 1, 1) == "1 run, 1 wicket"
     # the other half only when it was really something
-    assert WF.did("bowl", 55, 0) == "55 runs, 0 wickets" and WF.did("bowl", 34, 2, "t20") == "34 runs, 2 wickets" and WF.did("bowl", 34, 2, "one") == "2 wickets"
+    assert WF.did("bowl", 55, 0) == "55 runs" and WF.did("bowl", 34, 2, "t20") == "34 runs, 2 wickets" and WF.did("bowl", 34, 2, "one") == "2 wickets"
     assert WF.did("bat", 20, 4) == "20 runs, 4 wickets" and WF.did("bat", 312, 5, "many") == "312 runs" and WF.did("bowl", 90, 21, "many", wkts="wkt") == "21 wkts"
     assert WF.did(None, 10, 2) == "10 runs, 2 wickets"
 

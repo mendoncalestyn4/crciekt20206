@@ -119,7 +119,7 @@ def throne(look, got):
             if x[3].order not in top or x[0] > top[x[3].order][0]:
                 top[x[3].order] = x
         for x in (top[k] for k in sorted(top)):
-            if x[0] and (best is None or x[0] > best):              # (a side's 0/0 in a match rained off is nobody's record)
+            if (x[0] or tl["pick"].startswith("Lowest")) and (best is None or x[0] > best):              # (a side's 0/0 in a match rained off is nobody's record; all out for 0 is the lowest there is)
                 best = x[0]
                 want.append((x[0], {y[1] for y in by_day[d] if y[0] == x[0] and y[3].order == x[3].order}, str(d)[:10]))      # (two of a match can reach it together: either of them)
     r = tl["throne"]["reigns"]

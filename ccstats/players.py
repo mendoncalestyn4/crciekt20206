@@ -376,6 +376,13 @@ def player_of_series(career, ids) -> pd.DataFrame:
 # --------------------------------------------------------------------------- #
 
 
+def _agrees(z: pd.Series, recent: pd.Series, before: pd.Series) -> pd.Series:
+    """The size of a player's form, none (0) where the two figures beside it say the other thing: a ▲ beside "19.3, before 36.3", of somebody not out in half of
+    theirs (runs an innings had gone up, 31 December)."""
+    against = (z > 0) & (recent.round(1) <= before.round(1)) | (z < 0) & (recent.round(1) >= before.round(1))
+    return z.where(~against, 0.0)
+
+
 def form_guide(career, ids, last: int = 5, min_innings: int = 6) -> tuple[pd.DataFrame, pd.DataFrame]:
     """(batters: last `last` scores, their average v the player's own before them (`career_avg`);
     bowlers: last `last` figures, wickets per innings v their own before), hottest first by how far from their own usual that is (`z`, form.py)."""
@@ -394,7 +401,7 @@ def form_guide(career, ids, last: int = 5, min_innings: int = 6) -> tuple[pd.Dat
                          trend=recent - avg, last_date=pd.Timestamp(date[-1])))
     bat = pd.DataFrame(rows, columns=["player", "team", "innings", "last", "recent_avg", "career_avg", "recent_runs",
                                       "trend", "last_date"])
-    bat["z"] = bat.player.map(going(career, ids, "bat", bat.player, last)).astype(float)
+    bat["z"] = _agrees(bat.player.map(going(career, ids, "bat", bat.player, last)).astype(float), bat.recent_avg, bat.career_avg)
     sp = spells(career, ids)
     rows = []
     for p, wkts, runs, balls, team, date in each(sp, "player", "wickets", "runs", "balls", "team", "date"):
@@ -409,7 +416,7 @@ def form_guide(career, ids, last: int = 5, min_innings: int = 6) -> tuple[pd.Dat
                          trend=w.mean() - before, last_date=pd.Timestamp(date[-1])))
     bowl = pd.DataFrame(rows, columns=["player", "team", "innings", "last", "recent_wpi", "career_wpi", "recent_econ",
                                        "career_econ", "trend", "last_date"])
-    bowl["z"] = bowl.player.map(going(career, ids, "bowl", bowl.player, last)).astype(float)
+    bowl["z"] = _agrees(bowl.player.map(going(career, ids, "bowl", bowl.player, last)).astype(float), bowl.recent_wpi, bowl.career_wpi)
     return tuple(d.sort_values(["z", "trend", "player"], ascending=[False, False, True], na_position="last").reset_index(drop=True) for d in (bat, bowl))
 
 

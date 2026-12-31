@@ -66,7 +66,7 @@ def enough(look, got):
             if BEFORE or abs(want - top) > 0.51 and want <= top:
                 look.eq(f"{x['name']} total", r["value"], want, by=0.51)
             elif want > top + 0.51:
-                look.eq(f"{x['name']} total, more than anybody has made", (r["text"], r["beyond"]), (f"{top}+", True))
+                look.eq(f"{x['name']} total, more than anybody has made", (r["text"], r["beyond"]), (f"{top:,}+", True))
 
 
 def by_level(f):

@@ -628,7 +628,7 @@ def how_they_win(career, section, season, team, venue) -> dict:
             return dict(title=title, none=f"Fewer than {RCP.RECIPE_MIN} games each way for any ingredient yet.")
         out = table(["Ingredient", "Won with it", "Mat", "Won without", "Mat", "Difference"],
                     [[r["what"], pct(r["with_won"]), r["with_n"], pct(r["without_won"]), r["without_n"],
-                      f"{signed_num(between(r['with_won'], r['without_won']))} pts"] for r in rows], num={1, 2, 3, 4, 5})
+                      f"{signed_num(d)} {'pt' if abs(d) == 1 else 'pts'}"] for r in rows for d in [between(r['with_won'], r['without_won'])]], num={1, 2, 3, 4, 5})
         out.update(title=title, right=f"{team}: what changes their results most in {section}{every}",
                    note=f"Each of {poss(team)} games here with a result (draws count as not won, ties are left out), split by whether it "
                         f"happened: biggest difference first, from {RCP.RECIPE_MIN} games each way. The par is the middle "
@@ -677,9 +677,9 @@ def how_they_win(career, section, season, team, venue) -> dict:
         for r, a_ in zip(tb.itertuples(), ta.itertuples()):
             if not (r.chase_played or r.defend_played):
                 continue
-            rows.append([r.bucket, f"{r.chase_won}/{r.chase_played}" if r.chase_played else "–",
+            rows.append([r.bucket, f"{r.chase_won}/{r.chase_played}{r.chase_none}" if r.chase_played else "–",
                          pct(r.chase_pct) if r.chase_played else "–", pct(a_.chase_pct),
-                         f"{r.defend_won}/{r.defend_played}" if r.defend_played else "–",
+                         f"{r.defend_won}/{r.defend_played}{r.defend_none}" if r.defend_played else "–",
                          pct(r.defend_pct) if r.defend_played else "–", pct(a_.defend_pct)])
         if not rows:
             return dict(title=f"Chasing and defending by the size of the {label}", none="No fourth innings yet." if multi else "No games yet.")
@@ -705,7 +705,7 @@ def how_they_win(career, section, season, team, venue) -> dict:
         label = {"home": "home", "away": "away"}.get(venue, "")
         out["note"] = (_margins(ks)
                        + f"Dominance index {signed_num(r_['index'])} (thrashings won minus heavy defeats, per 100 "
-                       + (f"games): {rank_} of {len(dm)} here." if venue == "all" or rank_ is None else f"{label} games).")
+                       + (f"games): {ordinal(rank_)} of {len(dm)} here." if venue == "all" or rank_ is None else f"{label} games).")
                        + (f" Draws: {int(r_.drawn)}." if r_.drawn else "") + (f" Ties: {int(r_.tied)}." if r_.tied else ""))
         return out
     P("dominance", dominance)
@@ -714,9 +714,9 @@ def how_they_win(career, section, season, team, venue) -> dict:
         cb_all = kept(career, ("comebacks", tuple(tids)), lambda: WP.comebacks(career, tids))
         cb = cb_all[cb_all.winner == team]
         against = cb_all[cb_all.loser == team]
-        out = table(["Match", "Against", "Lowest chance", "When", "Result"],
+        out = table(["Match", "Against", "Lowest chance", "When", "Won"],
                     [[on_day(r.date), r.loser, f"{r.low:.0f}%", WP.point_words(r.at)[:1].upper() + WP.point_words(r.at)[1:],
-                      r.result] for r in cb.itertuples()],
+                      r.result.removeprefix(f"{team} won ")] for r in cb.itertuples()],         # (every row is a win of theirs: "India won / by / 5 wickets" stood on three lines, 31 December)
                     num={2}, links=list(cb.match_id))
         out["right"] = f"{team} wins from a losing position (their chance fell under 25%)"
         out["note"] = ((f"{counted(len(cb), 'comeback win')} for {team}" if len(cb) else f"No comeback wins yet for {team}")
@@ -727,14 +727,19 @@ def how_they_win(career, section, season, team, venue) -> dict:
 
     def chases():
         # (your request of 1 December: how comfortably they chase, by balls to spare and wickets in hand)
+        from ccstats import stats as ST
+        from ccstats import together as TG
         title = "Chase comfort"
-        if multi:
+        kinds = [k for k in _kinds(career, tids) if k in ST.FINISH_RUNS]
+        if not kinds:
             return dict(title=title, none="Not for cricket without an overs limit: a chase there has no balls to spare.")
         mine = kept(career, ("chase_comfort", tuple(tids)), lambda: TP.chase_comfort(career, tids))
         every = kept(career, ("chase_comfort", tuple(ids)), lambda: TP.chase_comfort(career, ids))
         if team not in set(mine.team):
             return dict(title=title, none="No winning chases yet (a chase cut short by rain isn't counted).")
         r = mine.set_index("team").loc[team]
+        of = TG.kinds(career, ids)
+        limited = " + ".join(s for s in secs_of(section_raw) if of.get(s) in ST.FINISH_RUNS)          # (Tests ticked too: their chases have no balls to spare and aren't in it)
         n = int(every.chases.sum())
         allx = dict(chases=n, spare=every.balls_spare.sum() / n, wkts=every.wickets_in_hand.sum() / n,
                     last=int(every.last_over.sum()), comfy=int(every.comfortable.sum()))
@@ -747,15 +752,12 @@ def how_they_win(career, section, season, team, venue) -> dict:
                  share(allx["comfy"], n)]]
         out = table(["", team, "Every team"], rows, num={1, 2})
         # who finishes them (round 8, idea 13): not out at the end of a won chase with real runs of their own
-        from ccstats import stats as ST
-        from ccstats.players import kind_of_ids
-        kind = kind_of_ids(career, tids)
         bt = career.batting[career.batting.match_id.isin(set(tids)) & (career.batting.team == team)
                             & career.batting.did_bat]
-        fin = bt[ST.finished_chase(career, bt)].player.value_counts() if kind in ST.FINISH_RUNS else None
-        who = (f" Who sees their chases home (not out at the end with {ST.FINISH_RUNS[kind]} or more): "
-               + ", ".join(f"{p} {n}" for p, n in fin.head(5).items()) + "." if fin is not None and len(fin) else "")
-        out.update(title=title, right=f"their winning chases in {section}, against every team's",
+        fin = bt[ST.finished_chase(career, bt)].player.value_counts()
+        who = (f" Who sees their chases home (not out at the end with {ST.finish_words(kinds)}): "
+               + ", ".join(f"{p} {n}" for p, n in fin.head(5).items()) + "." if len(fin) else "")
+        out.update(title=title, right=f"their winning chases in {limited}, against every team's",
                    note="Balls to spare: the balls an innings has (300 in a one-day game, 120 in a T20, 100 in the "
                         "Hundred) less the balls the chase took; the last over is the last 6 balls (the Hundred's last "
                         "5). A chase cut short by rain is left out: the cards don't print its shortened overs." + who)
@@ -1072,8 +1074,8 @@ def _targets_each(career, ids, tids, team, secs) -> dict:
         ta = kept(career, ("targets", tuple(a_), ""), lambda: TP.target_buckets(career, a_, ""))
         for r, a in zip(tb.itertuples(), ta.itertuples()):
             if r.chase_played or r.defend_played:
-                rows.append([sec, r.bucket, f"{r.chase_won}/{r.chase_played}" if r.chase_played else "–", pct(r.chase_pct) if r.chase_played else "–", pct(a.chase_pct),
-                             f"{r.defend_won}/{r.defend_played}" if r.defend_played else "–", pct(r.defend_pct) if r.defend_played else "–", pct(a.defend_pct)])
+                rows.append([sec, r.bucket, f"{r.chase_won}/{r.chase_played}{r.chase_none}" if r.chase_played else "–", pct(r.chase_pct) if r.chase_played else "–", pct(a.chase_pct),
+                             f"{r.defend_won}/{r.defend_played}{r.defend_none}" if r.defend_played else "–", pct(r.defend_pct) if r.defend_played else "–", pct(a.defend_pct)])
     title = "Chasing and defending by the size of the total"
     if not rows:
         return dict(title=title, none="No games yet.")

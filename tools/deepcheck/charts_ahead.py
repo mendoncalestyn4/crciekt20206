@@ -363,7 +363,7 @@ def ideas(look, got):
     b, me, opp, sec, ms = o
     t, every = look.t, [x for m in ms if not m.no_ball() for x in m.inns if x.balls or x.runs or x.wkts]
     hers = {s: [x for x in every if x.team == s] for s in (me, opp) if s}
-    bats = lambda p, s: [i for i in innings(t)[1].get(p, []) if i.section == sec and i.team == s]                              # noqa: E731
+    bats = lambda p, s: [i for i in innings(t)[1].get(p, []) if i.section == sec]                              # noqa: E731
     balls = lambda p, s: [w for w, m, _ in spells(t)[1].get(p, []) if m.section == sec and w.team == s]                       # noqa: E731
     stands = lambda xs, w, two=None: [(r, k) for x in xs for n, r, k in stands_of(x) if n == w]                               # noqa: E731
     opening = lambda xs: per(sum(r for r, _ in stands(xs, 1)), sum(k for _, k in stands(xs, 1)))                              # noqa: E731
@@ -479,7 +479,7 @@ def in_that_order(look, got):
         elif isinstance(x, list) and x:
             if all(isinstance(q, str) for q in x):
                 said(p, x)
-            elif all(isinstance(q, dict) for q in x) and not any({"id", "match_id", "date", "day", "ids", "when", "runs", "end"} & set(q) for q in x):
+            elif all(isinstance(q, dict) for q in x) and not p.endswith("/next") and not any({"id", "match_id", "date", "day", "ids", "when", "runs", "end"} & set(q) for q in x):
                 if p.endswith("/banner/tiles"):            # (three are seen: this season's own first)
                     x = [q for q in x if q["record"]["played"]]
                 if p.endswith("/history"):                 # (by season, and within each in that order)

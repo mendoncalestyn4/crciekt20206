@@ -278,7 +278,7 @@ def in_sides(t, got, season: str | None, count: bool = False):
             if where and m.where(x.team) not in where or nos and x.no not in nos or got["picked_teams"] and x.team not in got["picked_teams"] or got["picked_opps"] and x.opp not in got["picked_opps"]:
                 continue
             res = got["result"]
-            if res in ("won", "lost") and not (m.how == "win" and (m.winner == x.team) == (res == "won")) or res == "chasing" and m.inns[0].team == x.team:
+            if res in ("won", "lost") and not (m.how == "win" and (m.winner == x.team) == (res == "won")) or res == "chasing" and (not m.inns or m.inns[0].team == x.team):
                 continue
             for b in x.bat:
                 if not at or b.pos in at:

@@ -138,7 +138,7 @@ const PLACES = "the usual batter in the same places in the order here (a number 
 
 export function runsFromNote(b: Batting): ReactNode {
   const r = b.runs_from;
-  return <P>Their {plural(b.kpis.runs, "run")} as a cricket ground: the middle is what they ran, the outfield {r.n4 ? <>the {ofThem(r.n4, "four")}</> : "their fours (none yet)"}, and beyond the rope {r.n6 ? <>the {ofThem(r.n6, "six", "sixes")}</> : "their sixes (none yet)"}, each
+  return <P>{b.kpis.runs === 1 ? "Their only run" : `Their ${plural(b.kpis.runs, "run")}`} as a cricket ground: the middle is what they ran, the outfield {r.n4 ? <>the {ofThem(r.n4, "four")}</> : "their fours (none yet)"}, and beyond the rope {r.n6 ? <>the {ofThem(r.n6, "six", "sixes")}</> : "their sixes (none yet)"}, each
     part as big as its share. The bars beside it set each share against {PLACES}.</P>;
 }
 

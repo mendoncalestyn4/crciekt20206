@@ -136,7 +136,7 @@ def _form_guide(career, ids, last: int, least: int) -> tuple[pd.DataFrame, pd.Da
                          career_econ=np.nansum(given[-last:]) / (np.nansum(sent[-last:]) or np.nan) * 6, trend=w.mean() - usual, last_date=pd.Timestamp(date[-1])))
     bowl = pd.DataFrame(rows, columns=["player", "team", "innings", "last", "recent_wpi", "career_wpi", "recent_econ", "career_econ", "trend", "last_date"])
     from .form import table as going
-    by = lambda d, side: d.assign(z=d.player.map(going(career, ids, side, d.player, last)).astype(float)).sort_values(["z", "player"], ascending=[False, True], na_position="last").reset_index(drop=True)   # noqa: E731
+    by = lambda d, side: d.assign(z=PL._agrees(d.player.map(going(career, ids, side, d.player, last)).astype(float), *((d.recent_avg, d.career_avg) if side == "bat" else (d.recent_wpi, d.career_wpi)))).sort_values(["z", "player"], ascending=[False, True], na_position="last").reset_index(drop=True)   # noqa: E731
     return by(bat, "bat"), by(bowl, "bowl")
 
 

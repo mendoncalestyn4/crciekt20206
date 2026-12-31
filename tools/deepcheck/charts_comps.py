@@ -278,7 +278,8 @@ def title_race(look, got):
         if ko and q not in champs and not any(q in m.teams for m in ko):
             # (one of the places that go through but never seen in a knock-out: a made-up season that went straight to its final. They were in it till that was played)
             through = any(q in g["teams"][:r["places"]] for g in (got.get("league") or {}).get("groups") or [])
-            look.eq(f"{q} out by the end of the league", s["out"] is not None and (days[s["out"]] < began or through and days[s["out"]] == began), True)
+            # (and while the knock-outs are still being played, one of the places may simply not have played its own yet)
+            look.eq(f"{q} out by the end of the league", s["out"] is not None and (days[s["out"]] < began or through and days[s["out"]] == began) or s["out"] is None and through and not champs, True)
         if champs and any(q in m.teams for m in ko) and q not in champs:
             end = iso(max(m.date for m in ko if q in m.teams))
             look.eq(f"{q} out on the day of their last knock-out", s["out"] is not None and days[s["out"]] == end, True)

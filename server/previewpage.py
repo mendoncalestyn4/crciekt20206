@@ -377,7 +377,8 @@ def _aim(career, ids, me, opp) -> dict:
             warn.append("even a total lower than any made here would make it an even game, so it's a guess below what "
                         "has been seen")
         if v["they_set"] is not None:
-            they = (f"{opp} set {v['they_set']:,} batting first against {me} {_ground(where, me)}, in their one game."
+            they = (f"{opp} set {v['they_set'] or 'nothing'} batting first against {me} {_ground(where, me)}, all out for 0 in their one game." if v["they_set_n"] == 1 and not v["they_set"] else
+                    f"{opp} set {v['they_set']:,} batting first against {me} {_ground(where, me)}, in their one game."
                     if v["they_set_n"] == 1 else
                     f"{opp} usually set {v['they_set']:,} batting first against {me} {_ground(where, me)} ({counted(v['they_set_n'], 'game')}).")
         elif v.get("they_usual") is not None:
@@ -572,7 +573,7 @@ def _how_they_play(career, ids, opp, where_note, last: bool) -> dict:
     one = lambda x: f"{x:.0f}"  # noqa: E731
     # ---- bowling, in words
     at = bw["at"]
-    falls = [f"{'their ' if w == 1 else 'the '}{ordinal(w)}{' wicket' if w == 1 else ''} at {a['usual']}"
+    falls = [f"{'their ' if w == 1 else 'the '}{ordinal(w)}{' wicket' if w == 1 else ''} at {a['usual']:,}"
              for w, a in at.items() if a["usual"] is not None]
     bowl = []
     if falls:
