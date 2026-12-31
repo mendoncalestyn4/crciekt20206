@@ -31,7 +31,7 @@ from eye import NEVER, PICKS, Visit  # noqa: E402
 
 LINKS = """() => { const root = document.querySelector('main') || document.body; const out = [];
   for (const a of root.querySelectorAll('a[href]')) { const r = a.getBoundingClientRect(); if (r.width < 1 || r.height < 1) continue;
-    const row = a.closest('tr, li, .row, .card') || a; out.push([(a.innerText || a.getAttribute('aria-label') || a.title || '').replace(/\\s+/g, ' ').trim().slice(0, 90), a.getAttribute('href'), row.innerText.replace(/\\s+/g, ' ').slice(0, 160)]); }
+    const row = a.closest('tr, li, .row, .card') || a; out.push([(a.innerText || a.getAttribute('aria-label') || a.textContent || '').replace(/\\s+/g, ' ').trim().slice(0, 90), a.getAttribute('href'), (row.innerText || row.textContent || '').replace(/\\s+/g, ' ').slice(0, 160)]); }
   return out; }"""
 REACH = """() => { const root = document.querySelector('main') || document.body; const out = [], can = 'a[href], button, select, input, textarea, summary, [tabindex], label, option';
   for (const e of root.querySelectorAll('a[href], button, select, input:not([type=hidden]), summary, [role=tab], [role=button]')) { const r = e.getBoundingClientRect(); if (r.width < 2 || r.height < 2 || e.disabled) continue;

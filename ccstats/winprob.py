@@ -385,12 +385,18 @@ def _draws(career, formats: frozenset, upto, n: int, drawn: int) -> float:
 SURE = (50, 55, 60, 65, 70, 80, 100)      # how sure the site was of the side it favoured, in groups
 
 
+def _called(career, team: str) -> pd.DataFrame:
+    """`chances_before` of the games with a winner in which the chance favoured somebody: at 50–50 (the first game of a competition) there's nobody to be right or wrong about
+    (until 31 December it counted as calling a win for this side, and losing it was one of "the biggest surprises")."""
+    c = chances_before(career, team)
+    return c[c.outcome.isin(["W", "L"]) & ((c.win - c.lose).abs() > 1e-6)]
+
+
 def how_sure(career, team: str, sections=None, surprises: int = 6) -> dict:
     """When it says 70%, is it 70%? (45A) Every game of the team's with a winner, by how sure the chance was of the side it favoured:
     {groups: how sure on average, how often that side won and how far luck alone usually moves so many games; wrong: the games it was surest of and wrong
     about (45C); games, sections}."""
-    c = chances_before(career, team)
-    c = c[c.outcome.isin(["W", "L"])]
+    c = _called(career, team)
     have = list(c.section.unique())
     if sections:
         c = c[c.section.isin(set(sections))]
@@ -414,9 +420,8 @@ def how_sure(career, team: str, sections=None, surprises: int = 6) -> dict:
 
 def prediction_record(career, team: str) -> dict:
     """How good the chances are, from `chances_before`: in each format, how often the side the chance favoured won
-    (games with a winner only), and how that changes with how sure the chance was."""
-    c = chances_before(career, team)
-    c = c[c.outcome.isin(["W", "L"])]
+    (games with a winner and a favourite only), and how that changes with how sure the chance was."""
+    c = _called(career, team)
     if c.empty:
         return dict(rows=[], total=dict(games=0, right=0))
     c = c.assign(fav=np.where(c.win >= c.lose, "W", "L"), sure=np.maximum(c.win, c.lose) / (c.win + c.lose) * 100)
@@ -564,7 +569,8 @@ def comebacks(career, ids, team: str = "", below: float = 25.0) -> pd.DataFrame:
         m = m[m.winner == team]
     d = d[d.match_id.isin(set(m.match_id)) & ~d.rain]
     chance = np.where(d.result == "W", d.win, d.lose)          # (each point seen from the side that won)
-    low = pd.DataFrame(dict(match_id=d.match_id, low=chance, no=np.arange(len(d)))).sort_values(["low", "no"]).groupby("match_id", sort=False).head(1)
+    # (the last time it was there, as on the match's page: last_low)
+    low = pd.DataFrame(dict(match_id=d.match_id, low=np.round(chance, 6), no=np.arange(len(d)))).sort_values(["low", "no"], ascending=[True, False]).groupby("match_id", sort=False).head(1)
     low = low[low.low < below]
     at = d.iloc[low.no.to_numpy()]
     low["at"] = [f"Start of innings {n} ({t})" if not w else f"{t} {s}/{w}" for n, t, w, s in zip(at.innings_no, at.team, at.wickets, at.score)]

@@ -34,7 +34,9 @@ PICKS = ("/choices/", "/sections_all/", "/seasons/", "/teams/", "/every/", "/opt
 #: parts of a page that are about every competition, whatever is picked: (page, tab) -> where
 WHOLE = {("/api/player", ""): "/formats/", ("/api/insights", "Home advantage"): "/boards/lines", ("/api/insights", "First-innings lead"): "/tiles/", ("/api/insights", "Chase calculator"): "/chase/",
          ("/api/insights", "The captain's handbook"): "/handbook/",
-         ("/api/insights", "Score to aim for"): "/aim/", ("/api/insights", "Is this total enough?"): ("/goals/", "/flags/", "/again/"),          # (how totals of one length of game hold up leans on every competition of that length)
+         ("/api/insights", "Score to aim for"): ("/aim/", "/aim_lines/"), ("/api/match", ""): "/plans/", ("/api/season", "Calendar"): "/calendar/today",          # (today: the day of the last match)
+         ("/api/records", ""): "/timeline/",          # (a record stands till today)
+         ("/api/insights", "Is this total enough?"): ("/goals/", "/flags/", "/again/"),          # (how totals of one length of game hold up leans on every competition of that length)
          ("/api/stories", "Upsets"): "/upsets/note", ("/api/competition", "Tables, brackets and series"): "/race/race/note"}          # (how much the ratings count is fitted to the whole career, and said there)
 
 

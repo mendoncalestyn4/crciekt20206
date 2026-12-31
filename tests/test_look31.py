@@ -457,3 +457,48 @@ def test_a_season_that_is_over_has_nothing_to_come():
     of = lambda y, today: PLN.in_season(d, pd.Timestamp(year=y, month=4, day=1), pd.Timestamp(year=y + 1, month=4, day=1), pd.Timestamp(today)).n.tolist()   # noqa: E731
     assert of(2027, "2028-12-20") == [] and of(2027, "2027-11-01") == [1, 3]          # (over; being played, with the one that has no date yet)
     assert of(2028, "2028-12-20") == [2, 3] and of(2028, "2027-11-01") == [2]          # (one that hasn't begun: only what is known to be in it)
+
+
+def test_a_chase_is_a_last_innings_with_something_to_chase():
+    """A Test lost by an innings has three innings, and the last of them was "a chase lost" (the player page's When chasing, 31 December)."""
+    from fakecareer import Book
+    from ccstats import extras as E
+    b = Book()
+    xi = lambda t, runs: [(f"{t}{i}", r, 2 * r + 5, True) for i, r in enumerate(runs)]   # noqa: E731
+    big, small = [90, 80, 70, 60, 50, 40, 30, 20, 10, 5, 3], [30, 20, 10, 9, 8, 7, 6, 5, 4, 3, 2]
+    b.match("t1", "2027-01-05", "India", "England", section="Tests", fmt="Test", winner="India", result="India won by an innings")
+    for no, (t, o, r) in enumerate([("England", "India", small), ("India", "England", big), ("England", "India", small)], 1):
+        b.inns("t1", no, t, o, xi(t[0], r))
+    b.match("t2", "2027-01-15", "India", "England", section="Tests", fmt="Test", winner="India", result="India won by 200 runs")
+    for no, (t, o, r) in enumerate([("India", "England", big), ("England", "India", small), ("India", "England", small), ("England", "India", small)], 1):
+        b.inns("t2", no, t, o, xi(t[0], r))
+    c = b.career()
+    ch = E.chasing(c, c.matches.match_id, min_innings=1).set_index("player")
+    assert set(ch.index) == {f"E{i}" for i in range(11)} and (ch.lost_innings == 1).all() and ch.runs["E0"] == 30
+
+
+def test_a_comeback_is_said_from_the_same_point_on_every_page():
+    """At the same chance twice, the list of comebacks said the first time and the match's own page the last."""
+    import numpy as np
+    import pandas as pd
+    from types import SimpleNamespace
+    from ccstats import winprob as WP
+    pts = pd.DataFrame(dict(match_id="m", win=[50.0, 1.0, 1.0 + 1e-12, 60.0], lose=[50.0, 99.0, 99.0, 40.0], result="W", rain=False, innings_no=[1, 2, 2, 2], team="Kent", wickets=[0, 3, 5, 5], score=[0, 7, 76, 140]))
+    m = pd.DataFrame(dict(match_id=["m"], winner=["Kent"], loser=["Essex"], date=pd.to_datetime(["2027-06-01"]), result=["Kent won by 1 wicket"]))
+    was, WP.WM.model = WP.WM.model, lambda career: dict(points=pts)
+    try:
+        r = WP.comebacks(SimpleNamespace(matches=m), ["m"]).iloc[0]
+    finally:
+        WP.WM.model = was
+    assert r["at"] == "Kent 76/5" == f"Kent {pts.score[WP.last_low(pts.win)]}/{pts.wickets[WP.last_low(pts.win)]}" and np.isclose(r["low"], 1)
+
+
+def test_a_fifty_fifty_game_has_no_favourite(monkeypatch):
+    """The first game of a competition is 50–50: losing it was one of "the biggest surprises", and winning it "called right"."""
+    import pandas as pd
+    from ccstats import winprob as WP
+    g = pd.DataFrame([dict(match_id=str(i), date=pd.Timestamp("2027-01-01"), format="ODI", section="ODIs", opponent="B", venue="home", win=w, draw=0.0, lose=100 - w, outcome=o)
+                      for i, (w, o) in enumerate([(50.0, "L"), (50.0, "W"), (60.0, "W"), (40.0, "W")])])
+    monkeypatch.setattr(WP, "chances_before", lambda career, team: g)
+    h, r = WP.how_sure(None, "A"), WP.prediction_record(None, "A")
+    assert h["games"] == r["total"]["games"] == 2 and h["right"] == r["total"]["right"] == 1 and [w["id"] for w in h["wrong"]] == ["3"]

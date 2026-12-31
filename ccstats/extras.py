@@ -288,11 +288,10 @@ def discipline(career, ids) -> pd.DataFrame:
 def chasing(career, ids, min_innings: int = 2, who: str | None = None) -> pd.DataFrame:
     """Batting in chases (limited-overs sections, and 4th innings in multi-day),
     split into chases that were won and ones that were lost. `who`: only this player's."""
-    from .keep import on_career
-    last_inn = on_career(career, ("last_innings",), lambda: begun_in(career).groupby("match_id").innings_no.max())
     b = career.batting[career.batting.match_id.isin(ids) & career.batting.did_bat] if who is None else of_player(career, "batting", who, ids, only="did_bat")
-    b = b[b.innings_no == b.match_id.map(last_inn)]  # the chasing innings is the last one
-    b = b[b.innings_no > 1]
+    # a chase is the second innings of a one-day game and the fourth of a multi-day one. (By "the last innings of the match" until 31 December: the third innings of a side
+    # beaten by an innings, with nothing to chase, was a chase lost.)
+    b = b[b.innings_no.to_numpy() == np.where(b.match_id.map(of_matches(career, "format")).isin(["Test", "First-class"]), 4, 2)]
     win = b.match_id.map(of_matches(career, "winner"))
     b = b.assign(result=np.where(win == b.team, "won", np.where(win == "", "other", "lost")))
     b = b[b.result != "other"]

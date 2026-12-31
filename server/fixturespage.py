@@ -693,9 +693,9 @@ def _predictions(career, team, asked: str = "") -> dict | None:
     best = max(fair, key=lambda r: (r["pct"], r["games"]))
     out_of = [g for g in h["groups"] if g["tone"] != "fair"]
     if not h["groups"]:
-        tell = "No game here has had a winner yet."
+        tell = "No game with a favourite has had a winner here yet."
     elif not out_of and h["games"] < PREDICTED_MIN:
-        tell = f"Only {counted(h['games'], 'game')} with a winner so far: too few to tell whether its chances come true as often as they should."
+        tell = f"Only {counted(h['games'], 'game')} with a favourite and a winner so far: too few to tell whether its chances come true as often as they should."
     elif not out_of:
         tell = "Honest all the way: in every group the favourite has won about as often as it said."
     else:
@@ -708,12 +708,12 @@ def _predictions(career, team, asked: str = "") -> dict | None:
     name = lambda x: f"{team if x['won'] else x['opp']} beat {x['opp'] if x['won'] else team}"   # noqa: E731
     away = lambda x: 100 - x["mine"] if x["won"] else x["mine"]   # noqa: E731
     return dict(options=list(every), ticked=ticked, team=team, games=h["games"], groups=h["groups"], wrong=h["wrong"], tell=tell, table=table(["Format", "Mat", "Favourite won", "Right", "Upsets", "When 65%+ sure"], rows, num=[1, 2, 3, 4]),
-                summary=f"Over {counted(t['games'], f'{team} game')} with a winner, the side the chance favoured won {t['right']} "
+                summary=f"Over {counted(t['games'], f'{team} game')} with a favourite and a winner, the side the chance favoured won {t['right']} "
                         f"({t['pct']:.0f}%); most often in {games_of(best['format'])}, {best['pct']:.0f}% of {best['games']}.",
                 lines=SG.lines(f"Every {team} game with a winner, in groups by how sure the site was of the side it favoured (across) and how often that side really won (up). On the dashed line what it says is exactly what happens; a bigger dot is more games.",
                                f"{h['right']} of {counted(h['games'], 'game')} ({h['right'] / h['games'] * 100:.0f}%)" if h["games"] else "",
                                "How far to trust the chances on this page: each game's chance is worked out exactly as the site works it out, from only the matches played before it. "
-                               "Games with no winner (draws, ties, no result) are left out.", best_label="Called right"),
+                               "Games with no winner (draws, ties, no result) and those it had at 50–50 are left out.", best_label="Called right"),
                 shock=SG.lines(f"The {str(len(h['wrong'])) + f' {team} games' if len(h['wrong']) != 1 else f'one {team} game'} where the site was surest of one side and the other one won. The bar is the chance it gave each side before the game.",
                                f"{name(w)}, who had {a_an(round(away(w)))} {away(w):.0f}% chance, {SG._day(w['date'])}" if w else "", "The great upsets, for and against: click one for its scorecard.", best_label="Biggest surprise",
                                best_id=w["id"] if w else None) if w else None)

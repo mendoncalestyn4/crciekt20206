@@ -122,3 +122,5 @@ Each time the frozen copy (tests/frozen/fixtures.json.gz) is saved again, the re
 - 31 December 2026 (the three odd careers): 31 December: report cards by the share of those played
 - 31 December 2026 (the 20-season career): 31 December: report cards by the share of those played
 - 31 December 2026: The preview's ground is your next match's against them, whatever is clicked; a season that's over has nothing to come; Data check counts every line of its tabs (31 December)
+- 31 December 2026 (the 20-season career): A total is said once in the captain's handbook; a season that's over has nothing to come; the preview's ground is your next match's against them; the award of two of one name to the one who played (31 December)
+- 31 December 2026: Chases lost are only of innings with something to chase; games at 50–50 have no favourite; a comeback from the last time at its lowest; a total said once in the captain's handbook (31 December)

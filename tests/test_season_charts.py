@@ -99,7 +99,7 @@ def test_the_predictions_groups_counted_again(two):
     for sec in ("Tests", "Indian Premier League", "T20 Blast"):
         team = _team(two, sec)
         c = WP.chances_before(two, team)
-        c = c[c.outcome.isin(["W", "L"])]
+        c = c[c.outcome.isin(["W", "L"]) & ((c.win - c.lose).abs() > 1e-6)]
         h = WP.how_sure(two, team)
         assert h["games"] == len(c) == sum(g["games"] for g in h["groups"]) and h["right"] == sum(g["right"] for g in h["groups"])
         sure = np.maximum(c.win, c.lose) / (c.win + c.lose) * 100
@@ -109,7 +109,7 @@ def test_the_predictions_groups_counted_again(two):
             assert (g["games"], g["right"]) == (i.sum(), (right & i).sum()) and g["said"] == pytest.approx(sure[i].mean()) and g["lo"] <= g["said"] <= g["hi"]
         wrong = sorted(sure[~right], reverse=True)[:6]
         assert [max(w["mine"], 100 - w["mine"]) for w in h["wrong"]] == pytest.approx(wrong)
-        assert all((w["mine"] < 50) == w["won"] or abs(w["mine"] - 50) < 1e-9 for w in h["wrong"])      # (a surprise is a win it didn't expect, or a defeat)
+        assert all((w["mine"] < 50) == w["won"] for w in h["wrong"])      # (a surprise is a win it didn't expect, or a defeat)
         # any formats ticked together are the same games put together
         secs = h["sections"]
         assert sum(WP.how_sure(two, team, [s])["games"] for s in secs) == h["games"]

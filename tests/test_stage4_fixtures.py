@@ -299,7 +299,7 @@ def test_prediction_record_counts(league):
     c, _ = league
     team = sorted(set(c.matches.home))[0]
     rec = WP.chances_before(c, team)
-    decided = rec[rec.outcome.isin(["W", "L"])]
+    decided = rec[rec.outcome.isin(["W", "L"]) & ((rec.win - rec.lose).abs() > 1e-6)]          # (at 50–50 there's no favourite)
     right = int(((decided.win >= decided.lose) == (decided.outcome == "W")).sum())
     pr = WP.prediction_record(c, team)
     assert pr["total"]["games"] == len(decided) and pr["total"]["right"] == right
