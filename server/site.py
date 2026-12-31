@@ -26,6 +26,9 @@ from ccstats.local import CareerSettings, CareerStore, Watcher
 from . import theme
 
 
+INBOX_KEPT = 20_000         # messages of which it's remembered that they were read, and that they were removed
+
+
 class Site:
     def __init__(self, store: CareerStore | None = None):
         self.store = store or CareerStore()
@@ -319,7 +322,9 @@ class Site:
             _, s = self.store.load_settings(name, fresh=True)
             box = dict(s.inbox or {})
             for key, ids in (("read", read), ("removed", removed)):
-                box[key] = sorted(set(box.get(key, [])) | {str(i) for i in ids})[-5000:]
+                # (in the order they were read, the last ones kept: sorted by their names, which are fingerprints, any old one was forgotten past five thousand, and
+                #  messages of years ago were new again)
+                box[key] = list(dict.fromkeys([*box.get(key, []), *map(str, ids)]))[-INBOX_KEPT:]
             s.inbox = box
             self.store.save_settings(s)
         return {"read": set(box["read"]), "removed": set(box["removed"])}

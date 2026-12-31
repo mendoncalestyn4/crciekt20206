@@ -340,3 +340,24 @@ def test_the_report_card_after_one_match_and_after_none_with_a_result():
     tg = pd.DataFrame(dict(match_id=["A2"], outcome=["NR"], date=[pd.Timestamp("2027-01-03")]))
     assert MT._results_line(b.career(), tg) == ("Results", "–", "0–0 (1 NR), no game with a result yet")
     assert MT._form_line(b.career(), tg) == ("Form", "–", "no game with a result yet")
+
+
+def test_a_time_keeps_its_nought_and_only_the_day_goes_without():
+    """"Since Thu 31 Dec, 9:05": from the 10th of a month on the first nought was the hour's (the daily summary, Settings' backups)."""
+    import time
+    from ccstats.stats import at_clock
+    at = lambda *x: time.mktime((*x, 0, 0, 0, -1))   # noqa: E731
+    assert at_clock(at(2026, 12, 31, 9, 5)) == "Thu 31 Dec, 09:05" and at_clock(at(2027, 1, 1, 9, 5)) == "Fri 1 Jan, 09:05"
+    assert at_clock(at(2027, 1, 1, 0, 5), year=True) == "Fri 1 Jan 2027, 00:05"
+
+
+def test_the_inbox_remembers_what_was_read_last(tmp_path):
+    """Past 5,000 messages it forgot any old one of them (the names are fingerprints, and it kept the last by the alphabet): the oldest go now, past 20,000."""
+    from server import site as ST
+    from serverkit import make_pc
+    store, _, _ = make_pc(tmp_path, n=4)
+    s = ST.Site(store)
+    s.set_inbox([f"{i:05x}" for i in range(20_000, 0, -1)], [])
+    got = s.set_inbox(["new"], ["gone"])
+    assert len(got["read"]) == ST.INBOX_KEPT and "new" in got["read"] and f"{20_000:05x}" not in got["read"] and f"{1:05x}" in got["read"]
+    assert got["removed"] == {"gone"} and s.inbox_state()["read"] == got["read"]

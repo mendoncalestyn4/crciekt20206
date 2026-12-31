@@ -850,6 +850,13 @@ def high_text(runs, out) -> str:
     return f"{best}{'' if out[runs == best].all() else '*'}"
 
 
+def at_clock(t: float, year: bool = False) -> str:
+    """A moment on this computer's clock: "Thu 31 Dec, 09:05" (`year`: "Thu 1 Jan 2027, 09:05"). Only the day goes without its nought: from the 10th on it was the hour that lost it."""
+    import time
+    at = time.localtime(t)
+    return f"{time.strftime('%a', at)} {at.tm_mday} {time.strftime('%b %Y, %H:%M' if year else '%b, %H:%M', at)}"
+
+
 def on_day(d, rest: str = "%b %Y") -> str:
     """A date as every page writes it: "8 Nov 2027" (never "08 Nov 2027", which half the pages said until 30 December while the charts beside them said "8 Nov").
     `rest`: what follows the day, "%b" for no year. Nothing for no date."""

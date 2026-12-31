@@ -12,7 +12,6 @@ instead of a backup when the disk is nearly full; the logos folder."""
 from __future__ import annotations
 
 import base64
-import time
 from pathlib import Path
 
 from ccstats import catalogue as CAT
@@ -21,7 +20,7 @@ from ccstats.loader import Career
 from ccstats.local import CareerSettings, default_scorecards_folder
 
 from .sent import Refused
-from ccstats.stats import on_day
+from ccstats.stats import at_clock, on_day
 
 DEMO_NAME = "Demo IPL (made-up results)"
 TABS = ["Careers", "Your teams", "Backups", "Logos", "Colours", "Problems", "All features"]   # (All features: 12 December)
@@ -30,7 +29,7 @@ SCORECARDS_HELP = ("In Cricket Captain 2026, turn on **Autosave scorecards** in 
 
 
 def _when(t: float) -> str:
-    return time.strftime("%a %d %b %Y, %H:%M", time.localtime(t)).replace(" 0", " ", 1) if t else ""
+    return at_clock(t, year=True) if t else ""
 
 
 def disk_words(e: BaseException, where: str) -> str | None:

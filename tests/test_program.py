@@ -12,6 +12,7 @@ import json
 import os
 import re
 import sys
+import time
 import zipfile
 from pathlib import Path
 
@@ -83,14 +84,46 @@ def test_unpacked_beside_the_one_running_and_the_swap_script(tmp_path):
     z.write_bytes(zip_of({"Cricket Captain Stats Pack/Cricket Captain Stats Pack.exe": b"MZ", "Cricket Captain Stats Pack/_internal/a": b"1"}))
     new = UP.unpack(z, install)
     assert (new / UP.EXE).exists() and new.parent.name.endswith(".new")
-    script = UP.swap_script(install, new, 1234, "/players/J Root")
-    assert 'PID eq 1234' in script                                  # waits for this program to close
+    script, names = UP.swap_script(), UP.swap_names(install, new, 1234, "/players/J%20Root")
+    assert 'PID eq %SP_PID%' in script and names["SP_PID"] == "1234"                 # waits for this program to close
     # with no pipe and no "timeout" (hidden, a piped search waited for ever; "timeout" needs a keyboard), and not for ever
     assert "| find" not in script and "timeout" not in script and f"GEQ {UP.SWAP_WAIT}" in script and "goto closed" in script
-    assert script.index(f'move "{install}" "{install}.old"') < script.index(f'move "{new}" "{install}"')
-    assert '--open "/players/J Root"' in script and "--update-failed" in script   # reopens; says so if it failed
+    assert script.index('move "%SP_INSTALL%" "%SP_OLD%"') < script.index('move "%SP_NEW%" "%SP_INSTALL%"')
+    assert '--open "%SP_OPEN%"' in script and "--update-failed" in script   # reopens; says so if it failed
     # never run from inside the folder it moves (Windows won't move a folder a process is in), and every step logged
-    assert f'cd /d "{install.parent}"' in script and str(UP.LOG) in script and f'/d "{install}"' in script
+    assert 'cd /d "%SP_PARENT%"' in script and '"%SP_LOG%"' in script and '/d "%SP_INSTALL%"' in script
+    # everything it names is told to it, and nothing of this PC's is written in it (a script is read in the PC's old alphabet, and "%20" as its second word)
+    assert set(re.findall(r"%(SP_[A-Z]+)%", script)) == set(names) and script.isascii()
+    assert (names["SP_INSTALL"], names["SP_OLD"], names["SP_NEW"]) == (str(install), f"{install}.old", str(new)) and names["SP_OPEN"] == "/players/J%20Root"
+    assert UP.swap_names(install, new, 1, '/x"&calc\n')["SP_OPEN"] == "/x%22&calc"
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="the swap is a Windows script")
+def test_the_swap_itself_in_a_folder_with_an_accent_and_a_percent(tmp_path, monkeypatch):
+    """The real script, run: the new version is in place, opened on the very page, and nothing is left beside it."""
+    import pip._vendor.distlib as DL
+    out, install = tmp_path / "opened.json", tmp_path / "José 50% off" / "Stats Pack"
+
+    def program(folder, says):          # (a little program that writes down who it is and what it was asked: pip's own launcher with a script in it)
+        folder.mkdir(parents=True)
+        box = io.BytesIO()
+        with zipfile.ZipFile(box, "w") as z:
+            z.writestr("__main__.py", f"import json, sys\nopen({str(out)!r}, 'w', encoding='utf-8').write(json.dumps([{says!r}, *sys.argv[1:]]))\n")
+        (folder / UP.EXE).write_bytes((Path(DL.__file__).parent / "t64.exe").read_bytes() + b"#!" + sys.executable.encode() + b"\r\n" + box.getvalue())
+    program(install, "old")
+    new = install.with_name(install.name + ".new")
+    program(new, "new")
+    monkeypatch.setattr(UP, "LOG", tmp_path / "log.txt")
+    monkeypatch.setattr(UP, "WAIT", tmp_path / "wait.txt")
+    with monkeypatch.context() as m:
+        m.setattr(UP.os, "getpid", lambda: 99999999)          # (a program that has closed)
+        UP.run_swap(install, new, "/players/V%20Kohli?view=story&x=1")
+    end = time.time() + 60
+    while time.time() < end and not (out.exists() and out.read_text(encoding="utf-8") and not install.with_name("Stats Pack.old").exists()):
+        time.sleep(0.5)
+    assert out.exists(), (tmp_path / "log.txt").read_text(encoding="utf-8", errors="replace")
+    assert json.loads(out.read_text(encoding="utf-8")) == ["new", "--open", "/players/V%20Kohli?view=story&x=1"]
+    assert (install / UP.EXE).exists() and not new.exists() and not install.with_name("Stats Pack.old").exists()
 
 
 def test_the_update_backs_up_every_career_first_and_never_half_installs(tmp_path, monkeypatch):
@@ -108,8 +141,12 @@ def test_the_update_backs_up_every_career_first_and_never_half_installs(tmp_path
     monkeypatch.setattr(UP, "run_swap", lambda inst, new, page: swapped.append((inst, new, page)))
     prog.apply_update(store, "/fixtures")
     assert swapped and swapped[0][2] == "/fixtures" and any("before-update" in p.name for p, _ in store.backups("My career"))
+    # pressed twice (or in two windows) while it's at it: once
+    prog.apply_update(store, "/fixtures")
+    assert len(swapped) == 1
     # a damaged download: no backup needed, nothing swapped, the version you have stays, said in plain words
     swapped.clear()
+    prog.state["busy"] = False
     prog.offer = dict(prog.offer, sha256="0" * 64)
     prog.apply_update(store, "/")
     assert not swapped and "wasn't installed" in prog.state["error"] and not prog.state["busy"]

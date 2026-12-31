@@ -35,6 +35,7 @@ from ccstats import depth as DP
 from ccstats import datacheck
 from ccstats import hidden
 from ccstats import keep as KEEP
+from ccstats.stats import at_clock
 from ccstats import logos as LG
 from ccstats import search as SR
 from ccstats.colours import TEAM_COLOURS
@@ -507,7 +508,7 @@ def create_app(store: CareerStore | None = None, web: Path | None = None, watch_
                     raise settingspage.Refused("That backup isn't there any more.")
                 made = hit[1]
                 settingspage.put_back(site, name, hit[0])
-                return dict(message=f"Restored the backup from {time.strftime('%d %b %Y, %H:%M', time.localtime(made)).lstrip('0')}. "
+                return dict(message=f"Restored the backup from {at_clock(made, year=True)}. "
                                     "Any newer matches still in your Scorecards folder are added back within a few seconds.")
             if action == "logos_folder":
                 st.save_preference("logos_folder", str(b.get("folder", "")).strip())
@@ -695,7 +696,7 @@ def create_app(store: CareerStore | None = None, web: Path | None = None, watch_
             for x in log:
                 if x["kind"] != "matches":
                     groups.setdefault(x["title"], []).append(x["text"])
-            return {"show": True, "since": time.strftime("%a %d %b, %H:%M", time.localtime(since)).replace(" 0", " ", 1), "matches": matches,
+            return {"show": True, "since": at_clock(since), "matches": matches,
                     "groups": [{"title": k, "items": v[-8:], "more": max(0, len(v) - 8)} for k, v in groups.items()]}
         data = await anyio.to_thread.run_sync(go)
         return _json(data or {"show": False})
@@ -1496,7 +1497,7 @@ def create_app(store: CareerStore | None = None, web: Path | None = None, watch_
     HOLD[0] = _hold
     ROUND: list = [None]     # the round going on: a function that lays its steps out again (another format picked, your teams changed), or None
     OF: list = [None]        # the career the last round was for
-    AHEAD: list = [False]    # whether the cards of the career have been read ahead for the next new match
+    AHEAD: list = [None]     # the career whose cards have been read ahead for its next new match
 
     def warm(quiet: bool = False, new: bool = False):
         """Get every page ready before anyone asks (your picks, 14 November): your team and players first, then every
@@ -2130,8 +2131,8 @@ def create_app(store: CareerStore | None = None, web: Path | None = None, watch_
                     c = site.career()
                     if c is not None:
                         await anyio.to_thread.run_sync(lambda: save_kept(c, every=120))
-                    if c is not None and not AHEAD[0] and _nothing_to_do(WARM["gen"]):
-                        AHEAD[0] = True
+                    if c is not None and AHEAD[0] != c.name and _nothing_to_do(WARM["gen"]):
+                        AHEAD[0] = c.name
                         await anyio.to_thread.run_sync(_read_ahead, c)
                     elif c is not None and not NUMBERS["busy"] and numbercheck.on() and _nothing_to_do(WARM["gen"]) and NUMBERS["agreed"] != cache_stamp(c):
                         threading.Thread(target=_check_numbers, args=(c, WARM["gen"]), daemon=True, name="checking the numbers").start()

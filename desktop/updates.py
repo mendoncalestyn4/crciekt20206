@@ -119,48 +119,56 @@ def unpack(zip_path: Path, install: Path) -> Path:
 EXE = "Cricket Captain Stats Pack.exe"
 
 
-def swap_script(install: Path, new: Path, pid: int, reopen: str) -> str:
+def swap_script() -> str:
     """A small Windows script run once the program has closed: the old folder set aside, the new one put in its place,
-    the program started again on the same page, the old folder removed. If the swap fails, the old folder goes back."""
-    old = install.with_name(install.name + ".old")
-    q = lambda p: f'"{p}"'   # noqa: E731
-    log = q(LOG)
+    the program started again on the same page, the old folder removed. If the swap fails, the old folder goes back.
+    Every folder and the page come to it by name (`swap_names`), never written in it: Windows reads a script in the PC's
+    own old alphabet and takes "%20" for the script's second word, so a folder called "José" wasn't found (the program
+    was gone after the update) and "/players/V%20Kohli" opened on "/players/V0Kohli" (31 December)."""
     return "\r\n".join([
         "@echo off",
-        f"cd /d {q(install.parent)}",            # never inside the folder being moved (Windows won't move it then)
-        f"echo %date% %time% waiting for the program to close >> {log}",
+        'cd /d "%SP_PARENT%"',                   # never inside the folder being moved (Windows won't move it then)
+        'echo %date% %time% waiting for the program to close >> "%SP_LOG%"',
         # (no pipes and no "timeout": hidden, with no window, a piped search could wait for ever after the program had
         # gone, and "timeout" needs a keyboard; found by the real update test, 27 November. The task list goes to a
         # file that's searched, a second's pause is two pings, and after two minutes it goes on regardless: if the
         # program were somehow still there, the move below fails safely and the version you had opens again.)
         "set /a waited=0",
         ":wait",
-        f'tasklist /FI "PID eq {pid}" /NH > {q(WAIT)} 2>nul',
-        f'findstr /C:" {pid} " {q(WAIT)} >nul || goto closed',     # (the number with a space each side: its column)
+        'tasklist /FI "PID eq %SP_PID%" /NH > "%SP_WAIT%" 2>nul',
+        'findstr /C:" %SP_PID% " "%SP_WAIT%" >nul || goto closed',     # (the number with a space each side: its column)
         "set /a waited+=1",
-        f"if %waited% GEQ {SWAP_WAIT} (echo %date% %time% still running after {SWAP_WAIT} seconds: going on >> {log} & goto closed)",
+        f'if %waited% GEQ {SWAP_WAIT} (echo %date% %time% still running after {SWAP_WAIT} seconds: going on >> "%SP_LOG%" & goto closed)',
         "ping -n 2 127.0.0.1 >nul",
         "goto wait",
         ":closed",
-        f"del {q(WAIT)} 2>nul",
-        f"echo %date% %time% the program has closed >> {log}",
+        'del "%SP_WAIT%" 2>nul',
+        'echo %date% %time% the program has closed >> "%SP_LOG%"',
         "ping -n 2 127.0.0.1 >nul",              # (a moment for Windows to let go of its files)
-        f"if exist {q(old)} rmdir /s /q {q(old)}",
-        f"echo %date% %time% setting the old version aside >> {log}",
-        f"move {q(install)} {q(old)} >> {log} 2>&1 || goto failed",
-        f"echo %date% %time% putting the new version in place >> {log}",
-        f"move {q(new)} {q(install)} >> {log} 2>&1 || (move {q(old)} {q(install)} >> {log} 2>&1 & goto failed)",
-        f"echo %date% %time% starting the new version >> {log}",
-        f'start "" /d {q(install)} {q(install / EXE)} --open "{reopen}"',
-        f"rmdir /s /q {q(old)}",
-        f"if exist {q(install.with_name(install.name + '.new'))} rmdir /s /q {q(install.with_name(install.name + '.new'))}",
-        f"echo %date% %time% done >> {log}",
+        'if exist "%SP_OLD%" rmdir /s /q "%SP_OLD%"',
+        'echo %date% %time% setting the old version aside >> "%SP_LOG%"',
+        'move "%SP_INSTALL%" "%SP_OLD%" >> "%SP_LOG%" 2>&1 || goto failed',
+        'echo %date% %time% putting the new version in place >> "%SP_LOG%"',
+        'move "%SP_NEW%" "%SP_INSTALL%" >> "%SP_LOG%" 2>&1 || (move "%SP_OLD%" "%SP_INSTALL%" >> "%SP_LOG%" 2>&1 & goto failed)',
+        'echo %date% %time% starting the new version >> "%SP_LOG%"',
+        'start "" /d "%SP_INSTALL%" "%SP_EXE%" --open "%SP_OPEN%"',
+        'rmdir /s /q "%SP_OLD%"',
+        'if exist "%SP_UNPACKED%" rmdir /s /q "%SP_UNPACKED%"',
+        'echo %date% %time% done >> "%SP_LOG%"',
         'del "%~f0" & exit',
         ":failed",
-        f"echo %date% %time% FAILED: the version you had is back >> {log}",
-        f'start "" /d {q(install)} {q(install / EXE)} --open "{reopen}" --update-failed',
+        'echo %date% %time% FAILED: the version you had is back >> "%SP_LOG%"',
+        'start "" /d "%SP_INSTALL%" "%SP_EXE%" --open "%SP_OPEN%" --update-failed',
         'del "%~f0" & exit',
     ])
+
+
+def swap_names(install: Path, new: Path, pid: int, reopen: str) -> dict[str, str]:
+    """What the swap script is told: the folders, the program that closes, the page to open again, and where it writes."""
+    beside = lambda end: str(install.with_name(install.name + end))   # noqa: E731
+    page = "".join(ch for ch in reopen.replace('"', "%22") if ch >= " ")
+    return dict(SP_PARENT=str(install.parent), SP_INSTALL=str(install), SP_NEW=str(new), SP_OLD=beside(".old"), SP_UNPACKED=beside(".new"),
+                SP_EXE=str(install / EXE), SP_PID=str(pid), SP_OPEN=page, SP_LOG=str(LOG), SP_WAIT=str(WAIT))
 
 
 LOG = Path(tempfile.gettempdir()) / "stats-pack-update.log"     # what the swap did, step by step
@@ -171,10 +179,11 @@ SWAP_WAIT = 120     # seconds the swap waits for the program to close before goi
 def run_swap(install: Path, new: Path, reopen: str) -> None:
     """Start the swap script, hidden, to run as soon as this program has closed."""
     script = Path(tempfile.gettempdir()) / f"stats-pack-update-{os.getpid()}.cmd"
-    script.write_text(swap_script(install, new, os.getpid(), reopen), encoding="utf-8")
+    script.write_bytes(swap_script().encode("ascii"))
     # hidden, with a console of its own that has no window (so the commands it runs never open one), in its own group
     flags = getattr(subprocess, "CREATE_NO_WINDOW", 0) | getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0)
-    subprocess.Popen(["cmd", "/c", str(script)], creationflags=flags, close_fds=True, cwd=str(install.parent))
+    subprocess.Popen(["cmd", "/c", str(script)], creationflags=flags, close_fds=True, cwd=str(install.parent),
+                     env={**os.environ, **swap_names(install, new, os.getpid(), reopen)})
 
 
 def install_folder() -> Path | None:

@@ -91,6 +91,10 @@ def open_window(url: str, home: Path) -> None:
 
 
 # --------------------------------------------------------------------------- one copy only
+# this PC asked itself, never by way of a proxy set in Windows (a VPN or a company's): it answered that there's no such place, and a second copy started (31 December)
+_HERE = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+
+
 def lock_file(home: Path) -> Path:
     return home / "running.json"
 
@@ -144,7 +148,7 @@ def running(home: Path) -> dict | None:
     """The copy already running ({port, pid}), if it answers."""
     try:
         d = json.loads(lock_file(home).read_text(encoding="utf-8"))
-        with urllib.request.urlopen(f"http://127.0.0.1:{int(d['port'])}/api/health", timeout=3) as r:
+        with _HERE.open(f"http://127.0.0.1:{int(d['port'])}/api/health", timeout=3) as r:
             if json.loads(r.read()).get("site") == "Stats Pack":
                 return d
     except Exception:  # noqa: BLE001 - no copy running (or an old file left by one that stopped)
@@ -159,7 +163,7 @@ def bring_back(d: dict, home: Path, page: str) -> None:
     try:
         req = urllib.request.Request(base + "/api/program", data=json.dumps({"action": "focus"}).encode(),
                                      headers={"Content-Type": "application/json"})
-        with urllib.request.urlopen(req, timeout=3) as r:
+        with _HERE.open(req, timeout=3) as r:
             said = json.loads(r.read())
             if said.get("windows", 0) > 0 or said.get("opening"):   # (its own window is on its way: no second one)
                 return
@@ -202,6 +206,8 @@ class Program:
         this one; then the program closes and a small script swaps the folders and reopens on the same page."""
         import tempfile
         install = UP.install_folder()
+        if self.state["busy"]:          # (pressed twice, or in two windows)
+            return
         self.state.update(busy=True, error="")
         try:
             if install is None or not self.offer:
@@ -415,9 +421,9 @@ def run(argv=None) -> int:
                 time.sleep(0.1)
             if args.check:
                 try:
-                    with urllib.request.urlopen(f"http://127.0.0.1:{port}/api/health", timeout=60) as r:
+                    with _HERE.open(f"http://127.0.0.1:{port}/api/health", timeout=60) as r:
                         checked["ok"] = bool(json.loads(r.read()).get("ok"))
-                    with urllib.request.urlopen(f"http://127.0.0.1:{port}/", timeout=60) as r:
+                    with _HERE.open(f"http://127.0.0.1:{port}/", timeout=60) as r:
                         checked["ok"] = checked["ok"] and b"<div id=\"root\">" in r.read()
                 finally:
                     srv.should_exit = True
