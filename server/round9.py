@@ -120,15 +120,15 @@ def picks(career, ids, team: str, opponent: str) -> tuple:
     return tuple(out)
 
 
-def duel_mark(career, ids, batter: str, bowler: str, whole=None, batters=None) -> dict:
+def duel_mark(career, ids, batter: str, bowler: str, whole=None, batters=None, there: str = "") -> dict:
     """Who gets whom out: how often it was against how often it would be expected (B3). `ids`: the matches counted;
     `whole`: the competition whose pairs say how much pairs really differ (these matches, when left out); `batters`: all the
     batters asked about on the page (worked out together)."""
     like = RL.spread(career, whole) if whole is not None else None
     d = RL.duel(RL.duels(career, ids, batters if like is not None else None, like), batter, bowler)
-    e = f"{d['expected']:.1f}"
-    out = mark(dict(d, n=d["met"]), f"More than luck: {bowler} has got {batter} out {often(d['times'])} in {counted(d['met'], 'meeting')}, and {e} would be usual for the two of them.",
-               f"Could be luck: {often(d['times'])} in {counted(d['met'], 'meeting')}, and {e} would be usual for a bowler and a batter like these two.",
+    e, met = f"{d['expected']:.1f}", counted(d["met"], "meeting") + there          # (`there`: "in every format", where the page's own table counts only the ones ticked)
+    out = mark(dict(d, n=d["met"]), f"More than luck: {bowler} has got {batter} out {often(d['times'])} in {met}, and {e} would be usual for the two of them.",
+               f"Could be luck: {often(d['times'])} in {met}, and {e} would be usual for a bowler and a batter like these two.",
                early=(f"{often(d['times'])} in {counted(d['met'], 'meeting')} so far" if d["met"] else "they haven't met yet") + f", and at least {RL.MIN_THERE} meetings are")
     return dict(out, met=d["met"], times=d["times"], expected=round(float(d["expected"]), 1))
 
@@ -137,7 +137,7 @@ def duel_marks(career, ids, pairs: list[tuple[str, str]]) -> list[dict]:
     """The marks of several (batter, bowler) pairs over every match they've met in (the match plan's lines), worked out
     together; `ids`: the competition whose pairs say how much pairs really differ."""
     whole, who = tuple(career.matches.match_id), sorted({a for a, _ in pairs})
-    return [dict(state=m["state"], tip=m["tip"]) for m in (duel_mark(career, whole, a, b, tuple(ids), who) for a, b in pairs)]
+    return [dict(state=m["state"], tip=m["tip"]) for m in (duel_mark(career, whole, a, b, tuple(ids), who, ", every format counted") for a, b in pairs)]
 
 
 def pair_marks(career, ids, pairs: list[tuple[str, str]], teams: list[str]) -> list[dict]:

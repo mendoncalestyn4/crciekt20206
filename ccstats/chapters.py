@@ -82,9 +82,10 @@ def _surnames(names) -> dict[str, str]:
 
 
 def chapters(points: pd.DataFrame, line: pd.DataFrame, innings: pd.DataFrame, stands: pd.DataFrame, batting: pd.DataFrame,
-             bowling: pd.DataFrame, row, kind: str, swing_at: str = "") -> list[dict]:
+             bowling: pd.DataFrame, row, kind: str, swing_at: str = "", usual: float | None = None) -> list[dict]:
     """The chapters of one match. `points`: winprob.line_points (the last one the result); `line`: the line it came from;
-    `swing_at`: the label of the point after the biggest single swing (its chapter is marked), or winprob.THE_END."""
+    `swing_at`: the label of the point after the biggest single swing (its chapter is marked), or winprob.THE_END. `usual`: the usual first-innings
+    total there (a whole innings in one chapter is a pile of runs only well over it: "West Indies pile them up", for 140/8 in a T20, 31 December)."""
     multi = kind == "multi"
     v = share(points, multi)
     if len(v) < 2 or any(x is None for x in v):
@@ -191,7 +192,7 @@ def chapters(points: pd.DataFrame, line: pd.DataFrame, innings: pd.DataFrame, st
                 words = f"{r_}{'' if o_ else '*'}, in stands of {int(tops[0].runs)} and {int(tops[1].runs)}: {done}" if len(tops) > 1 else f"{r_}{'' if o_ else '*'}: {done}"
             elif whole:
                 top = top_of.get(k)
-                title = first_new("{t} pile them up" if runs >= MANY[kind] else "{t} bat well", "{t} bat well again", "{t} add more")
+                title = first_new("{t} pile them up" if runs >= (1.15 * usual if usual else 2 * MANY[kind]) else "{t} bat well" if not usual or runs >= usual else "{t} bat first", "{t} bat well again", "{t} add more")
                 words = done + (f": {poss(say[top.player])} {int(top.runs)}{'' if top.out else '*'} the best" if top is not None and top.runs >= BIG_SCORE[kind] else "")
             elif wa == 0 and sa == 0:
                 title, words = first_new("{t} start well", "{t} on top", "{t} start well again"), done

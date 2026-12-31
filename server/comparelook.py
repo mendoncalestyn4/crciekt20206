@@ -77,7 +77,7 @@ def _low(label: str) -> str:
     return label if label[:2].isupper() or label[0].isdigit() else label[0].lower() + label[1:]
 
 
-def careers(career, secs, ids, chosen: list[str], disc: str, where: str, whole: bool) -> dict:
+def careers(career, secs, ids, chosen: list[str], disc: str, where: str, whole: bool, scope=None) -> dict:
     """{rounds, things}: the start, the peak and now, and whose is it?"""
     side, several = "bat" if disc == "Batting" else "bowl", len(secs) > 1
     each = {p: CL.innings(career, secs, ids, p, side) for p in chosen}
@@ -111,14 +111,19 @@ def careers(career, secs, ids, chosen: list[str], disc: str, where: str, whole: 
             "one round each" if len(top) == len(each) and score[top[0]] == 1 and len(each) == 3 else f"level, {SG.listed(top)}" if len(top) > 1 else f"{order[0]}, {score[order[0]]} of the 3 rounds",
             "Who started better, who was better at their very best, and who is better now.", best_label="The winner"))
     things = CL.things(each, side, several, r["n"] if r else 0, whole)
-    names = {"total": "Runs" if side == "bat" else "Wickets", "average": "Average" if not several else "Average, of the usual", "strike_rate": "Strike rate", "hundreds": "Hundreds", "doubles": "Doubles", "high": "Highest score",
+    if several and scope is not None:          # (the same sum as the fight card's: 146% stood under its +48%, 31 December)
+        fair = D.fair_index(career, scope, disc, "average", "section")[0]
+        for x in things:
+            if x["id"] == "average" and all(np.isfinite(fair.get(p, np.nan)) for p in each):
+                x.update(values={p: 100 + as_read(float(fair[p])) for p in each})
+    names = {"total": "Runs" if side == "bat" else "Wickets", "average": "Average" if not several else "Average, against the usual", "strike_rate": "Strike rate", "hundreds": "Hundreds", "doubles": "Doubles", "high": "Highest score",
              "fifties": "Fifties", "economy": "Economy", "balls": "Balls a wicket", "hauls": "Big hauls" if several else "Four-fors" if all(d.kind.eq("t20").all() for d in each.values()) else "Five-fors", "tens": "Ten in a match",
              "best_season": "Best season", "on_top": f"Seasons with more {'runs' if side == 'bat' else 'wickets'}", "lately": f"Average, last {r['n'] if r else ''}", "ducks": "Ducks, fewer"}
     cards = []
     for x in things:
         own = CL.owners(x["values"], x["dec"], x["low"])
         name = names.get(x["id"]) or (f"{x['mark']:,} in a season" if x["id"] == "big_seasons" else f"Innings to {x['mark']:,}")
-        cards.append(dict(name=name, values=[text(x["values"][p], x["dec"], x["unit"]) for p in each], own=[p in own for p in each]))
+        cards.append(dict(name=name, values=[on_usual(x["values"][p] - 100) if x["unit"] == "%" else text(x["values"][p], x["dec"], x["unit"]) for p in each], own=[p in own for p in each]))
     have = {p: sum(c["own"][i] and sum(c["own"]) == 1 for c in cards) for i, p in enumerate(each)}
     lead = max(have, key=lambda p: have[p])
     level = sum(v == have[lead] for v in have.values()) > 1

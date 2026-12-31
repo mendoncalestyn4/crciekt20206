@@ -7,7 +7,7 @@ import { ab, dayY, f0, f1, plural, sgn } from "../format";
 import { Cut, MatchLink, PName } from "./base";
 import { useWidth } from "./charts";
 import { fl, ts } from "./look";
-import { nameRoom, wide } from "./measure";
+import { clearSpot, nameRoom, numWide, wide } from "./measure";
 import { Disc } from "./teamlook";
 
 const O: Record<string, string> = { W: "won", L: "lost", D: "drawn", T: "tied", NR: "no result" };
@@ -26,11 +26,13 @@ export function ManByMan({ d }: { d: DeepOrderT }) {
   return (
     <div ref={box} data-chart className="dpo" style={{ ["--cols" as string]: `30px ${name}px minmax(0, 1fr) ${small ? "" : "52px "}58px` }}>
       <div className="dpo-h"><span /><span /><span>runs an innings</span>{!small && <span>usual</span>}<span /></div>
-      {d.rows.map((r) => { const inside = r.runs != null && x(r.runs) > 40, at = Math.max(r.runs ?? 0, r.usual); return (
+      {d.rows.map((r) => {
+        const at = Math.max(r.runs ?? 0, r.usual), own = x(r.runs ?? 0), u = x(r.usual), need = numWide(f0(r.runs ?? 0), 18) + 2;
+        const spot = clearSpot([...(own > need + 14 ? [9] : []), ...(own > u + need + 16 ? [u + 8] : []), own + 9, x(at) + 9], need, [u], bar), inside = r.runs != null && spot + need < own; return (
         <div key={r.place} className="dpo-w"><div className={`dpo-r${r.place > d.deep ? " low_" : ""}`} title={r.runs == null ? undefined : `${r.player}: ${plural(r.n, "innings", "innings")} here`}>
           <b className="nm">{r.place}</b><PName p={r.player} px={20} />
-          <span className="dpo-b">{r.runs != null && <i className={`${r.state}_`} style={{ width: Math.max(5, x(r.runs)) }}>{inside && <b>{f0(r.runs)}</b>}</i>}
-            {r.runs == null ? <small title="hasn't batted yet" style={x(at) + 13 + yet <= bar ? { left: x(at) + 9 } : x(at) - 9 >= yet || x(at) > bar / 2 ? { right: bar - x(at) + 9 } : { left: x(at) + 9 }}>{Math.max(bar - x(at) - 13, x(at) - 9) >= yet ? "hasn't batted yet" : "not yet"}</small> : !inside && <b style={{ left: x(at) + 9 }}>{f0(r.runs)}</b>}<u style={{ left: x(r.usual) }} /></span>
+          <span className="dpo-b">{r.runs != null && <i className={`${r.state}_`} style={{ width: Math.max(5, x(r.runs)) }}>{inside && <b style={{ paddingLeft: spot }}>{f0(r.runs)}</b>}</i>}
+            {r.runs == null ? <small title="hasn't batted yet" style={x(at) + 13 + yet <= bar ? { left: x(at) + 9 } : x(at) - 9 >= yet || x(at) > bar / 2 ? { right: bar - x(at) + 9 } : { left: x(at) + 9 }}>{Math.max(bar - x(at) - 13, x(at) - 9) >= yet ? "hasn't batted yet" : "not yet"}</small> : !inside && <b style={{ left: spot }}>{f0(r.runs)}</b>}<u style={{ left: x(r.usual) }} /></span>
           {!small && <span className="nm us_">{f0(r.usual)}</span>}<b className={`nm df_ ${r.state}_`}>{r.diff == null ? "" : r.diff === 0 ? "level" : sgn(r.diff)}</b></div>
           {r.place === d.deep && r.place < d.rows[d.rows.length - 1]!.place && <div className="dpo-l"><span>{`the batting goes down to no. ${d.deep}`}</span></div>}</div>); })}</div>
   );

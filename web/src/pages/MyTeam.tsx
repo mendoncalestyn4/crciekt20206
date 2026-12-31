@@ -17,7 +17,7 @@ import { ScoreSum, Streaks } from "../kit/season";
 import { Cabinet, HomeAway, HonoursBoard, honoursKey, Hosts, RatingLadders } from "../kit/teamlook";
 import { BatOrBall, ScoutCheck, SinceCup, XRayTile } from "../kit/round9";
 import { FormBattery, ScoreBoards, seriesPlaces, SeriesTV } from "../kit/teamcharts";
-import { dayY, elo, f0, f1, f2, fmtOf, onUsual, ord, plural, rnd, seriesWord, thou, wdl, wonPct } from "../format";
+import { dayY, elo, f0, f1, f2, fmtsOf, onUsual, ord, plural, rnd, seriesWord, thou, wdl, wonPct } from "../format";
 import { useReady } from "../ready";
 import { FirstStartPage } from "./Settings";
 import { Md, TeamIn, WordIn } from "../kit/teams";
@@ -99,7 +99,7 @@ export function MyTeam() {
         {d.ticker?.length ? <Ticker results={d.ticker} team={d.team} /> : null}
 
         {/* the season below, in every format or the ones ticked (your rule of 23 December) */}
-        {(d.season_formats?.all.length ?? 0) > 1 && <div className="part"><span className="tl2">This season</span>
+        {(d.season_formats?.all.length ?? 0) > 1 && <div className="part"><span className="tl2">{d.over || "This season"}</span>
           <Drop label="Formats" all={d.season_formats!.all} on={d.season_formats!.on.length ? d.season_formats!.on : d.season_formats!.all} keepOne local set={(v) => set("formats", v.length === d.season_formats!.all.length ? "" : v.join("|"))} /></div>}
         <Tile span={4} rows={2} title="Season" note={rs.length ? N.seasonNote(d, rs, label) : undefined}>{wk("season") || wk("boards") ? <Working /> : <>
           <div className="row2"><Logo team={d.team} size={HEAD + 28} /><div><Num v={wdl(won, drawn, lost)} px={48} />
@@ -113,7 +113,7 @@ export function MyTeam() {
         <div className="sub" style={{ gridColumn: "span 8", gridTemplateColumns: `repeat(${Math.max(1, Math.min(3, tiles.length || (wk("banner") ? 1 : 0)))}, minmax(0, 1fr))` }}>
           {wk("banner") && <Tile span={1} title="Team rating"><Working /></Tile>}
           {tiles.slice(0, 3).map((t) => (
-            <Tile span={1} key={t.section} title={fmtOf(t.section)} note={N.ratingNote(d)}>
+            <Tile span={1} key={t.section} title={fmtsOf(t.section)} note={N.ratingNote(d)}>
               <Num v={`${t.record.won}–${t.record.lost}`} px={46} />
               <div className="s">Elo <b>{elo(t.elo)}</b> <span className={(t.moved ?? 0) >= 0 ? "up" : "down"}>{(t.moved ?? 0) >= 0 ? "▲" : "▼"}{f0(Math.abs(t.moved ?? 0))}</span>
                 {t.rank ? <> · <b>{ord(t.rank)}</b>/{t.teams}</> : null}</div>
@@ -192,8 +192,8 @@ export function MyTeam() {
           {d.venues.lines && <Explain {...d.venues.lines} />}</Tile>}
         {d.venues && <Tile span={6} title={d.venues.nation ? "Country by country" : "Ground by ground"} right="every result there, in order" note={N.hostsNote(d)}><Hosts v={d.venues} team={d.team} />
           {d.venues.host_lines && <Explain {...d.venues.host_lines} />}</Tile>}
-        {wk("series") && <Tile span={6} title="Series this season"><Working /></Tile>}
-        {d.series && <Tile span={6} title="Series this season" note={N.seriesListNote()}>
+        {wk("series") && <Tile span={6} title={d.over ? `Series in ${d.over}` : "Series this season"}><Working /></Tile>}
+        {d.series && <Tile span={6} title={d.over ? `Series in ${d.over}` : "Series this season"} note={N.seriesListNote()}>
           <div className="list">{d.series.slice(0, 6).map((s) => (
             <div className="li" key={s.key}><span>{s.opp ? <Logo team={s.opp} size={CARD} /> : null}</span>
               <div><Name p={s.opp || s.event} px={22} /><div className="how">{s.opp ? `${s.section} · ` : ""}{dayY(s.start).slice(-8)}</div></div>
@@ -218,7 +218,7 @@ export function MyTeam() {
                 <div className="note">Grades against the average team in {(b.sections?.length ?? 1) > 1 ? "each competition" : "this competition"} this season: A well above, C about average, E well below.</div></>}</>
               : <Missing why={b.missing.so_far} />}
           </Tile>
-          <Tile span={6} title="Your stars this season" right="▲▼ form: hot or cold" note={N.starsNote()}>
+          <Tile span={6} title={d.over ? `Your stars in ${b.season}` : "Your stars this season"} right="▲▼ form: hot or cold" note={N.starsNote()}>
             {b.stars && (b.stars.bat.length || b.stars.bowl.length) ? <table className="c"><tbody>
               {b.stars.bat.map((r) => <tr key={`b${r.player}`}><td><PName p={r.player} px={22} /></td><td className="r"><span className="tn">{thou(r.runs)}</span> runs</td>
                 <td className="r"><span className="tn dimn">avg {f1(r.average)}</span></td><td className="r">{r.form}</td></tr>)}
@@ -300,7 +300,7 @@ export function MyTeam() {
               <tr key={r.section + r.season}><td><Name p={`${r.section} ${r.season}`} px={21} /></td><td><WordIn v={r.how} all={hows} /></td><td><TeamIn team={r.runners_up} all={beaten} /></td></tr>))}</tbody></table>}</Cut>
               : <div className="note">No titles yet.</div>}
             {b.records && b.records.length > 0 && <><div className="k3" style={{ marginTop: 14 }}>{d.team} records{(b.sections?.length ?? 1) > 1 ? "" : ` in ${b.section}`}</div>
-              <table className="c"><tbody>{b.records.map((r) => <tr key={r.what + (r.section ?? "")}><td><span className="why" style={{ whiteSpace: "nowrap" }}>{r.section ? `${fmtOf(r.section)} · ` : ""}{r.what}</span></td><td><span className="why" style={{ color: "var(--ink)" }}>{r.detail}</span></td></tr>)}</tbody></table></>}
+              <table className="c"><tbody>{b.records.map((r) => <tr key={r.what + (r.section ?? "")}><td><span className="why" style={{ whiteSpace: "nowrap" }}>{r.section ? `${fmtsOf(r.section)} · ` : ""}{r.what}</span></td><td><span className="why" style={{ color: "var(--ink)" }}>{r.detail}</span></td></tr>)}</tbody></table></>}
           </Tile>
         </>}
         {wk("history") && <Tile span={6} title="Season by season"><Working /></Tile>}
@@ -355,7 +355,7 @@ function Scouting({ sc, error, team, keep }: { sc?: ScoutingPage; error: unknown
         level are added to everyone's record, so seven good innings don't count for as much as thirty.</div>
     </Tile>
     {sc.sections.map((s) => (
-      <Tile key={s.section} span={s.advice.length ? 12 : 6} title={`${fmtOf(s.section)}${s.series ? ` · after ${s.series}` : ""}`}
+      <Tile key={s.section} span={s.advice.length ? 12 : 6} title={`${fmtsOf(s.section)}${s.series ? ` · after ${s.series}` : ""}`}
         right={s.advice.length ? `${s.advice.length} struggling` : undefined}>
         {s.advice.length ? <AdviceList items={s.advice} keep={keep} /> : <div className="plain">{s.none}</div>}
       </Tile>))}
@@ -363,9 +363,9 @@ function Scouting({ sc, error, team, keep }: { sc?: ScoutingPage; error: unknown
     {sc.sections.some((s) => s.check) && <div className="part"><span className="tl2">Can the domestic numbers be trusted?</span>
       <span className="note" style={{ margin: 0 }}>past call-ups against what was expected of them</span></div>}
     {sc.sections.filter((s) => s.check && !s.check.none).map((s) => (
-      <Tile key={`c${s.section}`} span={12} title={`${fmtOf(s.section)} · scouting, checked`} right="call-ups, what carries over, how new players start" note={N9.check(s.check!)}><ScoutCheck c={s.check!} /></Tile>))}
+      <Tile key={`c${s.section}`} span={12} title={`${fmtsOf(s.section)} · scouting, checked`} right="call-ups, what carries over, how new players start" note={N9.check(s.check!)}><ScoutCheck c={s.check!} /></Tile>))}
     {sc.sections.some((s) => s.check?.none) && <Tile span={12} title="Nothing to check yet">
-      {sc.sections.filter((s) => s.check?.none).map((s) => <div className="plain" key={s.section}><b>{fmtOf(s.section)}</b>: {s.check!.none}</div>)}</Tile>}
+      {sc.sections.filter((s) => s.check?.none).map((s) => <div className="plain" key={s.section}><b>{fmtsOf(s.section)}</b>: {s.check!.none}</div>)}</Tile>}
   </>;
 }
 
@@ -379,7 +379,7 @@ function Selection({ s, error, team, keep }: { s?: SelectionPage; error: unknown
     <Tile span={12} title={`Selection review · ${s.team}`}><div className="plain">Every XI {s.team} picked, straight from the scorecards.</div>
       <div className="note">{s.rules}</div>{s.recall_rule && <div className="note">{s.recall_rule}{s.recall_line ? ` ${s.recall_line}` : ""}</div>}</Tile>
     {s.sections.map((x) => (
-      <Tile key={x.section} span={12} title={fmtOf(x.section)} right={`${x.matches} match${x.matches === 1 ? "" : "es"}`}>
+      <Tile key={x.section} span={12} title={fmtsOf(x.section)} right={`${x.matches} match${x.matches === 1 ? "" : "es"}`}>
         {x.none ? <div className="plain">{x.none}</div> : <>
           {x.changes && <div className="plain" style={{ marginBottom: 8 }}>{x.changes}</div>}
           <div className="two">

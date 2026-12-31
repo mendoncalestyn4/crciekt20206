@@ -110,8 +110,10 @@ def _close(career, ids, a, b) -> dict:
     def meetings():
         g = m[m.match_id.isin(ids) & (((m.home == a) & (m.away == b)) | ((m.home == b) & (m.away == a)))].sort_values(
             "date", ascending=False, kind="stable")
-        return table(["Date", "Stage", "Home", "Away", "Result"],
-                     [[on_day(d), s or "", h, w, r] for d, s, h, w, r in zip(g.date, g.stage, g.home, g.away, g.result)],
+        # (with several competitions together, which one each match was; no column with nothing in it)
+        several, stage = g.section.nunique() > 1, bool(g.stage.astype(bool).any())
+        return table(["Date", *(["Competition"] if several else []), *(["Stage"] if stage else []), "Home", "Away", "Result"],
+                     [[on_day(d), *([c] if several else []), *([s or ""] if stage else []), h, w, r] for d, c, s, h, w, r in zip(g.date, g.section, g.stage, g.home, g.away, g.result)],
                      links=list(g.match_id))
     part("meetings", meetings)
     return out

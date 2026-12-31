@@ -5,7 +5,7 @@ import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNod
 import { Link } from "react-router";
 import { get, type BestStretch, type Blame, type BowlPlan, type ChaseTime, type DoorChange, type DoorT, type Duels, type GreatRaceT, type HandbookT, type MatchBlame, type NewFacesT,
   type PairsT, type ScoutCheckT, type SinceCupT, type SlumpsT, type StretchesT, type XRayT } from "../api";
-import { cap, f1, f2, fmtOf, ofThem, plural, rnd, sgn, thou } from "../format";
+import { cap, f1, f2, fmtsOf, ofThem, plural, rnd, sgn, thou } from "../format";
 import { useShell } from "../shell/Shell";
 import { T } from "../shell/names";
 import { useTheme } from "../theme";
@@ -53,7 +53,7 @@ export function BatOrBall({ b }: { b: Blame }) {
       <span />{now && <><b className="bb-h">Defeats {b.when}</b><b className="bb-h">Wins {b.when}</b></>}
       <b className="bb-h">Defeats, whole career</b><b className="bb-h">Wins, whole career</b>
       {b.rows.map((r) => [
-        <span className="bb-n" key={`${r.section}n`}><span className="pn" style={{ fontSize: 30 }}>{fmtOf(r.section)}</span></span>,
+        <span className="bb-n" key={`${r.section}n`}><span className="pn" style={{ fontSize: 30 }}>{fmtsOf(r.section)}</span></span>,
         ...(now ? [<Halves key={`${r.section}a`} s={r.now!.lost} what="defeat" />, <Halves key={`${r.section}b`} s={r.now!.won} what="win" />] : []),
         <Halves key={`${r.section}c`} s={r.all.lost} what="defeat" />, <Halves key={`${r.section}d`} s={r.all.won} what="win" />])}
     </div>
@@ -122,7 +122,7 @@ export function XRayTile({ x, team }: { x: XRayT; team: string }) {
     queryFn: () => get<XRayT>(`/api/xray?section=${encodeURIComponent(section)}&team=${encodeURIComponent(team)}&seasons=${encodeURIComponent(asked)}`) });
   const now = other ? q.data ?? x : x;
   const comps = x.comps ?? [];
-  const name = secs.length > 1 && secs.length === comps.length ? "Overall" : secs.length > 3 ? `${secs.length} formats together` : secs.map(fmtOf).join(" + ");
+  const name = secs.length > 1 && secs.length === comps.length ? "Overall" : secs.length > 3 ? `${secs.length} formats together` : secs.map(fmtsOf).join(" + ");
   return (
     <Tile span={12} title={`Team X-ray · ${name}`} right={`the best on the top step · ${[...now.shown].sort().join(", ") || "no seasons yet"}`} note={N9.xray(now, team)}>
       {(comps.length > 1 || now.seasons.length > 1) && <div className="drops" style={{ marginBottom: 8 }}>

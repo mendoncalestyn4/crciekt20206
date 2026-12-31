@@ -5,6 +5,7 @@ import { useNavigate, useSearchParams } from "react-router";
 import { get, type LeaderRow, type RivalriesPage, remember } from "../api";
 import { Drop, Explain, Missing, Pick, PName, Tile } from "../kit/base";
 import { Grid, TeamIn, WordIn } from "../kit/teams";
+import { thou } from "../format";
 import { T } from "../shell/names";
 import { useReady } from "../ready";
 import { Head, useShell } from "../shell/Shell";
@@ -17,7 +18,7 @@ function Leaders({ rows, value, unit }: { rows: LeaderRow[]; value: string; unit
     <div className="scrollx"><table className="c"><thead><tr><th>Player</th><th>Team</th><th className="r">{unit}</th><th></th></tr></thead>
       <tbody>{rows.map((r) => (
         <tr key={`${r.player}|${r.team}`}><td><PName p={r.player} px={20} /></td><td><TeamIn team={r.team} all={teams} /></td>
-          <td className="r"><span className="tn">{String(r[value])}</span></td><td><WordIn v={r.note ?? ""} all={notes} /></td></tr>))}</tbody></table></div>
+          <td className="r"><span className="tn">{thou(Number(r[value]))}</span></td><td><WordIn v={r.note ?? ""} all={notes} /></td></tr>))}</tbody></table></div>
   );
 }
 

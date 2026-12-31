@@ -41,6 +41,7 @@ export function ImpactRank({ l }: { l: StoryLookT }) {
   const [box, W0] = useWidth(), ink = useInks(), n = l.rows.length;
   useFonts();
   const cw = (W0 || 1200) / n, high = 250, most = Math.max(...l.rows.map((r) => Math.max(r.value, r.usual))) * 1.02, y = (v: number) => (v / most) * high, wide = cw >= 84;
+  const has = (t: string) => l.rows.some((r) => tone(r.place) === t), second = [...new Set(l.rows.map((r) => r.place).filter((p) => p === 2 || p === 3))].sort();
   const tone = (p: number | null) => (p == null ? "none" : p === 1 ? "p1" : p <= 3 ? "p3" : p <= 10 ? "p10" : "px");
   return (
     <div data-chart style={ink}>
@@ -52,7 +53,9 @@ export function ImpactRank({ l }: { l: StoryLookT }) {
             {y(r.value) <= 34 && cw > 38 && <b className="nm ir-v">{said(l, r.value)}</b>}
             <i className={r.value >= r.usual ? "hi" : ""} style={{ height: Math.max(8, y(r.value)), width: Math.min(66, cw - (wide ? 24 : 8)) }}>{y(r.value) > 34 && cw > 38 ? said(l, r.value) : ""}</i></div>
           <span className="pn ir-s">{short(r.season, cw < 60 ? 9 : cw < 92 ? 6 : 1)}</span><small>{wide ? `${r.won} of ${r.matches} won` : `${r.won}/${r.matches}`}</small></div>))}</div>
-      <div className="legend"><span><u className="ir-u" />{l.usual_said}{l.several ? " (100%)" : `, ${f0(l.usual)}`}</span><span><i className="ir-d p1" />first</span><span><i className="ir-d p3" />2nd or 3rd</span><span><i className="ir-d p10" />in the top ten of all {l.who}</span></div>
+      {/* (only the colours that are drawn, and the pale one said too: "2nd or 3rd" stood under discs that were 46th and 133rd, 31 December) */}
+      <div className="legend" style={{ marginBottom: 12 }}><span><u className="ir-u" />{l.usual_said}{l.several ? " (100%)" : `, ${f0(l.usual)}`}</span>{has("p1") && <span><i className="ir-d p1" />first</span>}{has("p3") && <span><i className="ir-d p3" />{second.map((p) => ord(p!)).join(" or ")}</span>}
+        {has("p10") && <span><i className="ir-d p10" />in the top ten of all {l.who}</span>}{has("px") && <span><i className="ir-d px" />below the top ten</span>}</div>
     </div>
   );
 }

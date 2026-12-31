@@ -641,7 +641,8 @@ def how_they_win(career, section, season, team, venue) -> dict:
         one, two = TP.records([cg["close"], cg["other"]])
         out = table(["", "Record", "Win %"], [["Close games", one, pct(cg["close"]["win_pct"])],
                                               ["Other games", two, pct(cg["other"]["win_pct"])]], num={2})
-        out["right"] = f"won or lost by under {bars_for(base_kind)['close_runs']} runs or by 1–2 wickets, or tied"
+        ks = _kinds(career, ids)
+        out["right"] = ("won or lost by under " + (f"{bars_for(ks[0])['close_runs']} runs" if len(ks) == 1 else "a few runs (" + ", ".join(f"{bars_for(k)['close_runs']} in {GAMES[k]}" for k in ks) + ")") + " or by 1–2 wickets, or tied")
         g = cg["rows"]
         out["games"] = table(["Date", "Opponent", "", "Margin"], [
             [on_day(r.date), r.opponent, {"W": "Won", "L": "Lost", "T": "Tied"}.get(r.outcome, r.outcome),
@@ -664,6 +665,9 @@ def how_they_win(career, section, season, team, venue) -> dict:
     P("start", start)
 
     def targets():
+        secs = in_order(career.matches, list(career.matches[career.matches.match_id.isin(set(tids))].section.unique()))
+        if len(secs) > 1:
+            return _targets_each(career, ids, tids, team, secs)
         tb = kept(career, ("targets", tuple(tids), team), lambda: TP.target_buckets(career, tids, team))
         ta = kept(career, ("targets", tuple(ids), ""), lambda: TP.target_buckets(career, ids, ""))
         label = "fourth-innings target" if multi else "first-innings total"
@@ -693,16 +697,13 @@ def how_they_win(career, section, season, team, venue) -> dict:
         if team not in set(dm_t.team):
             return None
         r_ = dm_t.set_index("team").loc[team]
-        b_ = bars_for(base_kind)
+        ks = _kinds(career, ids)          # (each match by its own format's bars, and so in the words: one T20 bar was said for Tests too, 31 December)
         out = table(["", "Thrashing", "Comfortable", "Scrape"],
                     [["Wins", int(r_.won_thrashing), int(r_.won_comfortable), int(r_.won_scrape)],
                      ["Defeats", int(r_.lost_thrashing), int(r_.lost_comfortable), int(r_.lost_scrape)]], num={1, 2, 3})
         rank_ = int(list(dm.team).index(team)) + 1 if team in set(dm.team) else None
         label = {"home": "home", "away": "away"}.get(venue, "")
-        out["note"] = ((f"Thrashing: {b_['thrash_runs']}+ runs, {b_['thrash_wkts']}+ wickets or an innings. Scrape: under {b_['close_runs']} runs or 1–2 wickets. "
-                        if base_kind == "multi" else
-                        f"Thrashing: {b_['thrash_runs']}+ runs, or a chase with overs to spare (six wickets in hand and a quarter of the balls left, or as good as that). "
-                        f"Scrape: under {b_['close_runs']} runs, 1–2 wickets, or a chase won in the last {'over' if base_kind == 't20' else '15 balls'}. ")
+        out["note"] = (_margins(ks)
                        + f"Dominance index {signed_num(r_['index'])} (thrashings won minus heavy defeats, per 100 "
                        + (f"games): {rank_} of {len(dm)} here." if venue == "all" or rank_ is None else f"{label} games).")
                        + (f" Draws: {int(r_.drawn)}." if r_.drawn else "") + (f" Ties: {int(r_.tied)}." if r_.tied else ""))
@@ -935,7 +936,7 @@ def squad_tab(career, section, season, team, venue) -> dict:
                     num={0})
         out.update(title=title, note=f"Picked by role: 2 openers, the middle order, a wicketkeeper, an all-rounder "
                    f"(bats in the top 8; runs per innings × bowling) and 4 bowlers. {XI_HOW[xi.attrs.get('kind', 't20')]} "
-                   f"Needs {xi.attrs.get('need', 2)}+ games here. 'Best available': not enough players in that role, so the "
+                   f"Needs {xi.attrs.get('need', 2)}+ innings here, with the bat or the ball. 'Best available': not enough players in that role, so the "
                    "best of the rest.")
         return out
     P("best_xi", best_xi)
@@ -1039,6 +1040,49 @@ def squad_tab(career, section, season, team, venue) -> dict:
     return P.out
 
 
+GAMES = {"t20": "T20s", "one": "one-day games", "multi": "Tests and first-class games"}
+
+
+def _kinds(career, ids) -> list[str]:
+    from ccstats import together as TG
+    has = set(TG.kinds(career, ids).values())
+    return [k for k in ("multi", "one", "t20") if k in has] or ["one"]
+
+
+def _margins(kinds: list[str]) -> str:
+    """What a thrashing and a scrape are, for each length of game on the page."""
+    each = []
+    for k in kinds:
+        b = bars_for(k)
+        each.append(("" if len(kinds) == 1 else f"In {GAMES[k]}: ") + (
+            f"Thrashing: {b['thrash_runs']}+ runs, {b['thrash_wkts']}+ wickets or an innings. Scrape: under {b['close_runs']} runs or 1–2 wickets. " if k == "multi" else
+            f"Thrashing: {b['thrash_runs']}+ runs, or a chase with overs to spare (six wickets in hand and a quarter of the balls left, or as good as that). "
+            f"Scrape: under {b['close_runs']} runs, 1–2 wickets, or a chase won in the last {'over' if k == 't20' else '15 balls'}. "))
+    return "".join(each if len(kinds) == 1 else [x.replace(": Thrashing", ": thrashing").replace(" Scrape", " Scrape") for x in each])
+
+
+def _targets_each(career, ids, tids, team, secs) -> dict:
+    """Chasing and defending by the size of the total, several competitions: each by totals of its own size (one set of bands, 220 to 340, was used for
+    Tests, ODIs and T20Is together, so every T20 was in the lowest: 31 December)."""
+    of = career.matches.set_index("match_id").section
+    rows = []
+    for sec in secs:
+        t_, a_ = ([x for x in some if of[x] == sec] for some in (tids, ids))
+        tb = kept(career, ("targets", tuple(t_), team), lambda: TP.target_buckets(career, t_, team))
+        ta = kept(career, ("targets", tuple(a_), ""), lambda: TP.target_buckets(career, a_, ""))
+        for r, a in zip(tb.itertuples(), ta.itertuples()):
+            if r.chase_played or r.defend_played:
+                rows.append([sec, r.bucket, f"{r.chase_won}/{r.chase_played}" if r.chase_played else "–", pct(r.chase_pct) if r.chase_played else "–", pct(a.chase_pct),
+                             f"{r.defend_won}/{r.defend_played}" if r.defend_played else "–", pct(r.defend_pct) if r.defend_played else "–", pct(a.defend_pct)])
+    title = "Chasing and defending by the size of the total"
+    if not rows:
+        return dict(title=title, none="No games yet.")
+    out = table(["Competition", "Total", "Chased (won/played)", "Win %", "Every team", "Defended (won/played)", "Win %", "Every team"], rows, num={3, 4, 6, 7})
+    out.update(title=title, note="Each competition by totals of its own size: the first innings in limited overs, the fourth-innings target in Tests and first-class games. "
+                                 "Chasing: batting last. Defending: setting the target. 'Every team' is the same for all sides there.")
+    return out
+
+
 def results_tab(career, section, season, team, venue) -> dict:
     ids, here, tids, _, _ = where(career, section, season, team, venue)
     games_all = _games(career, ids)
@@ -1052,9 +1096,9 @@ def results_tab(career, section, season, team, venue) -> dict:
         res = tm.sort_values("date", ascending=False, kind="stable")
         own = games_all[games_all.team == team]
         turn = {**dict.fromkeys(own.match_id[own.batted_first], "Batted first"), **dict.fromkeys(own.match_id[own.batted_second], second)}
-        stage = bool(res.stage.astype(bool).any())
-        cols = ["Date", "Opponent", "Venue"] + (["Stage"] if stage else []) + ["Batted", "Result", ""]
-        rows = [[on_day(r.date), r.opponent, say(r.venue)] + ([r.stage] if stage else [])
+        stage, several = bool(res.stage.astype(bool).any()), res.section.nunique() > 1
+        cols = ["Date", *(["Competition"] if several else []), "Opponent", "Venue"] + (["Stage"] if stage else []) + ["Batted", "Result", ""]
+        rows = [[on_day(r.date), *([r.section] if several else []), r.opponent, say(r.venue)] + ([r.stage] if stage else [])
                 + [turn.get(r.match_id, "–"), r.result, r.outcome] for r in res.itertuples()]
         return table(cols, rows, links=list(res.match_id))
     P("results", results)

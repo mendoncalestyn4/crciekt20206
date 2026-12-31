@@ -520,7 +520,7 @@ def head_to_head(career, ids, me, opp, where_note, mu, cur) -> dict:
         pool = tuple(m.match_id if mu else met.match_id)
         here, there = SP.theirs(career, ids, me), SP.theirs(career, ids, opp)
         sides = []
-        for key_, title, tag in (("their_bowlers", f"{poss(opp)} bowlers v your batters", "⚠️ Danger man"),
+        for key_, title, tag in (("their_bowlers", f"{poss(opp)} bowlers v your batters", "⚠️ Watch out for"),
                                  ("our_bowlers", f"Your bowlers v {poss(opp)} batters", "🎯 Best weapon")):
             d = mm[key_].head(10)
             if d.empty:
@@ -646,7 +646,7 @@ def _danger_men(career, ids, opp, where_note) -> dict:
     """Their three most dangerous players right now: the most impact points this season (last season when this one
     has fewer than 5 matches), each with their last five innings or spells."""
     if not _one_section(career, ids):
-        return dict(none="Pick one format to see their danger men: formats are never mixed.", men=[])
+        return dict(none="Pick one format to see their most dangerous players: here formats are never mixed.", men=[])
     section = career.matches[career.matches.match_id.isin(ids)].section.iloc[0]
     this, before, n = HP.seasons(career, ids, opp)
     season, note = this, ""
@@ -915,11 +915,11 @@ def side_by_side(career, ids, me, opp, where_note, mu, cur) -> dict:
         sb = PV.side_by_side(career, ids, me, opp)
         rows = []
         for x in sb.itertuples():
-            a = fmt(x.mine, x.dec) if pd.notna(x.mine) else "–"
-            b = fmt(x.theirs, x.dec) if pd.notna(x.theirs) else "–"
-            if "%" in x.measure and pd.notna(x.mine):
+            show = (lambda v: "–" if pd.isna(v) else on_usual(v)) if x.dec < 0 else (lambda v: "–" if pd.isna(v) else fmt(v, x.dec))
+            a, b = show(x.mine), show(x.theirs)
+            if "Win %" in x.measure and pd.notna(x.mine):
                 a += "%"
-            if "%" in x.measure and pd.notna(x.theirs):
+            if "Win %" in x.measure and pd.notna(x.theirs):
                 b += "%"
             if x.measure == "Elo rating":              # (a rating is written 1590 everywhere, never 1,590)
                 a, b = a.replace(",", ""), b.replace(",", "")

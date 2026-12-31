@@ -264,7 +264,8 @@ export type SectionBlock = {
 };
 export type MyTeam = {
   /** the season at the top: the formats played in it, and the ones ticked (none: every one) */
-  season_formats?: { all: string[]; on: string[] }; ticked?: string[];
+  /** the season shown, when it's over ("2038–39"); "" while it's still going */
+  over?: string; season_formats?: { all: string[]; on: string[] }; ticked?: string[];
   /** the parts still being worked out (a page sent before it's whole: server/progress.py) */
   working?: string[];
   teams: string[]; team: string; mine: boolean; asked?: string; datacheck?: string[]; missing: Record<string, string>; sections?: string[]; section?: string;
@@ -672,7 +673,7 @@ export type CompRace = { knockouts: boolean; many: boolean; games: number; place
   default_places: number; fixed: boolean; default_extra: number; state: string; what: string; teams: string[]; pick: string; groups: CompGrid[];
   title: TitleRaceT | null; road: TrophyRoadT | null; note: string; caption?: string };
 /** One tournament (or one series) at a glance (your request of 1 December). */
-export type Tour = { missing: Record<string, string>; what: string; awards: (GridT & Noted) | null; teams: (GridT & Noted) | null;
+export type Tour = { word?: string; missing: Record<string, string>; what: string; awards: (GridT & Noted) | null; teams: (GridT & Noted) | null;
   batting: (GridT & Noted) | null; bowling: (GridT & Noted) | null; openers: (GridT & Noted) | null; pairs: (GridT & Noted) | null;
   bowl_pairs: (GridT & Noted) | null };
 export type CompPage = { choices: { event: string; matches: number; seasons: string[] }[]; event: string; season: string; none: string;
@@ -1068,7 +1069,7 @@ export type DrySpell = { what: string; noun: string; now: number; longest: numbe
 
 /** A milestone race (ccstats/races.py): runners closing on the same landmark, best placed first. */
 export type Race = { section: string; text: string; close: boolean; leader: string; what: string; landmark: number;
-  runners: { player: string; team: string; total: number; need: number; games: number | null;
+  runners: { player: string; mine: boolean; team: string; total: number; need: number; games: number | null;
     /** the match of their side's schedule that is; "" with nothing scheduled */
     when: string }[] };
 

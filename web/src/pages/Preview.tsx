@@ -145,7 +145,7 @@ export function Preview() {
             {d.tab === "About them" && <>
               <Tile span={12} title={<Titled team={d.opp} text={`How ${d.opp} play`} />} right={b.how?.season ? `${b.how.showing_last ? "last season" : "this season"} · ${b.how.season} · ${plural(b.how.matches ?? 0, "match")}` : ""} note={NP.how(b)}>
                 {b.how ? <HowTheyPlay h={b.how} toggle={(last) => set({ htp: last ? "last" : "" })} /> : <Missing why={m.how} />}</Tile>
-              <Tile span={12} title={<Titled team={d.opp} text={`${poss(d.opp)} danger men right now`} />} right={b.danger?.season ? `most impact points · ${b.danger.season}` : ""} note={NP.danger(b)}>
+              <Tile span={12} title={<Titled team={d.opp} text={`${poss(d.opp)} most dangerous players`} />} right={b.danger?.season ? `most impact points · ${b.danger.season}` : ""} note={NP.danger(b)}>
                 {b.danger ? (b.danger.none ? <div className="plain">{b.danger.none}</div> : <>
                   {b.danger.note && <div className="note" style={{ marginTop: 0 }}>{b.danger.note}</div>}
                   <div className="danger">{b.danger.men.map((x) => <div key={x.player} className="bf-side">

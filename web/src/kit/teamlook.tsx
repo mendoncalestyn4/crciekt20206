@@ -4,10 +4,11 @@
 import type { CSSProperties } from "react";
 import { Link } from "react-router";
 import type { BannerTile, HonoursT, Record_, Venues, Winners, XRayT } from "../api";
-import { ab, day, dayY, elo, f0, f1, f2, fmtOf, ord, plural, rnd, wdl, wonPct } from "../format";
+import { ab, day, dayY, elo, f0, f1, f2, fmtOf, fmtsOf, ord, plural, rnd, wdl, wonPct } from "../format";
 import { Cut, Logo, MatchLink, Name, PName } from "./base";
 import { Board, Flip, useInks } from "./boards";
 import { useWidth } from "./charts";
+import { ts } from "./look";
 import { useFonts, wide } from "./measure";
 import { ROW } from "./sizes";
 import { Sym } from "./sym";
@@ -85,7 +86,7 @@ export function HomeAway({ v }: { v: Venues }) {
       {rows.every((r) => !r.home.played && !r.away.played) ? <div className="plain">No match at home or away yet.</div> : <><div className="ha-h"><span /><b>Home</b><span /><b>Away</b><span /></div>
       {rows.map((r) => (<div className="ha-l" key={r.section}><Side c={r.home} /><Row c={r.home} home /><span className="pn ha-n">{rows.length > 1 || r.section.length < 12 ? (r.section.length > 12 ? fmtOf(r.section) : r.section) : fmtOf(r.section)}</span><Row c={r.away} /><Side c={r.away} end /></div>))}
       {rows.length > 1 && h != null && a != null && <div className="ha-o"><b className="nm">{rnd(h)}%</b><span className="ha-x home"><i style={{ width: `${h}%` }} /></span><span className="pn ha-n">Overall</span><span className="ha-x"><i style={{ width: `${a}%` }} /></span><b className="nm end">{rnd(a)}%</b></div>}</>}
-      {v.neutral.played > 0 && <div className="note">On neutral grounds (World Cups, finals and the like): {wdl(v.neutral.won, v.neutral.drawn, v.neutral.lost)}{pctOf(v.neutral) == null ? "" : `, won ${rnd(pctOf(v.neutral)!)}%`}{away.length > 1 ? ` (${away.map((r) => `${fmtOf(r.section)} ${wdl(r.neutral.won, r.neutral.drawn, r.neutral.lost)}`).join(", ")})` : ""}.</div>}
+      {v.neutral.played > 0 && <div className="note">On neutral grounds (World Cups, finals and the like): {wdl(v.neutral.won, v.neutral.drawn, v.neutral.lost)}{pctOf(v.neutral) == null ? "" : `, won ${rnd(pctOf(v.neutral)!)}%`}{away.length > 1 ? ` (${away.map((r) => `${fmtsOf(r.section)} ${wdl(r.neutral.won, r.neutral.drawn, r.neutral.lost)}`).join(", ")})` : ""}.</div>}
     </div>
   );
 }
@@ -113,7 +114,7 @@ export function Cabinet({ w }: { w: Winners }) {
   return (
     <div data-chart>
       <Cut rows={w.players} part={[room, room]} wide={[room, room]}>{(players) => <div className="cab"><div className="cab-in">{players.map((p) => { const cups = shown(p), more = p.matches.length - cups.length; return (
-        <div className="cab-n" key={p.player} style={{ flexGrow: cups.length, flexBasis: 158 * cups.length }}><span className="cab-t"><PName p={p.player} px={cups.length > 1 ? 32 : 26} /></span><small className="cab-k">{plural(p.matches.length, "win")}</small>
+        <div className="cab-n" key={p.player} style={{ flexGrow: cups.length, flexBasis: 158 * cups.length }}><span className="cab-t" style={{ minHeight: ts(34) }}><PName p={p.player} px={cups.length > 1 ? 32 : 26} /></span><small className="cab-k">{plural(p.matches.length, "win")}</small>
           <div className="cab-c">{cups.map((m) => (
             <MatchLink key={m.id} id={m.id} className="cab-m" title={`${m.headline} (open the match)`}><Cup opp={m.opp} px={cups.length > 1 ? 92 : 86} /><b className="nm">{m.did || "–"}</b><small>{fmtOf(m.section)} v {ab(m.opp)}<br />{day(m.date)}{w.years ? ` ${m.date.slice(0, 4)}` : ""}</small></MatchLink>))}</div>
           {more > 0 && <small className="cab-k">and {plural(more, "more win")}</small>}</div>); })}</div></div>}</Cut>

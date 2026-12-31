@@ -2,11 +2,11 @@
 // part of the order (66K) on the opponent preview; stop these three (66H) and in sixes, fours or running (66I) in its match plan; the ring man by man (66L) in Insights, A side up close. Every number
 // and word comes from the server (server/oppolook.py).
 import type { AimsT, MadeHowT, PartRingsT, RunRingT, StopThreeT, WaysOutUsT } from "../api";
-import { f0, plural, sgn } from "../format";
+import { f0, plural, sgn, thou } from "../format";
 import { Logo, PName } from "./base";
 import { useWidth } from "./charts";
 import { WayPic, wayOf } from "./howout";
-import { nameRoom, wide } from "./measure";
+import { nameRoom, nameWide, numWide, wide } from "./measure";
 import { ts } from "./look";
 import { T } from "../shell/names";
 
@@ -32,13 +32,16 @@ export function OutWays({ d }: { d: WaysOutUsT }) {
 // ------------------------------------------------------------------ 65B · batter by batter
 const AIM: Record<string, [string, string]> = { straight: ["straight", "bowled and lbw more often than the usual batter"], air: ["in the air", "caught more often than the usual batter"], either: ["either", "no way of getting out much more often than others"], "": ["too few to say", "out fewer than 4 times here"] };
 export function OutMen({ d }: { d: AimsT }) {
-  const [box, W0] = useWidth(), W = W0 || 640, small = W < 520, name = nameRoom(d.rows.map((r) => r.player), ts(16), W * 0.36), room = W - 24 - 26 - (small ? 20 : name + 30) - 112;      // (narrow: the pictures under the name)
+  const [box, W0] = useWidth(), W = W0 || 640, high = Math.max(1, ...d.rows.flatMap((r) => Object.values(r.ways))), figure = Math.ceil(numWide(String(high), ts(16))) + 6;
+  // (one picture and one figure for each way, in lines: under the name too where a career's hundreds of them don't fit beside it. "216" ran into the next picture, 31 December)
+  const ways = ORDER.filter((w) => d.rows.some((r) => r.ways[w])).length, wide1 = Math.max(0, ...d.rows.map((r) => nameWide(r.player, ts(16)))), low = W < 520 || (high > 9 && (W - 192 - Math.min(wide1, W * 0.36)) / Math.max(1, ways) < 26 + figure), small = low;
+  const name = nameRoom(d.rows.map((r) => r.player), ts(16), W * 0.36), room = W - 24 - 26 - (low ? 20 : name + 30) - 112;      // (narrow: the pictures under the name)
   // (a picture for every time out while they fit side by side; more than that, one for each way with how often: the same for all of them, so they stay in lines)
-  const most = Math.max(1, ...d.rows.map((r) => r.outs)), step = Math.min(30, Math.floor(room / most)), each = step >= 22, there = ORDER.filter((w) => d.rows.some((r) => r.ways[w]));
+  const most = Math.max(1, ...d.rows.map((r) => r.outs)), step = Math.min(30, Math.floor(room / most)), each = step >= 22, there = ORDER.filter((w) => d.rows.some((r) => r.ways[w])), pic = Math.max(20, Math.min(34, Math.floor(room / Math.max(1, there.length)) - figure - 2));
   return (
     <div ref={box} data-chart className={`om${small ? " two_" : ""}`} style={{ ["--cols" as string]: small ? "26px minmax(0, 1fr) 112px" : `26px ${name}px minmax(0, 1fr) 112px` }}>{d.rows.map((r) => <div key={r.player} className="om-r"><b className="nm">{r.place}</b><PName p={r.player} px={16} />
       {each ? <div className="om-p" title={said(r.ways)}>{Object.keys(r.ways).sort((a, b) => rank(a) - rank(b)).flatMap((w) => Array.from({ length: r.ways[w]! }, (_, i) => <span key={w + i} style={{ width: step }}><WayPic way={w} px={Math.min(38, step)} /></span>))}</div>
-        : <div className="om-p om-c" title={said(r.ways)} style={{ gridTemplateColumns: `repeat(${there.length}, minmax(0, 1fr))` }}>{there.map((w) => <span key={w} className={r.ways[w] ? "" : "no_"}><WayPic way={w} px={34} /><b className="nm">{r.ways[w] ?? 0}</b></span>)}</div>}
+        : <div className="om-p om-c" title={said(r.ways)} style={{ gridTemplateColumns: `repeat(${there.length}, minmax(0, 1fr))` }}>{there.map((w) => <span key={w} className={r.ways[w] ? "" : "no_"}><WayPic way={w} px={pic} /><b className="nm" style={{ minWidth: figure }}>{r.ways[w] ?? 0}</b></span>)}</div>}
       <span className={`om-a ${r.aim || "few"}_`} title={AIM[r.aim]![1]}>{AIM[r.aim]![0]}</span></div>)}</div>
   );
 }
@@ -96,6 +99,6 @@ export function MadeHow({ d, opp }: { d: MadeHowT; opp: string }) {
       <div className="mh-b">{d.rows.map((r) => { const w = (r[k] / all) * W, n = `${r[k]}%`; return r[k] > 0 ? <div key={r.how} style={{ flexGrow: r[k], background: MADE[r.how] }} title={`${r.how}: ${n}`}>{w - 14 > wide(n, px, 700, "Space Grotesk") && <b className="nm" style={{ fontSize: px }}>{n}</b>}{k === "share" && fits(r) && <small>{r.how}</small>}</div> : null; })}</div></div>; })}
       {d.who.length > 0 && <><div className="mh-t"><b>who hits them</b><small className="mh-e">of their runs in boundaries</small></div>
         <div className="mh-w" style={{ ["--cols" as string]: `${name}px minmax(0, 1fr) 52px` }}>{d.who.map((r) => <div key={r.player}><PName p={r.player} px={15} /><div className="mh-l" title={`${plural(r.sixes, "six", "sixes")}, ${plural(r.fours, "four")}`}>
-          {([[r.sixes, 6, "sixes"], [r.fours, 4, "fours"]] as const).map(([n, x, c]) => { const w = (n * x * bar) / most; return n ? <i key={c} style={{ width: w, background: MADE[c] }}>{w > 24 ? n : ""}</i> : null; })}</div><b className="nm">{`${r.share}%`}</b></div>)}</div></>}</div>
+          {([[r.sixes, 6, "sixes"], [r.fours, 4, "fours"]] as const).map(([n, x, c]) => { const w = (n * x * bar) / most; return n ? <i key={c} style={{ width: w, background: MADE[c] }}>{w > numWide(thou(n), ts(15)) + 8 ? thou(n) : ""}</i> : null; })}</div><b className="nm">{`${r.share}%`}</b></div>)}</div></>}</div>
   );
 }

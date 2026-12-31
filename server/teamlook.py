@@ -151,7 +151,8 @@ def average_side(career, team: str, every: list, where: str) -> dict:
     talk = f"{counted(len(strong), 'ticket') if strong else 'No ticket'} under strong, {len(weak) or 'none'} under weak."
     if weak and many:
         by = pd.Series([q["section"] for q in weak]).value_counts()
-        talk = f"{by.iloc[0]} of the {counted(len(weak), 'weak ticket')} {'is' if by.iloc[0] == 1 else 'are'} from {by.index[0]}." if by.iloc[0] < len(weak) else f"Every weak ticket is from {by.index[0]}."
+        talk = (f"{by.iloc[0]} of the {counted(len(weak), 'weak ticket')} {'is' if by.iloc[0] == 1 else 'are'} from {by.index[0]}." if by.iloc[0] < len(weak) else
+                f"The one weak ticket is from {by.index[0]}." if len(weak) == 1 else f"Every weak ticket is from {by.index[0]}.")
     elif weak:
         talk = f"The work is in {SG.listed([q['word'] for q in weak[-3:]])}."
     out = dict(one=one, sides=n_sides, rows=rows, score=[a, b, lv], tickets=tickets, formats=formats, limits=_thirds({q["of"] for q in tickets}), fight=dict(fight, tell=tell),

@@ -53,7 +53,7 @@ def _xi(xi, title) -> dict:
                 [[i + 1, r.slot, r.player, r.team, r.why] for i, r in enumerate(xi.itertuples())], num={0})
     out.update(title=title, note=f"Picked by role: 2 openers, the middle order, a wicketkeeper, an all-rounder "
                f"(bats in the top 8; runs per innings × bowling) and 4 bowlers. {XI_HOW[xi.attrs.get('kind', 't20')]} "
-               f"Needs {xi.attrs.get('need', 2)}+ games here. 'Best available': not enough players in that role, so the "
+               f"Needs {xi.attrs.get('need', 2)}+ innings here, with the bat or the ball. 'Best available': not enough players in that role, so the "
                "best of the rest.")
     return out
 

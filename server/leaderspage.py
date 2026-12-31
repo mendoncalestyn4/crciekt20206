@@ -381,7 +381,7 @@ def records_page(career, q: dict, mine: list[str], sched: list | None = None) ->
     # (said by what is ticked and picked as well as by the matches: a competition's only season is the same matches as all of its seasons, said another way: 24 December)
     said = (tuple(ticked), season)
     body = kept(career, ("records", ids, top, *said), lambda: _records(career, ids, int(top), ticked, season))
-    ahead = kept(career, ("records_ahead", ids, repr(sched or []), *said), lambda: _still_to_come(career, ticked, season, AH.schedules(career, sched)))
+    ahead = kept(career, ("records_ahead", ids, repr(sched or []), tuple(mine), *said), lambda: _still_to_come(career, ticked, season, AH.schedules(career, sched), mine))
     extra = kept(career, ("records_team", ids, team, *said), lambda: _streaks(career, ids, team, ticked, season))
     # (a record stands till today, the career's latest day, whatever was played then: "0 days so far" for one eighteen months old, 31 December; a season that's over: till its last match)
     last = m.sort_values(["date", "match_id"]).iloc[-1]
@@ -397,7 +397,7 @@ def records_page(career, q: dict, mine: list[str], sched: list | None = None) ->
                          teams=teams, team=team, **body, **ahead, **extra, timeline=timeline))
 
 
-def _still_to_come(career, ticked, season, ups: dict) -> dict:
+def _still_to_come(career, ticked, season, ups: dict, mine=()) -> dict:
     """What goes by the matches still to come (`ups`: your schedule, ahead.schedules): the milestone races and the season's on pace for."""
     from ccstats import extras as E
     m, out = career.matches, {}
@@ -410,7 +410,7 @@ def _still_to_come(career, ticked, season, ups: dict) -> dict:
         for sec in ticked:
             for r in own("races", sec, "ccstats.races", lambda sec=sec: RA.races(career, KEEP.ids_in(career, sec), race_label(sec), ups), race_label(sec)).itertuples():
                 races.append(dict(section=sec, text=r.text, close=bool(r.close), leader=r.leader,
-                                  runners=r.runners, what=r.what, landmark=int(r.landmark)))
+                                  runners=[dict(x, mine=x["team"] in set(mine)) for x in r.runners], what=r.what, landmark=int(r.landmark)))
     out["races"] = dict(rows=races, note=(
         "Two or more players who've played here in the last year, closing on the same landmark (a round thousand runs or "
         f"fifty wickets that fewer than {RA.RARE} players have reached here), and who gets there first by what to expect of them in each "
@@ -889,9 +889,7 @@ def _inducted(career, ticked, mine) -> dict:
     rule = ("Inducted on the day a player first reaches, in " + ("one competition: " + ". ".join(
                 f"{dict(t20='T20s', one='One-day', multi='Tests and first-class')[k]}: {v}" for k, v in routes.items() if k in ("t20", "one", "multi")) if several else
                 "this competition: " + next(iter(routes.values())))
-            + ". Each competition has its own Hall of fame, the bar "
-            "growing with the length of game (T20 1,500 runs, 75 wickets or 10 Player of the Match awards; one-day 2,500 "
-            "runs or 100 wickets; Tests and first-class 4,000 runs or 150 wickets; all-rounders 1,000 runs and 50 wickets).")
+            + ". Each competition has its own Hall of fame: the longer the game, the higher the bar.")
     plaques, nxt = [], []
     for sec in ticked:
         job = WF.jobs(career, sec)

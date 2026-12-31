@@ -90,7 +90,7 @@ def _body(career, ticked, season, disc, picked, like) -> dict:
                            "runs saved; runs, wickets and the other counts are the plain totals.")
     ids = list(scope.match_ids(m))
     if len(chosen) > 1:
-        out.update(CLK.careers(career, ticked, ids, chosen, disc, where, not season))
+        out.update(CLK.careers(career, ticked, ids, chosen, disc, where, not season, scope))
     # plays like (answers 15, 16): inside the one competition where the player has played most here
     like = like if like in set(chosen) else (chosen[0] if chosen else "")
     if like:
@@ -106,7 +106,7 @@ def _body(career, ticked, season, disc, picked, like) -> dict:
                               for c, lab in feats)
         out["like"] = dict(player=like, section=sec, full=len(chosen) >= 4,
                            own=said(own) if own else "",
-                           rows=[dict(player=r.player, team=r.teams, alike=f"{r.alike:.0f}%", figures=said(r._asdict()),
+                           rows=[dict(player=r.player, team=r.teams, alike=f"{min(int(round(r.alike)), 99) if r.apart else 100}%", figures=said(r._asdict()),
                                       picked=r.player in set(chosen)) for r in pl.itertuples()],
                            none="" if len(pl) else (f"{like} hasn't enough in {sec} yet to judge how they play "
                                                     f"({'3 dismissals' if disc == 'Batting' else '3 wickets'})."),

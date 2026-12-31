@@ -139,6 +139,9 @@ export const fmtOf = (section: string): string => {
   return section;
 };
 
+/** A whole competition, short ("Tests", "ODIs", "IPL"), where `fmtOf` says one match of it ("TEST v ENG"): a row, a title or a record of many games. */
+export const fmtsOf = (section: string): string => (FORMAT[section] ? section : fmtOf(section));
+
 /** A format's games inside a sentence: "Tests", "T20s", "first-class games", "one-day games" (ccstats/stats.py games_of says the same). */
 export const gamesOf = (fmt: string): string => (["Test", "ODI", "T20I", "T20"].includes(fmt) ? `${fmt}s` : `${({ "First-class": "first-class", "The Hundred": "Hundred", "List A": "one-day" } as Record<string, string>)[fmt] ?? fmt} games`);
 

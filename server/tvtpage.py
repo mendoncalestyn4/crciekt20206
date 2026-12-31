@@ -241,10 +241,11 @@ def _body(career, here, base_scope, scope_for, a, b, ids_a, ids_b, venue_a, venu
         if meet.empty:
             at_ = {"all": "", "a_home": f" at {poss(a)} home", "b_home": f" at {poss(b)} home", "neutral": " at a neutral ground"}
             return dict(none=f"{a} and {b} haven't played each other in {where_scope}{at_[ground]} yet.", line="", rows=[])
-        show = meet.sort_values("date", ascending=False, kind="stable")
+        show, several = meet.sort_values("date", ascending=False, kind="stable"), meet.section.nunique() > 1
         return dict(none="", line=f"{len(meet)} meeting{'s' * (len(meet) != 1)}: {a} {aw} – {bw} {b}"
-                    + (f", {len(meet) - aw - bw} other" if len(meet) - aw - bw else ""),
-                    rows=[dict(id=r.match_id, date=r.date, stage=r.stage or "", match=f"{r.home} v {r.away}", result=r.result)
+                    + "".join(f", {k} {w}" for w, k in (("drawn", int((meet.result_type == "draw").sum())), ("tied", int((meet.result_type == "tie").sum())),
+                                                        ("without a result", int((~meet.result_type.isin(["win", "draw", "tie"])).sum()))) if k),
+                    rows=[dict(id=r.match_id, date=r.date, stage=" · ".join(x for x in (r.section if several else "", r.stage) if x), match=f"{r.home} v {r.away}", result=r.result)
                           for r in show.itertuples()])
     part("meetings", meetings)
 

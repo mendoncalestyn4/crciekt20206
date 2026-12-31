@@ -443,7 +443,8 @@ def tournament(career, ids, what: str, series: bool = False) -> dict:
     batting pairs and bowling pairs. Each part on its own, so one that can't be worked out never stops the others."""
     out, part = _parts()
     ids = pd.Index(ids)
-    word = "series" if series else "tournament"
+    word = "series" if series else "year" if all(e in T.BILATERAL for e in career.matches[career.matches.match_id.isin(ids)].competition.unique()) else "tournament"
+    out["word"] = word          # (a year of series is no tournament: "Player of the tournament" for T20Is 2038, 31 December)
 
     def awards():
         a = TN.awards(career, ids)

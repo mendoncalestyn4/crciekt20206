@@ -354,7 +354,7 @@ def section_block(career, team: str, section: str, notes: dict, sched: list) -> 
     def so_far():
         if several:
             here = tg[(tg.team == team) & tg.match_id.isin(set(now_ids))]
-            line = "This season: " + ", ".join(f"{s}: {TP.wdl(TP.record(here[here.section == s]))}" for s in secs if (here.section == s).any()) + "."
+            line = f"{season}: " + ", ".join(f"{s}: {TP.wdl(TP.record(here[here.section == s]))}" for s in secs if (here.section == s).any()) + "."
             return dict(last5=last5, line=line, card=[dict(subject=s, grade=g, why=w) for s, g, w in MT.report_card_together(career, team, secs, now_ids)])
         sp = MT.same_point(career, team, section)
         line = ""
@@ -554,6 +554,12 @@ def page(career, team: str, section: str, mine: list[str], notes: dict, sched: l
     whole = lambda: kept(career, ("calendar", team), lambda: SG.calendar(career, team))   # noqa: E731
     only: list[str] = []
 
+    def over():         # (the season shown may be long over: "This season" stood over 2038–39 in May 2039, 31 December)
+        from ccstats.goals import april_label
+        from ccstats.seasonal import april_year
+        y = int(whole()["year"])
+        return april_label(y) if april_year(career.matches.date.max()) > y else ""
+
     def season():       # the season, every format of it or the ones ticked
         every = [x for x in listed if x in {f["section"] for f in whole()["formats"]}]
         only[:] = [x for x in every if x in set(secs_of(formats))]
@@ -561,6 +567,7 @@ def page(career, team: str, section: str, mine: list[str], notes: dict, sched: l
             only.clear()
         out["season_formats"] = dict(all=every, on=list(only))
         return SG.calendar(career, team, only) if only else whole()
+    piece("over", over)
     piece("season", season)
     piece("boards", lambda: SB.boards(career, team, out["season"], sched, only) if out.get("season") else None)      # 57C
     piece("banner", lambda: banner(career, team, whole(), sched))
@@ -577,7 +584,7 @@ def page(career, team: str, section: str, mine: list[str], notes: dict, sched: l
     piece("tug", lambda: _tug(career, rs, team))
     piece("venues", lambda: SG.venues(rs, team, in_order(career.matches, list({r["section"] for r in rs}))))
     piece("winners", lambda: SG.match_winners(rs, team))
-    piece("scores", lambda: SG.scores(rs, team, "This season", section_rank(career.matches), boards=6))
+    piece("scores", lambda: SG.scores(rs, team, f"In {out['over']}" if out.get("over") else "This season", section_rank(career.matches), boards=6))
     piece("history", lambda: SG.rows(MT.history(career, team), ["season", "section", "played", "won", "lost", "drawn",
                                                                 "tied", "no_result", "win_pct", "finish"]))
 

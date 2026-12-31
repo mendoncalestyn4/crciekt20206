@@ -131,7 +131,7 @@ export function StandByStand({ s, team }: { s: InningsT; team: string }) {
         {gaps.map((g) => <span key={g.r.wicket} className={`ss-g t-${tone(g.r)}`} style={{ left: g.at }}>{say(g.r)}</span>)}
         <div className="ss-e" style={{ left: x + 13 }}><b className="nm">{s.total}</b><span className="pn" title={team}>{wide(team.toUpperCase(), 24, 400, "Bebas Neue") > end - 14 ? ab(team) : team}</span></div>
         <div className="ss-e low" style={{ left: z + 13 }}><b className="nm">{s.usual}</b><span className="pn">usual</span></div></div>
-      <div className={`ss-p${ten ? "" : " five"}`}>{s.rows.map((r) => (<div key={r.wicket} className={`t-${tone(r)}${Math.abs(r.gap) >= 10 ? " far" : ""}`}><span className="pn ss-w">{ord(r.wicket)} wicket</span><small className="ss-v">{say(r) === "level" ? "as usual" : `${Math.abs(r.gap)} ${r.gap > 0 ? "better" : "short"}`}</small>
+      <div className={`ss-p${ten ? "" : " five"}`}>{s.rows.map((r) => (<div key={r.wicket} className={`t-${tone(r)}${Math.abs(r.gap) >= 10 ? " far" : ""}`}><span className="pn ss-w" style={{ fontSize: Math.min(22, (22 * room) / Math.max(1, wide(`${ord(r.wicket)} wicket`.toUpperCase(), 22, 400, "Bebas Neue"))) }}>{ord(r.wicket)} wicket</span><small className="ss-v">{say(r) === "level" ? "as usual" : `${Math.abs(r.gap)} ${r.gap > 0 ? "better" : "short"}`}</small>
         {r.pair ? <><PairNames a={r.pair.a} b={r.pair.b} px={18} room={room} /><small>{plural(r.pair.runs, "run")}</small><small>in {plural(r.pair.stands, "stand")}</small><small>best {r.pair.best}</small></> : <small className="ss-0">the cards don't say who</small>}</div>))}</div>
     </div>
   );

@@ -9,7 +9,7 @@ import pandas as pd
 
 from . import teamplay as TP
 from .players import kind_of_ids
-from .stats import begun, begun_in, on_usual, ordinal, series_score
+from .stats import KIND, begun, begun_in, on_usual, ordinal, series_score
 from .bygroup import of_match
 from .stats import on_day
 
@@ -260,7 +260,6 @@ def attack_to_target(career, ids, team: str, min_balls: int = 60) -> pd.DataFram
     """Their regular bowlers, still theirs (in the side to bowl, not a batter who has had a few overs), most expensive first (economy in limited overs, average in multi-day). `on_usual`:
     that figure against the usual bowler's (+24: 24% dearer), which is each competition's own, as much as they bowled in it (31 December: over every format together a T20
     bowler was always the dearest); with days and overs games together it's the economy."""
-    kind = kind_of_ids(career, ids)
     w = career.bowling[career.bowling.match_id.isin(ids)]
     econ0 = w.runs.sum() / max(w.balls.sum(), 1) * 6
     avg0 = w.runs.sum() / max(w.wickets.sum(), 1)
@@ -325,7 +324,9 @@ def chase_extremes(career, ids, team: str) -> dict:
     t = g[g.team == team]
     multi = TP.is_multi(g)
     inn = begun_in(career)[begun_in(career).match_id.isin(t.match_id)]
-    whole = t.first_score.notna()  # games shortened by rain don't set chasing or defending marks
+    # (games shortened by rain set no chasing or defending marks; nor does a Test beside one-day games: its side's 625/5 was "the highest winning chase", 31 December)
+    m = career.matches
+    whole = t.first_score.notna() & ~t.match_id.isin(set(m.match_id[m.format.map(KIND) == "multi"]))
     chase = t[t.batted_second & (t.outcome == "W") & whole]
     defend = t[t.batted_first & (t.outcome == "W") & whole]
     best_chase = low_defend = None
@@ -380,6 +381,18 @@ def trend(career, ids, team: str, last: int = 5) -> dict:
     return out
 
 
+def _on_usual(career, ids, what: str) -> dict[str, float]:
+    """{side: how far its runs a wicket, or an over, made ("_for") or given away ("_against") are from the usual of the same competitions (+14: 14% more)}."""
+    d = begun_in(career)
+    d = d[d.match_id.isin(set(ids))]
+    d = d.assign(section=d.match_id.map(career.matches.set_index("match_id").section))
+    by = "wickets" if what.startswith("rpw") else "balls"
+    each = d.groupby("section")[["runs", by]].sum()
+    due = d[by] * d.section.map(each.runs / each[by].replace(0, np.nan))
+    g = pd.DataFrame(dict(team=d.team if what.endswith("_for") else d.opposition, runs=d.runs, due=due)).groupby("team").sum()
+    return {t: (r / e - 1) * 100 for t, r, e in zip(g.index, g.runs, g.due) if e > 0}
+
+
 def side_by_side(career, ids, mine: str, opp: str) -> pd.DataFrame:
     """Your team and theirs on the measures that matter, with a tick for the better one."""
     from .analysis import team_table
@@ -388,10 +401,17 @@ def side_by_side(career, ids, mine: str, opp: str) -> pd.DataFrame:
     bf = bf.set_index("team")
     rows = []
     limited = tt.nrr.notna().any()
-    measures = [("Win %", "win_pct", True, 0), ("Runs per wicket (batting)", "rpw_for", True, 1),
-                ("Runs per wicket conceded", "rpw_against", False, 1)]
-    if limited:
-        measures += [("Run rate", "rr_for", True, 2), ("Economy", "rr_against", False, 2), ("Net run rate", "nrr", True, 2)]
+    measures = [("Win %", "win_pct", True, 0)]
+    several = career.matches.section[career.matches.match_id.isin(set(ids))].nunique() > 1
+    if several:         # (each competition against its own usual, then added up: one side's 27 and the other's 34 were of a different mix of formats, 31 December)
+        for label, k, higher in (("Runs per wicket (batting), against the usual", "rpw_for", True), ("Runs per wicket conceded, against the usual", "rpw_against", False),
+                                 ("Run rate, against the usual", "rr_for", True), ("Economy, against the usual", "rr_against", False)):
+            own = _on_usual(career, ids, k)
+            rows.append((label, own.get(mine, np.nan), own.get(opp, np.nan), higher, -1))          # (-1: a per cent of the usual)
+    else:
+        measures += [("Runs per wicket (batting)", "rpw_for", True, 1), ("Runs per wicket conceded", "rpw_against", False, 1)]
+        if limited:
+            measures += [("Run rate", "rr_for", True, 2), ("Economy", "rr_against", False, 2), ("Net run rate", "nrr", True, 2)]
     for label, col, higher, dec in measures:
         a, b = tt[col].get(mine, np.nan), tt[col].get(opp, np.nan)
         rows.append((label, a, b, higher, dec))
@@ -401,7 +421,9 @@ def side_by_side(career, ids, mine: str, opp: str) -> pd.DataFrame:
     rows.append(("Wins in the last 5", t1["recent"]["won"], t2["recent"]["won"], True, 0))
     if np.isfinite(t1["elo_now"]) and np.isfinite(t2["elo_now"]):
         rows.append(("Elo rating", t1["elo_now"], t2["elo_now"], True, 0))
-    d = pd.DataFrame(rows, columns=["measure", "mine", "theirs", "higher", "dec"])
+    first = [r for r in rows if r[0] == "Win %"]
+    d = pd.DataFrame([*first, *(r for r in rows if r[0] != "Win %")], columns=["measure", "mine", "theirs", "higher", "dec"])
+    d = d[d.mine.notna() | d.theirs.notna()].reset_index(drop=True)          # (no row with nothing in it)
     d["better"] = [("mine" if (a > b) == h else "theirs") if np.isfinite(a) and np.isfinite(b) and a != b else ""
                    for a, b, h in zip(d.mine.astype(float), d.theirs.astype(float), d.higher)]
     return d

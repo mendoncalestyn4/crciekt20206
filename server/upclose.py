@@ -16,7 +16,7 @@ from ccstats import seasonal as SN
 from ccstats import upclose as UC
 from ccstats import whatfor as WF
 from ccstats.bygroup import at_matches
-from ccstats.stats import counted, ordinal, poss, win_pct
+from ccstats.stats import between, counted, ordinal, poss, win_pct
 
 from . import bowlerlook as BWL
 from . import cuplook as CUPL
@@ -199,7 +199,7 @@ def _pairs(career, ticked, team, season, seasons, where) -> dict | None:
     more = any(r["change"] > 0 and not r["new"] for p in parts for r in p["rows"])
     say = [f"{r['player']} took the biggest step up with the {tool}, {counted(r['before'], p['what'][:-1])} to {r['now']:,}" for r, p, tool in zip(up, parts, ("bat", "ball")) if r and r["change"] > 0]
     n = [len(x) for x in ids]
-    fair = f" {season} has {counted(n[0], 'match')} so far and {before} had {n[1]}, so compare what they did, not only how much." if n[0] < 0.7 * n[1] else ""
+    fair = f" {season} has {counted(n[0], 'match')} and {before} had {n[1]}, so compare what they did, not only how much." if n[0] < 0.7 * n[1] else ""
     top = [p["rows"][0] for p in parts if p["rows"]]
     tell = "; ".join(say) + "." if say else "Those with more than the season before have had more innings for it: nobody is doing more each time." if more else "Nobody has done more than the season before."
     return dict(parts=parts, now=season, before=before, tell=tell[:1].upper() + tell[1:] + fair, **SG.lines(
@@ -279,7 +279,9 @@ def player(career, ticked: list[str], who: str, mine: list[str]) -> dict:
                                   "About the same as others from the same place.")
         best = max(ahead, key=lambda x: x[1]["average"] - x[1]["usual"], default=None)
         worst = min(ahead, key=lambda x: x[1]["average"] - x[1]["usual"], default=None)
-        spot = lambda x: f"{x[1]['name'].lower()} in {x[0]}, {counted(abs(x[1]['average'] - x[1]['usual']), 'run')} {'more' if x[1]['average'] >= x[1]['usual'] else 'fewer'} than others"   # noqa: E731
+        spot = lambda x: f"{x[1]['name'].lower()} in {x[0]}, {counted(abs(between(x[1]['average'], x[1]['usual'], 1)), 'run')} {'more' if x[1]['average'] >= x[1]['usual'] else 'fewer'} than others"   # noqa: E731 - (the two as they're shown: 17 beside a board's "18 better")
+        gone = [s for s in ticked if s not in {r["section"] for r in rows}]
+        share += f" Nothing to show in {SG.listed(gone)}: no innings there yet, or they open." if gone else ""
         out["situations"] = dict(rows=rows, tell=share + (f" Furthest ahead {spot(best)}." if up and n > 1 else ""), **SG.lines(
             f"{poss(who)} average in {where} coming in with the side in trouble (the worst quarter of the scores batters there walk in at), about level, and on top (the best quarter), beside others from the same place.",
             spot(best) if best else "Not enough innings yet.", "Whether they're there when it matters, or make their runs when it's easy." + (f" Weakest {spot(worst)}." if worst and best is not worst and worst[1]["average"] < worst[1]["usual"] else ""), best_label="Furthest ahead"))

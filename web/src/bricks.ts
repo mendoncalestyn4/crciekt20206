@@ -66,14 +66,14 @@ const inside = (el: Element, wrappers?: Element[]): HTMLElement[] => ([...el.chi
 /** Lays a page's grid of tiles out, and again whenever one of them changes size, comes or goes. Called by each tile as it shows; the first one does it. */
 export function bricks(grid: HTMLElement): void {
   if (doing.has(grid)) return;
-  const own = new WeakMap<HTMLElement, { span: number; lines: number; pad: number }>(), column = new Map<HTMLElement, number>(), more = new WeakMap<HTMLElement, number>(), whole12 = new WeakSet<HTMLElement>();
+  const own = new WeakMap<HTMLElement, { span: number; lines: number; pad: number; edge: number }>(), column = new Map<HTMLElement, number>(), more = new WeakMap<HTMLElement, number>(), whole12 = new WeakSet<HTMLElement>();
   let settled = false, frame = 0;
   const said = (k: HTMLElement) => {
     // the page's own "span 8" (and "span 2" lines), until it's laid here as "5 / span 8"; a page that changes its mind writes its own again
     const was = own.get(k), col = /^span (\d+)/.exec(k.style.gridColumn)?.[1], lines = /^span (\d+)/.exec(k.style.gridRow)?.[1];
     if (was && !col) return was;
     const css = getComputedStyle(k), now = { span: Math.min(COLS, Number(col ?? /span (\d+)/.exec(css.gridColumn)?.[1] ?? COLS)), lines: Number(lines ?? was?.lines ?? 1),
-      pad: was?.pad ?? parseFloat(css.paddingBottom) };
+      pad: was?.pad ?? parseFloat(css.paddingBottom), edge: Math.max(0, parseFloat(css.marginTop) || 0) + Math.max(0, parseFloat(css.marginBottom) || 0) };
     own.set(k, now);
     return now;
   };
@@ -82,7 +82,7 @@ export function bricks(grid: HTMLElement): void {
     const kids = inside(grid).filter((k) => k.offsetHeight > 0 && getComputedStyle(k).position !== "absolute"), mine = kids.map(said);
     if (!settled) column.clear();
     grid.classList.add("bk");      // (from here each tile is only as tall as what's in it)
-    const high = kids.map((k) => Math.ceil(k.offsetHeight - (more.get(k) ?? 0)));
+    const high = kids.map((k, i) => Math.ceil(k.offsetHeight + mine[i]!.edge - (more.get(k) ?? 0)));      // (its own margins too: a note stood 8px down, on the tile under it, till 31 December)
     const at = place(kids.map((k, i) => ({ span: mine[i]!.span, lines: mine[i]!.lines, high: high[i]!, can: k.classList.contains("t"), at: column.get(k) ?? -1, was: whole12.has(k) })));
     // the grid's lines: every tile's top and foot, so many pixels apart (one line a pixel would lose a hair each at the site's 90%, five on a long page)
     const end = Math.max(0, ...at.map((a, i) => a.top + high[i]! + a.more)), foot = at.map((a, i) => Math.min(a.top + high[i]! + a.more + GAP, end));      // (no gap after the last)

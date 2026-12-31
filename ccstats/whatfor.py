@@ -118,6 +118,8 @@ def did(job: str | None, runs, wickets, kind: str = "one", wkts: str = "wicket")
         return b
     if job == "bat" and wickets < HAUL.get(kind, 3):
         return a
+    if not runs or not wickets:          # ("350 runs, 0 wkts": nothing isn't something they did)
+        return b if wickets else a
     return f"{a}, {b}"
 
 

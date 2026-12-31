@@ -242,9 +242,9 @@ def _beside(x: float) -> str:
 
 def _bat_why(r, kind) -> str:
     if kind == "several":
-        return f"{counted(r.runs, 'run')} in {r.inns} inns, {_beside(r.bat_score)}" + (f" (usually #{int(r.pos)})" if pd.notna(r.pos) else "")
+        return f"{counted(r.runs, 'run')} in {r.inns} inns, {_beside(r.bat_score)}" + (f" (usually no. {int(r.pos)})" if pd.notna(r.pos) else "")
     sr = f", SR {r.sr:.0f}" if kind != "multi" and np.isfinite(r.sr) else ""
-    where = f" (usually #{int(r.pos)})" if pd.notna(r.pos) else ""
+    where = f" (usually no. {int(r.pos)})" if pd.notna(r.pos) else ""
     return f"{counted(r.runs, 'run')} {f'at {r.avg:.1f}' if r.outs else 'without being out'}{sr} in {r.inns} inns{where}"       # (never out is no average, here as everywhere: stats.average)
 
 

@@ -18,7 +18,7 @@ import { EveryMark, Finishers, FourQuestions, Ground, HeadToHeads, PlaceMap, Sea
 import { ImpactBars, RecordTable, SplitBars } from "../kit/player";
 import { BowlSeasons, FourWays, NowUsual, SeriesBalls, Tell } from "../kit/bowlerlook";
 import { DuelBars, OwnStretch } from "../kit/round9";
-import { cap, dayY, f0, f1, f2, fmtOf, fx, NO_MATCHES, onUsual, plural, thou } from "../format";
+import { cap, dayY, f0, f1, f2, fmtsOf, fx, NO_MATCHES, onUsual, plural, thou } from "../format";
 import { useReady } from "../ready";
 import { FiveGreatest, ImpactRank, ThreeActs } from "../kit/storylook";
 import { AwardCards } from "../kit/winnerslook";
@@ -60,7 +60,7 @@ export function PlayersHome() {
           {typed && <div className="plist">{hits.slice(0, SHOWN).map((p) => (
             <Link key={p.player} className="pli" to={`/players/${encodeURIComponent(p.player)}${keep}`}>
               <span className="cslot">{/* always there, so the name keeps its own column when a team has no logo */}<Logo team={p.team} size={ROW} /></span><Name p={p.player} px={22} />
-              <span className="how">{p.teams.join(" · ")}</span><span className="how">{plural(p.matches, "match")} · {p.sections.slice(0, 3).map(fmtOf).join(", ")}</span></Link>))}
+              <span className="how">{p.teams.join(" · ")}</span><span className="how">{plural(p.matches, "match")} · {p.sections.slice(0, 3).map(fmtsOf).join(", ")}</span></Link>))}
             {!hits.length && <div className="empty">Nobody fits "{typed}".</div>}
             {hits.length > SHOWN && <div className="note">and {hits.length - SHOWN} more: type more of the name.</div>}</div>}
           {!typed && <div className="note">Every player who has batted or bowled in this career is here; your squads are below.</div>}
@@ -89,8 +89,8 @@ const Box = ({ title, right, span = 6, children, note }: { title: string; right?
  *  parts that only mean one format), each block's title naming its format; `none`: what shows when there's nothing. */
 function per<X>(list: Each<X>[] | undefined, one: X | null | undefined, draw: (x: X, sfx: string) => ReactNode, none: ReactNode = null): ReactNode {
   if (!list) return one != null ? draw(one, "") : none;
-  return list.map((e) => e.data != null ? <Fragment key={e.section}>{draw(e.data, ` · ${fmtOf(e.section)}`)}</Fragment>
-    : e.missing ? <Tile key={e.section} span={6} title={fmtOf(e.section)}><Missing why={e.missing} /></Tile> : null);
+  return list.map((e) => e.data != null ? <Fragment key={e.section}>{draw(e.data, ` · ${fmtsOf(e.section)}`)}</Fragment>
+    : e.missing ? <Tile key={e.section} span={6} title={fmtsOf(e.section)}><Missing why={e.missing} /></Tile> : null);
 }
 
 const lines = (x: Lines) => ({ is_: x.is_, best: x.best, best_label: x.best_label, best_id: x.best_id, shows: x.shows, for_: x.for_ ?? "", luck: x.luck });
@@ -175,7 +175,7 @@ export function PlayerView() {
           {d.share && d.share.length > 0 && <Tile span={12} title="Share of the team" right="each competition and season" note={NP.shareNote(d)}>
             <table className="c"><thead><tr><th>Season</th><th className="lead">Competition</th><th className="r">Mat</th>{c?.job !== "bowl" && <><th className="r">Runs</th><th className="r">of the team's</th></>}{c?.job !== "bat" && <><th className="r">Wkts</th><th className="r">of the team's</th></>}</tr></thead>
               <tbody>{d.share.slice(0, 12).map((r) => (
-                <tr key={r.section + r.season + r.team}><td><span className="tn dimn">{r.season}</span></td><td className="lead"><Name p={fmtOf(r.section)} px={19} /><div className="how">{r.team}</div></td>
+                <tr key={r.section + r.season + r.team}><td><span className="tn dimn">{r.season}</span></td><td className="lead"><Name p={fmtsOf(r.section)} px={19} /><div className="how">{r.team}</div></td>
                   <td className="r"><span className="tn dimn">{r.matches}/{r.team_matches}</span></td>
                   {c?.job !== "bowl" && <><td className="r"><span className="tn">{thou(r.runs)}</span></td><td className="r"><ShareBar v={r.run_share} of={r.team_runs} /></td></>}
                   {c?.job !== "bat" && <><td className="r"><span className="tn">{thou(r.wickets)}</span></td><td className="r"><ShareBar v={r.wicket_share} of={r.team_wickets} /></td></>}</tr>))}</tbody></table>
@@ -282,8 +282,8 @@ export function PlayerView() {
                   <td className="r"><span className="tn">{onUsual(r.edge)}</span></td></tr>))}</tbody></table>
             <Explain {...lines(x)} /></Box>)}
           {[b.came_in].map((ci) => <Fragment key="came_in">
-          <Box span={12} title="The situation they walked into" right={ci.boards.some(Boolean) ? "four scoreboards" : "opening the innings"} note={NP.cameInNote(ci)}><WalkIn w={ci} team={d.teams[d.teams.length - 1] ?? ""} /><Explain {...lines(ci)} /></Box>
-          <Box title="Best rescue innings" right="came in at no. 4 to 8 with the side in trouble" note={NP.rescueNote()}>{ci.rescue.length ? <table className="c"><thead><tr><th>Came in at</th><th className="r">Score</th><th className="r">BF</th><th className="lead">Against</th><th>Date</th></tr></thead>
+          <Box span={12} title="The situation they walked into" right={ci.boards.some(Boolean) ? "how bad, or good, it was when they came in" : "opening the innings"} note={NP.cameInNote(ci)}><WalkIn w={ci} team={d.teams[d.teams.length - 1] ?? ""} /><Explain {...lines(ci)} /></Box>
+          <Box title="Best rescue innings" right="in at no. 4 to 8, the side in trouble" note={NP.rescueNote()}>{ci.rescue.length ? <table className="c"><thead><tr><th>Came in at</th><th className="r">Score</th><th className="r">BF</th><th className="lead">Against</th><th>Date</th></tr></thead>
             <tbody>{ci.rescue.map((r, i) => <tr key={i}><td><span className="tn">{r.at}</span></td><td className="r"><MatchLink id={r.id} className="tn lk">{r.score}</MatchLink></td><td className="r"><span className="tn dimn">{thou(r.balls)}</span></td>
               <td className="lead"><Name p={r.against} px={19} /></td><td><span className="tn dimn">{dayY(r.date)}</span></td></tr>)}</tbody></table> : <div className="note">No innings started in that kind of trouble yet.</div>}</Box></Fragment>)}
           {per(b.each?.consistency, b.consistency, (cs, sfx) => <Box title={`Consistency${sfx}`} note={NP.consistencyNote(cs.bar)}><Sub cols={2}>{([[`${cs.bar}+ scores`, `${f0(cs.past_bar_pct)}%`], ["Single figures", `${f0(cs.single_figures_pct)}%`],
@@ -354,7 +354,7 @@ export function PlayerView() {
             <tbody>{ms.rows.map((r) => <tr key={r.milestone}><td><Name p={r.milestone} px={19} /></td><td className="r"><span className="tn">{r.took}</span></td><td className="r"><span className="tn dimn">{r.fastest}</span></td><td><span className="tn dimn">{dayY(r.date)}</span></td></tr>)}</tbody></table>
             : <div className="note">No milestone reached here yet.</div>}{ms.rows.length > 0 && <div className="note">The rank is among everyone here who got there.</div>}</Box>)}
           <Box title="Badges" right="special feats" note={NP.storyBadgesNote()}>{st.badges.length ? <table className="c"><tbody>{st.badges.map((x, i) => (
-            <tr key={i}><td><Name p={`🏅 ${x.badge}`} px={19} /></td><td><span className="why">{x.detail}</span></td><td><Link to={`/matches/${x.id}${keep}`} className="why lk">{dayY(x.date)}</Link></td></tr>))}</tbody></table>
+            <tr key={i}><td><span className="bdg-n"><span>🏅</span><Name p={x.badge} px={19} /></span></td><td><span className="why">{x.detail}</span></td><td><Link to={`/matches/${x.id}${keep}`} className="why lk">{dayY(x.date)}</Link></td></tr>))}</tbody></table>
             : <div className="note">No badges yet: a T20 hundred, a five-for, a Test double hundred or ten in a match earns one.</div>}</Box>
           <Box title="Career firsts" right="every competition" note={NP.firstsNote()}>{st.firsts.length ? <Cut rows={st.firsts} part={[10, 7]}>{(firsts) => <table className="c"><tbody>{firsts.map((x, i) => (
             <tr key={i}><td className="nowrap"><span className="tn dimn">{dayY(x.date)}</span></td><td><span className="why" style={{ color: "var(--ink)" }}>{x.what}</span>{x.detail ? <div className="how">{x.detail}</div> : null}</td>
@@ -362,10 +362,10 @@ export function PlayerView() {
           {per(st.each?.fires, st.fires, (fi, sfx) => <Box title={`When ${d.player} fires${sfx}`} right={`their team's win % in ${sfx ? sfx.slice(3) : d.section}${d.season === "All seasons" ? "" : ` ${d.season}`}`} note={NP.firesNote()}>{fi.rows.length ? <table className="c"><thead><tr><th /><th className="r">Times</th><th className="r">Win % then</th><th className="r">Otherwise</th></tr></thead>
             <tbody>{fi.rows.map((r) => <tr key={r.label}><td><span className="why">{r.label}</span></td><td className="r"><span className="tn dimn">{r.times}</span></td><td className="r"><span className="tn">{r.when}</span></td><td className="r"><span className="tn dimn">{r.other}</span></td></tr>)}</tbody></table>
             : <div className="note">{fi.none}</div>}
-            {!sfx || sfx === ` · ${fmtOf(st.each!.fires![0]!.section)}` ? <><div className="k3" style={{ marginTop: 16 }}>Odd ones</div>{st.quirks.length ? st.quirks.map((x) => <div className="plain" key={x}><T>{x}</T></div>) : <div className="note">Nothing unusual yet.</div>}</> : null}</Box>)}
+            {!sfx || sfx === ` · ${fmtsOf(st.each!.fires![0]!.section)}` ? <><div className="k3" style={{ marginTop: 16 }}>Odd ones</div>{st.quirks.length ? st.quirks.map((x) => <div className="plain" key={x}><T>{x}</T></div>) : <div className="note">Nothing unusual yet.</div>}</> : null}</Box>)}
           {per(st.each?.compare, st.compare, (cm, sfx) => <CompareSeasons c={cm} section={sfx ? sfx.slice(3) : d.section} />,
             <CompareSeasons c={null} section={d.section} />)}
-          {(d.patterns ?? []).map((pt) => <Box key={pt.section} span={12} title={`How they respond${(d.patterns ?? []).length > 1 ? ` · ${fmtOf(pt.section)}` : ""}`}
+          {(d.patterns ?? []).map((pt) => <Box key={pt.section} span={12} title={`How they respond${(d.patterns ?? []).length > 1 ? ` · ${fmtsOf(pt.section)}` : ""}`}
             right="each situation against the rest" note={NP.patternsNote()}>
             {pt.bat && <><div className="glabel">Batting</div><Grid t={pt.bat} keep={keep} /></>}
             {pt.bowl && <><div className="glabel">Bowling</div><Grid t={pt.bowl} keep={keep} /></>}

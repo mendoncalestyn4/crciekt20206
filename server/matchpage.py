@@ -186,6 +186,17 @@ def _rain(r, washed: bool = False) -> str:
             "win chances of other games" + ("; not a ball was bowled, so nobody played in it." if washed else "; the players' runs and wickets count as normal."))
 
 
+def _usual_first(career, section: str) -> float | None:
+    """The usual total of a first innings in a competition (games cut by rain left out)."""
+    def make():
+        m = career.matches
+        ids = set(m.match_id[(m.section == section) & ~m.rain.fillna(False).astype(bool)])
+        first = begun_in(career)
+        first = first[(first.innings_no == 1) & first.match_id.isin(ids)]
+        return float(first.runs.mean()) if len(first) else None
+    return kept(career, ("usual first innings", section), make)
+
+
 def _win_chance(career, row, line, kind: str, inns=None, bat=None, bowl=None) -> dict | None:
     if len(line) <= 1:
         return None
@@ -206,7 +217,7 @@ def _win_chance(career, row, line, kind: str, inns=None, bat=None, bowl=None) ->
                         for p, v, at in zip(pts.itertuples(), CH.share(pts, multi), _at(line, inns, len(pts)))],
                 # the match in chapters (the owner's pick of 22 December: the tug of war and the chapters in one chart)
                 chapters=[SG.clean(c) for c in CH.chapters(pts, line, inns, PT.stands(career, [row.match_id]), bat, bowl, row, kind,
-                                                           sw["at"] if sw else "")] if inns is not None else [],
+                                                           sw["at"] if sw else "", _usual_first(career, row.section))] if inns is not None else [],
                 shows=shows,
                 is_=(f"{poss(t1)} chance of winning" + (" (a draw counting as half a win)" if multi else "") + " at the start of each "
                      "innings and after every wicket, by the runs, the wickets in hand and " + ("the overs left" if multi else "the target") + ", cut into the match's chapters."),

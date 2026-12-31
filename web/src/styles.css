@@ -72,6 +72,7 @@ svg text { text-rendering: geometricPrecision; }      /* (the words in a drawing
 .tl, .tr { font: 400 29px 'Bebas Neue'; letter-spacing: .12em; text-transform: uppercase; color: var(--dim); }
 .tl { display: flex; align-items: center; gap: 8px; }
 .tlw { display: flex; align-items: center; min-width: 0; }
+.tlw.run { display: block; } .tlw.run .tl { display: inline; }      /* (a title on two lines has its ⓘ after its last word, not far out at the right) */
 /* (the side note stays on one line, moving under the title when it doesn't fit beside it, and wraps only when it is
    wider than the whole tile: found on the owner's save, a long one ran past a half-width tile's edge) */
 .tr { text-align: right; max-width: 100%; }   /* (`space-between` puts it at the far end; on a line of its own it starts where the title does) */
@@ -273,6 +274,7 @@ img.lg, .lgslot, .lgx { margin-right: 6px; }
 
 /* ------------------------------------------------------------------ plain forms (settings, previews) */
 .field { display: flex; align-items: center; gap: 12px; margin-top: 10px; flex-wrap: wrap; }
+.field.cutline { margin-bottom: 12px; }
 .field label { font: 400 21px 'Bebas Neue'; letter-spacing: .1em; color: var(--dim); }
 select.pick { font: 500 17px Inter; background: var(--page); color: var(--ink); border: 1px solid var(--edge);
   border-radius: 10px; padding: 8px 12px; }
@@ -856,7 +858,9 @@ table.c th.sortable { cursor: pointer; user-select: none; } table.c th.sortable.
 
 /* a team's name with its badge in a table cell */
 .badged { display: inline-flex; align-items: center; gap: 10px; flex-wrap: wrap; } .badged > span { display: inline-flex; align-items: center; gap: 10px; white-space: nowrap; }
+table.rk0 :is(th, td):first-child { width: 1%; white-space: nowrap; }      /* (a rank stands beside its name, not a third of the page from it) */
 .badged.who { flex-wrap: nowrap; } .badged.who > span.why { white-space: normal; display: inline-grid; } .badged .evn > * { align-self: center; }
+table:not(.dct):not(.probs):not(.why):not(.fxedit) :is(th, td):not(:first-child) > :is(.badged, .lk > .badged) { justify-content: flex-start; }      /* (two sides on two lines: both logos in one line, not each line centred on its own; 31 December) */
 table .badged { font-size: 15.4px; }      /* (as big as the words in the columns beside it: .why) */
 /* a name that takes the room of the widest one of its column (kit/even.tsx): the badges before and after it stand in straight lines */
 .evn, .badged > span.evn { display: inline-grid; row-gap: 0; justify-items: start; text-align: left; }      /* (no gap: the line under the name is only its width) */
@@ -1318,7 +1322,7 @@ button.xl-o:hover, .xl-r.on .xl-o { background: var(--led); border-color: var(--
 .chs > .ch > details { margin-top: auto; padding-top: 6px; }
 .ch-h { display: grid; grid-template-columns: minmax(0, 1fr) max-content minmax(0, 1fr); align-items: center; gap: 8px; }
 .ch-k { display: grid; justify-items: center; color: var(--dim); } .ch-k b { font: 400 19px 'Bebas Neue'; letter-spacing: .1em; } .ch-k i { font: 700 34px/1 'Space Grotesk'; font-style: normal; }
-.ch-h small { display: block; color: var(--dim); line-height: 1.4; } .ch-h .r { text-align: right; }
+.ch-n { min-height: 40px; } .ch-h small { display: block; color: var(--dim); line-height: 1.4; } .ch-h .r { text-align: right; }
 .ch-n { display: flex; align-items: center; gap: 10px; margin: 6px 0 2px; min-width: 0; } .r > .ch-n { justify-content: flex-end; }
 .io { display: inline-flex; align-items: baseline; gap: 8px; border: 1.5px solid var(--dim); border-radius: 999px; padding: 3px 12px; font: 600 max(var(--fmin), 13px) Inter; color: var(--ink); white-space: nowrap; }
 .io.in { border-color: transparent; } .io b { text-transform: uppercase; letter-spacing: .06em; }

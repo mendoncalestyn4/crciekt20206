@@ -15,7 +15,7 @@ export const COLUMN_WORDS: Record<string, string> = {
   "50+": "scores of 50 or more", "100+": "scores of 100 or more",
   "W–L": "won–lost", "Won–drawn–lost": "won–drawn–lost", "Pts/game": "points per game", "RR for": "runs scored per over",
   "RR against": "runs conceded per over", "v average": "against the average here (+ better)", "Runs v average": "runs against the average here",
-  "Wkts/inns": "wickets per innings", "Avg v them": "average against them", "Avg overall": "average against everyone",
+  "Wkts/inns": "wickets per innings", "Avg before": "their average here before those five", "Wkts/inns before": "wickets per innings here before those five", "Avg v them": "average against them", "Avg overall": "average against everyone",
   "SR v them": "strike rate against them", "SR overall": "strike rate against everyone", "Econ v them": "economy against them",
   "Econ overall": "economy against everyone", "Inns v them": "innings against them", "Innings v them": "innings against them",
   "Dot %": "dot balls as a share of balls bowled (printed on T20 and Hundred cards)", "PCT %": "percentage of points won (the World Test Championship's measure)",

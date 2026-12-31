@@ -2,7 +2,7 @@
 // for each page (as Teams has). Every number comes from the server (server/leaderspage.py); the page only shows it.
 import { useQuery } from "@tanstack/react-query";
 import { useState, type ReactNode } from "react";
-import { dayY, fmtOf, plural, thou } from "../format";
+import { dayY, fmtsOf, plural, thou } from "../format";
 import { useNavigate, useParams, useSearchParams } from "react-router";
 import { get, type HallPage, type Race, type RankingsPage, type RecordsPage, type StatByStat, remember } from "../api";
 import { Cut, Drop, Explain, Logo, MatchLink, Missing, PName, Pick, three, Tile, useCut } from "../kit/base";
@@ -453,7 +453,7 @@ export function HallOfFame() {
         {d.none ? <Tile span={12}><Missing why={d.none} /></Tile> : null}
         {ind && <>
           {plaques.map((p) => (
-            <Tile key={p.player + (p.section ?? "")} span={4} title={p.player} right={p.section ? `${p.team} · ${fmtOf(p.section)}` : p.team} className={`plaque${p.mine ? " mine" : ""}`} note={NL.plaque(d, p)}>
+            <Tile key={p.player + (p.section ?? "")} span={4} title={p.player} right={p.section ? `${p.team} · ${fmtsOf(p.section)}` : p.team} className={`plaque${p.mine ? " mine" : ""}`} note={NL.plaque(d, p)}>
               <div className="plain"><b>Inducted {p.date}</b> · <MatchLink id={p.id} className="lk" style={{ whiteSpace: "nowrap" }}>the match</MatchLink></div>
               <div className="plain">{p.route}{p.also ? ` · also ${p.also}` : ""}</div>
               <div className="note">{p.figures}</div>
@@ -497,7 +497,7 @@ function RaceRow({ r, several }: { r: Race; several: boolean }) {
     <div style={{ marginBottom: 12 }}>
       <div className="plain"><b>{r.close ? "🏁 " : ""}Race to {r.landmark.toLocaleString("en-GB")} {unit}</b>{several ? ` · ${r.section}` : ""}</div>
       <table className="c"><tbody>{r.runners.map((x) => (
-        <tr key={x.player} className={x.player === r.leader ? "me" : undefined}><td><span className="cell"><Logo team={x.team} size={ROW} room={r.runners.map((y) => y.team)} /><PName p={x.player} px={18} /></span></td>
+        <tr key={x.player} className={x.mine ? "me" : undefined}><td><span className="cell"><Logo team={x.team} size={ROW} room={r.runners.map((y) => y.team)} /><PName p={x.player} px={18} />{x.player === r.leader && <span className="how">there first</span>}</span></td>
           <td className="r"><span className="tn">{x.total.toLocaleString("en-GB")}</span></td>
           <td><span className="how">needs {x.need.toLocaleString("en-GB")}{x.games != null ? `: about ${x.games} more match${x.games === 1 ? "" : "es"} at their pace${x.when ? `, ${x.when}` : ""}` : ": no recent " + unit}</span></td></tr>))}</tbody></table>
     </div>

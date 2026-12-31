@@ -8,7 +8,7 @@ import { PName } from "./base";
 import { Board, Flip, useInks } from "./boards";
 import { useWidth } from "./charts";
 import { floor, ts } from "./look";
-import { useFonts, wide } from "./measure";
+import { clearSpot, numWide, useFonts, wide } from "./measure";
 import { Disc } from "./teamlook";
 import { poss } from "../notes/common";
 
@@ -19,12 +19,15 @@ const plus = (v: number) => { const n = rnd(Math.abs(v)); return n ? `${v > 0 ? 
 // ------------------------------------------------------------------ 38C · bat or bowl? format by format
 export function TossRows({ t }: { t: TossT }) {
   const ink = useInks(), pc = (v: number | null) => (v == null ? "–" : `${rnd(v)}%`);
-  const Way = ({ w, left, best }: { w: TossT["rows"][number]["first"]; left?: boolean; best: boolean }) => { const v = w.pct ?? 0, inside = v > 68, at = w.every != null && w.every > v - 1 && w.every < v + 26 ? w.every : v; return (      // (past the mark, when the mark would run through the number)
-    <div className={`to-w${left ? " left" : ""}${best ? " best" : ""}`}><div className="to-t"><i style={{ width: `${v}%` }} />{w.every != null && <u style={{ [left ? "right" : "left"]: `${w.every}%` }} title={`Every side there: ${pc(w.every)}`} />}
-      <b className={`nm${inside ? " in" : ""}`} style={{ [left ? "right" : "left"]: inside ? `calc(${v}% - 70px)` : `calc(${at}% + 9px)` }}>{pc(w.pct)}</b></div><small>{w.decided ? `won ${w.won} of ${w.decided}` : "none yet"}</small></div>); };
   // the middle is as wide as its longest name ("Mushtaq Ali" ran under the bars), in smaller letters where the box is narrow
-  const [box, w] = useWidth(), px = w && w < 560 ? 24 : 32, name = (x: string) => (x.length > 12 ? fmtOf(x) : x);
-  const mid = Math.min(Math.round((w || 700) * 0.42), Math.max(128, ...t.rows.map((r) => Math.ceil(wide(name(r.section).toUpperCase(), px, 400, "Bebas Neue") * 1.02) + 16)));
+  const [box, w] = useWidth(), boxW = w || 700, px = w && w < 560 ? 24 : 32, name = (x: string) => (x.length > 12 ? fmtOf(x) : x);
+  const mid = Math.min(Math.round(boxW * 0.42), Math.max(128, ...t.rows.map((r) => Math.ceil(wide(name(r.section).toUpperCase(), px, 400, "Bebas Neue") * 1.02) + 16)));
+  const Way = ({ w, left, best }: { w: TossT["rows"][number]["first"]; left?: boolean; best: boolean }) => {
+    // (in the bar's end, or after it; past the mark, or before it, when the mark would run through the number)
+    const v = w.pct ?? 0, long = Math.max(80, (boxW - mid) / 2 - 12), own = (v / 100) * long, u = w.every == null ? -99 : (w.every / 100) * long, need = numWide(pc(w.pct), 24) + 2, end = own - need - 9;
+    const spot = clearSpot([...(v > 68 ? [end, u - need - 8] : [own + 9, u + 9, ...(end > 6 ? [end] : [])])], need, [u], long), inside = spot + need < own; return (
+    <div className={`to-w${left ? " left" : ""}${best ? " best" : ""}`}><div className="to-t"><i style={{ width: `${v}%` }} />{w.every != null && <u style={{ [left ? "right" : "left"]: `${w.every}%` }} title={`Every side there: ${pc(w.every)}`} />}
+      <b className={`nm${inside ? " in" : ""}`} style={{ [left ? "right" : "left"]: spot }}>{pc(w.pct)}</b></div><small>{w.decided ? `won ${w.won} of ${w.decided}` : "none yet"}</small></div>); };
   return (
     <div ref={box} data-chart className="to" style={{ ...ink, "--mid": `${mid}px`, "--mpx": `${px}px` } as CSSProperties}><div className="to-h"><b>Batting first</b><b>Batting second</b></div>
       {t.rows.map((r) => (<div className="to-r" key={r.section}><Way w={r.first} left best={r.call === "first"} />

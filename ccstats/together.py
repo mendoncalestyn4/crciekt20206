@@ -93,35 +93,47 @@ def form_guide(career, ids, last: int = 5, min_innings: int = 6) -> tuple[pd.Dat
     return WF.only(career, secs, "bat", bat), WF.only(career, secs, "bowl", bowl)
 
 
+def _before(d: pd.DataFrame, last: int) -> pd.Series:
+    """Which rows (oldest first) come before each player's last `last`."""
+    return d.groupby("player").cumcount(ascending=False) >= last
+
+
+def _own(d: pd.DataFrame, was: pd.Series, k: list[str], what: str | None) -> pd.Series:
+    """For every row, its player's sum of `what` (None: how many) over the rows of `was` in the same competition; no number with none."""
+    y = pd.Series(1.0, d.index) if what is None else d[what].astype(float)
+    return y.where(was, 0.0).groupby([d[c] for c in k]).transform("sum").where(was.groupby([d[c] for c in k]).transform("any"))
+
+
 def _form_guide(career, ids, last: int, least: int) -> tuple[pd.DataFrame, pd.DataFrame]:
     k = ["player", "section"]
     inn = PL.innings(career, ids)
-    g = inn.groupby(k)
-    # (each innings with what the player usually makes, and how often they're out, in that competition)
-    n = g.runs.transform("size")
-    inn = inn.assign(own=g.runs.transform("sum") / n, outs=g.out.transform("sum").clip(lower=1) / n)
+    # (each innings with what the player usually made, and how often they were out, in that competition before their last five anywhere: the arrow goes by the same)
+    was = _before(inn, last)
+    n = _own(inn, was, k, None)
+    inn = inn.assign(own=_own(inn, was, k, "runs") / n, outs=_own(inn, was, k, "out").clip(lower=1) / n)
     rows = []
     for p, runs, out, own, outs, sec, team, date in each(inn[inn.player.isin(_batters(inn))], "player", "runs", "out", "own", "outs", "section", "team", "date"):
         if len(runs) < least:
             continue
         r, o = runs[-last:], out[-last:]
-        recent, usual = average(r.sum(), o.sum()), own[-last:].sum() / outs[-last:].sum()
+        recent, usual = average(r.sum(), o.sum()), np.nansum(own[-last:]) / (np.nansum(outs[-last:]) or np.nan)
         rows.append(dict(player=p, team=team[-1], innings=len(runs),
                          last=", ".join(f"{x}{'' if q else '*'} {brief(s)}" for x, q, s in zip(r.tolist(), o.tolist(), sec[-last:])),
                          recent_avg=recent, career_avg=usual, recent_runs=int(r.sum()), trend=recent - usual, last_date=pd.Timestamp(date[-1])))
     bat = pd.DataFrame(rows, columns=["player", "team", "innings", "last", "recent_avg", "career_avg", "recent_runs", "trend", "last_date"])
     sp = _spells(career, ids)
-    g = sp.groupby(k)
-    n = g.runs.transform("size")
-    sp = sp.assign(own=g.wickets.transform("sum") / n, given=g.runs.transform("sum") / n, sent=g.balls.transform("sum") / n)
+    was = _before(sp, last)
+    n = _own(sp, was, k, None)
+    sp = sp.assign(own=_own(sp, was, k, "wickets") / n, given=_own(sp, was, k, "runs") / n, sent=_own(sp, was, k, "balls") / n)
     rows = []
     for p, wkts, runs, balls, own, given, sent, sec, team, date in each(sp, "player", "wickets", "runs", "balls", "own", "given", "sent", "section", "team", "date"):
         if len(wkts) < least:
             continue
-        w, x, b, usual = wkts[-last:], runs[-last:], balls[-last:], own[-last:].mean()
+        w, x, b, there = wkts[-last:], runs[-last:], balls[-last:], np.isfinite(own[-last:])
+        usual = own[-last:][there].mean() if there.any() else np.nan
         rows.append(dict(player=p, team=team[-1], innings=len(wkts), last=", ".join(f"{i}/{j} {brief(s)}" for i, j, s in zip(w.tolist(), x.tolist(), sec[-last:])),
                          recent_wpi=w.mean(), career_wpi=usual, recent_econ=x.sum() / b.sum() * 6,
-                         career_econ=given[-last:].sum() / sent[-last:].sum() * 6, trend=w.mean() - usual, last_date=pd.Timestamp(date[-1])))
+                         career_econ=np.nansum(given[-last:]) / (np.nansum(sent[-last:]) or np.nan) * 6, trend=w.mean() - usual, last_date=pd.Timestamp(date[-1])))
     bowl = pd.DataFrame(rows, columns=["player", "team", "innings", "last", "recent_wpi", "career_wpi", "recent_econ", "career_econ", "trend", "last_date"])
     from .form import table as going
     by = lambda d, side: d.assign(z=d.player.map(going(career, ids, side, d.player, last)).astype(float)).sort_values(["z", "player"], ascending=[False, True], na_position="last").reset_index(drop=True)   # noqa: E731

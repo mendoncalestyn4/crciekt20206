@@ -4,7 +4,7 @@
 // nightmares (29A); in Insights the bowler's plan (23D), every situation (28G) and the wheel of opponents (29D). Every number
 // comes from the server (server/playerlook.py); this only draws it.
 import type { AgainstT, Batting, ConvertT, MatchUp, PlaceYear, PlanT, SeasonRow, SituationsT, WalkInT, WaysOutT } from "../api";
-import { ab, f1, fmtOf, fx, plural, rnd, sgn } from "../format";
+import { ab, f1, fmtOf, fmtsOf, fx, plural, rnd, sgn } from "../format";
 import { useTheme } from "../theme";
 import { Logo, Luck, MatchLink, PName } from "./base";
 import { Board, Flip, Gap, useInks } from "./boards";
@@ -196,11 +196,11 @@ export function WalkIn({ w, team }: { w: WalkInT; team: string }) {
     <div className="bd-u">{usual == null ? "too few others" : `others ${f1(usual)}`}</div>{avg != null && usual != null && <Gap v={avg - usual} least={Math.max(0.5, least ?? 0)} n={n} />}<hr /></>);
   return (
     <div data-chart>
-      <div className={`bds ${boards || !opens ? "four" : "one"}`}>
+      <div className={`bds ${!boards && opens ? "one" : opens ? "four five" : "four"}`}>
         {opens && <Board className="wk" foot={<span>nothing on the board</span>}><div className="wk-h"><Logo team={team} size={40} on="dark" fallback /><span><small>opens at</small><b className="nm">0/0</b></span><em className="wk-m">Opening</em></div>
           <Figures avg={op.average} usual={op.usual} least={op.least} n={op.n} /><dl><dt>innings</dt><dd>{op.n}</dd><dt>runs</dt><dd>{th(op.runs)}</dd></dl></Board>}
         {(boards || !opens) && w.boards.map((b, i) => (b == null ? <Board key={i} className="wk none" foot={w.boards.some((x) => x?.means.length) ? <span>{"\u00a0"}</span> : undefined}><div className="wk-h"><em className={mood(NAMES[i]!)}>{NAMES[i]}</em></div><div className="bd-none">never yet</div></Board>
-          : <Board key={b.name} className="wk" foot={b.means.map((m) => <span key={m.section}>{b.means.length > 1 ? `${fmtOf(m.section)} ` : ""}{m.words}</span>)}>
+          : <Board key={b.name} className="wk" foot={b.means.map((m) => <span key={m.section}>{b.means.length > 1 ? `${fmtsOf(m.section)} ` : ""}{m.words}</span>)}>
             <div className="wk-h"><Logo team={team} size={40} on="dark" fallback /><span><small>comes in at</small><b className="nm">{b.at}</b></span><em className={mood(b.name)}>{b.name}</em></div>
             <Figures avg={b.average} usual={b.usual} least={b.least} n={b.n} />
             <dl><dt>innings</dt><dd>{b.n}</dd><dt>{w.stars}</dt><dd>{b.stars}</dd><dt>best</dt><dd className="gold"><MatchLink id={b.best.id} className="lk" title={`v ${b.best.opp} (open the match)`}>{b.best.score} from {b.best.at}</MatchLink></dd></dl></Board>))}

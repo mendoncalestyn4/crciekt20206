@@ -645,10 +645,14 @@ def _arc(career, ticked, mine, team="") -> dict:
             chart["none"] = (f"Not enough players with {ARC.LEAST}+ innings in two seasons in a row yet "
                              f"({ARC.MIN_PLAYERS} needed for each step).")
         else:
-            # (from steps enough players took: "+12.5 by the 13th season" was three of them, 30 December)
+            # (from steps enough players took, and the line goes no further than they do: "+12.5 by the 13th season" was three players, 30 and 31 December)
+            enough = min(10, max(p["players"] for ln in lines for p in ln["points"][1:]))
+            for ln in lines:
+                far = next((i for i, p in enumerate(ln["points"]) if i and p["players"] < enough), len(ln["points"]))
+                ln["points"] = ln["points"][:far]
+            lines[:] = [ln for ln in lines if len(ln["points"]) > 1]
             steps = [(ln["name"], p) for ln in lines for p in ln["points"][1:]]
-            enough = min(10, max(p["players"] for _, p in steps))
-            big = max((x for x in steps if x[1]["players"] >= enough), key=lambda x: abs(x[1]["v"]))
+            big = max(steps, key=lambda x: abs(x[1]["v"]))
             chart.update(**SG.lines(
                 f"How {title.lower()} usually changes over a career in {where}: the average change from each season to the "
                 f"next, added up from the 1st season ({unit}).",

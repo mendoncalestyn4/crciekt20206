@@ -44,7 +44,7 @@ def plays_like(career, section: str, seasons: list, player: str, disc: str = "Ba
     when the player hasn't enough here to judge (3 dismissals, or 3 wickets)."""
     cols = [c for c, _ in FEATURES[disc]]
     t = _pool(career, section, seasons, disc)
-    out_cols = ["player", "teams", "alike"] + cols
+    out_cols = ["player", "teams", "alike", "apart"] + cols
     if player not in set(t.player) or len(t) < 2:
         return pd.DataFrame(columns=out_cols)
     x = t[cols].astype(float)
@@ -53,7 +53,7 @@ def plays_like(career, section: str, seasons: list, player: str, disc: str = "Ba
     z = z.fillna(0.0)
     me = z[t.player == player].iloc[0]
     d = np.sqrt(((z - me) ** 2).mean(axis=1))
-    t = t.assign(alike=100 * np.exp(-(d ** 2) / 2))
+    t = t.assign(alike=100 * np.exp(-(d ** 2) / 2), apart=np.asarray(d) > 1e-9)          # (100% is every figure the same, never just very close)
     t = t[t.player != player].sort_values(["alike", "player"], ascending=[False, True]).head(n)
     return t[out_cols].reset_index(drop=True)
 

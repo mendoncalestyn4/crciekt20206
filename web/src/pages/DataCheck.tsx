@@ -6,11 +6,14 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router";
 import { get, post } from "../api";
-import { Missing, Pick, Tile } from "../kit/base";
+import { Cut, Missing, Pick, Tile } from "../kit/base";
 import { Md } from "../kit/teams";
 import { useReady } from "../ready";
 import { Head, useShell } from "../shell/Shell";
 import { plural } from "../format";
+
+/** A long list starts short here as everywhere (198 names at once, 31 December). */
+const FEW = { wide: [30, 20] as [number, number], part: [30, 20] as [number, number] };
 
 type Tot = { name: string; matches: number; runs: number; wickets: number; innings: number };
 type Preview = { before: Tot[]; after: Tot[]; together?: boolean };
@@ -125,44 +128,44 @@ function Shared({ b, run, busy }: { b: Body; run: Run; busy: boolean }) {
     {b.none && <div className="saidok">{b.none}</div>}
     {(b.auto ?? []).length > 0 && <>
       <div className="plain" style={{ marginTop: 10 }}><b>Kept apart by themselves ({(b.auto ?? []).length})</b></div>
-      <table className="c dct"><thead><tr><th>Name</th><th>Stays with</th><th>Kept apart as</th><th /></tr></thead>
-        <tbody>{(b.auto ?? []).map((r) => [
+      <Cut rows={b.auto ?? []} {...FEW}>{(some) => <table className="c dct"><thead><tr><th>Name</th><th>Stays with</th><th>Kept apart as</th><th /></tr></thead>
+        <tbody>{some.map((r) => [
           <tr key={r.player}><td><b>{r.player}</b></td><td>{r.keep}</td>
             <td>{r.others.map((o) => <div key={o.team}>{o.new_name} <small>· {o.games} game{o.games !== 1 ? "s" : ""} · {o.where}</small></div>)}</td>
             <td className="r"><button className="btn quiet sm" disabled={busy} onClick={() => setOpen(open === "u" + r.player ? "" : "u" + r.player)}>Count as one player</button></td></tr>,
           open === "u" + r.player ? <tr key={r.player + "-pv"}><td colSpan={4}><PreviewBox body={{ action: "undo_auto_split", player: r.player }} label="Yes, one player" run={run} busy={busy} onCancel={() => setOpen("")} /></td></tr> : null,
-        ])}</tbody></table></>}
+        ])}</tbody></table>}</Cut></>}
     {(b.alike ?? []).length > 0 && <>
       <div className="plain" style={{ marginTop: 12 }}><b>Two of one side with the same name ({(b.alike ?? []).length})</b></div>
       {b.alike_explain && <div className="note"><Md s={b.alike_explain} /></div>}
-      <table className="c dct"><thead><tr><th>Team</th><th>The two of them</th><th className="r">Both played</th><th className="r">Only one of them</th><th /></tr></thead>
-        <tbody>{(b.alike ?? []).map((r) => { const k = "a" + r.team + r.player; return [
+      <Cut rows={b.alike ?? []} {...FEW}>{(some) => <table className="c dct"><thead><tr><th>Team</th><th>The two of them</th><th className="r">Both played</th><th className="r">Only one of them</th><th /></tr></thead>
+        <tbody>{some.map((r) => { const k = "a" + r.team + r.player; return [
           <tr key={k}><td><b>{r.team}</b></td>
             <td>{[r.first, r.second].map((n, i) => <div key={n}>{n} <small>· {r.does[i]}</small></div>)}</td>
             <td className="r">{r.both}</td>
             <td className="r">{[r.first_alone, r.second_alone].map((n, i) => <div key={i}>{n}{i === 0 && r.unsure > 0 ? <small> · {r.unsure} not sure</small> : null}</div>)}</td>
             <td className="r">{r.second_alone > 0 && <button className="btn quiet sm" disabled={busy} onClick={() => setOpen(open === k ? "" : k)}>Give them all to the first</button>}</td></tr>,
           open === k ? <tr key={k + "-pv"}><td colSpan={5}><PreviewBox body={{ action: "first_always", team: r.team, player: r.player }} label="Yes, all to the first" run={run} busy={busy} onCancel={() => setOpen("")} /></td></tr> : null,
-        ]; })}</tbody></table></>}
+        ]; })}</tbody></table>}</Cut></>}
     {(b.kept_together ?? []).length > 0 && <div className="note">Kept as one player by your choice: {(b.kept_together ?? []).join(", ")} (undo under Your changes).</div>}
     {(b.still ?? []).length > 0 && <><div className="plain" style={{ marginTop: 12 }}><b>Still shared ({(b.still ?? []).length})</b></div>
       {(b.still ?? []).length > 1 && <div className="field"><button className="btn sm" disabled={busy} onClick={() => run({ action: "split_shared", all: true })}>Keep all {(b.still ?? []).length} apart</button></div>}
-      {(b.still ?? []).map((r) => (
+      <Cut rows={b.still ?? []} {...FEW}>{(some) => some.map((r) => (
         <div key={r.player} className="fxitem">
           <div className="hist"><span><b>{r.player}</b> played for {r.played}, in {r.where}<small> · After: {r.player} at {r.keep}, and {r.separate.map((x) => `${r.player} (${x})`).join(", ")}</small></span>
             <button className="btn quiet sm" disabled={busy} onClick={() => setOpen(open === "s" + r.player ? "" : "s" + r.player)}>Keep apart</button></div>
           {open === "s" + r.player && <PreviewBox body={{ action: "split_shared", player: r.player }} label="Yes, keep them apart" run={run} busy={busy} onCancel={() => setOpen("")} />}
-        </div>))}</>}
+        </div>))}</Cut></>}
     {(b.countries ?? []).length > 0 && <><div className="plain" style={{ marginTop: 12 }}><b>Teams of two countries · may be two players ({(b.countries ?? []).length})</b></div>
       {b.countries_explain && <div className="note"><Md s={b.countries_explain} /></div>}
-      {(b.countries ?? []).map((r) => (
+      <Cut rows={b.countries ?? []} {...FEW}>{(some) => some.map((r) => (
         <div key={r.player} className="fxitem">
           <div className="hist"><span><b>{r.player}</b>{r.same_day ? " · two players" : ""}: {r.why}<small> · If kept apart: {r.after.join(", ")}</small></span>
             <span style={{ whiteSpace: "nowrap" }}>
               <button className="btn quiet sm" disabled={busy} onClick={() => setOpen(open === "c" + r.player ? "" : "c" + r.player)}>Keep apart</button>{" "}
               <button className="btn quiet sm" disabled={busy} onClick={() => run({ action: "one_player", player: r.player })}>One player</button></span></div>
           {open === "c" + r.player && <PreviewBox body={{ action: "split_country", player: r.player }} label="Yes, keep them apart" run={run} busy={busy} onCancel={() => setOpen("")} />}
-        </div>))}</>}
+        </div>))}</Cut></>}
     <div className="editbox"><div className="plain"><b>Separate any other name yourself</b></div>
       <div className="note" style={{ marginTop: 2 }}>For a name the site didn't spot: pick the player, the team where it's really someone else, and the name to show for them.</div>
       <SplitPicker players={players} p={p} setP={(v) => { setP(v); setT(""); setName(""); }} t={t} setT={(v) => { setT(v); setName(`${p} (${v})`); }} name={name} setName={setName} />
@@ -196,22 +199,22 @@ function Joins({ b, run, busy }: { b: Body; run: Run; busy: boolean }) {
     {b.none && <div className="saidok">{b.none}</div>}
     {(b.joined ?? []).length > 0 && <>
       <div className="plain" style={{ marginTop: 10 }}><b>Joined by themselves, sure to be one player ({(b.joined ?? []).length})</b></div>
-      {(b.joined ?? []).map((r) => (
+      <Cut rows={b.joined ?? []} {...FEW}>{(some) => some.map((r) => (
         <div key={r.other + r.keep} className="fxitem">
           <div className="hist"><div><div><b>{r.other}</b> ({plural(r.other_matches, "game")}) now counts as <b>{r.keep}</b> ({plural(r.keep_matches, "game")}) · {r.team}</div>
             <div className="note" style={{ marginTop: 2 }}>Why: {r.why}, never in the same match, one name straight after the other</div></div>
             <button className="btn quiet sm" disabled={busy} onClick={() => setOpen(open === "j" + r.other ? "" : "j" + r.other)}>Undo: two players</button></div>
           {open === "j" + r.other && <PreviewBox body={{ action: "keep_apart", other: r.other, keep: r.keep }} label="Yes, keep them apart" run={run} busy={busy} onCancel={() => setOpen("")} />}
-        </div>))}
+        </div>))}</Cut>
     </>}
     {(b.pairs ?? []).length > 0 && <div className="plain" style={{ marginTop: 10 }}><b>May be one player: your choice ({(b.pairs ?? []).length})</b></div>}
-    {(b.pairs ?? []).map((r) => (
+    <Cut rows={b.pairs ?? []} {...FEW}>{(some) => some.map((r) => (
       <div key={r.other + r.keep} className="fxitem">
         <div className="hist"><div><div><b>{r.other}</b> ({plural(r.other_matches, "game")}) and <b>{r.keep}</b> ({plural(r.keep_matches, "game")}) · {r.teams}</div>
           <div className="note" style={{ marginTop: 2 }}>Why: {r.why} · After: all {plural(r.other_matches + r.keep_matches, "game")} count for {r.keep}</div></div>
           <button className="btn quiet sm" disabled={busy} onClick={() => setOpen(open === r.other ? "" : r.other)}>Same player</button></div>
         {open === r.other && <PreviewBox body={{ action: "join", name: r.other, keep: r.keep }} label="Yes, the same player" run={run} busy={busy} onCancel={() => setOpen("")} />}
-      </div>))}
+      </div>))}</Cut>
     <div className="editbox"><div className="plain"><b>Join any two names yourself</b></div>
       <div className="drops">
         <NameFind label="This name…" players={players} value={a} set={setA} />
@@ -238,13 +241,13 @@ function Left({ b, run, busy }: { b: Body; run: Run; busy: boolean }) {
   const shown = find.trim() ? ms.filter((x) => x.label.toLowerCase().includes(find.trim().toLowerCase())).slice(0, 30) : [];
   return <>
     {b.none && <div className="saidok">{b.none}</div>}
-    {(b.left ?? []).map((r) => (
+    <Cut rows={b.left ?? []} {...FEW}>{(some) => some.map((r) => (
       <div key={r.match_id} className="hist"><span><b>{r.text}</b> · {r.result}<small> · {r.reason}</small></span>
-        <button className="btn quiet sm" disabled={busy} onClick={() => run({ action: "count_it", match_id: r.match_id })}>Count it</button></div>))}
+        <button className="btn quiet sm" disabled={busy} onClick={() => run({ action: "count_it", match_id: r.match_id })}>Count it</button></div>))}</Cut>
     {b.conflict_warn && <div className="saidbad">{b.conflict_warn}</div>}
-    {(b.conflicts ?? []).map((r) => (
+    <Cut rows={b.conflicts ?? []} {...FEW}>{(some) => some.map((r) => (
       <div key={r.match_id} className="hist"><span>{r.text}</span>
-        <button className="btn quiet sm" disabled={busy} onClick={() => run({ action: "leave_out", match_id: r.match_id })}>Leave out</button></div>))}
+        <button className="btn quiet sm" disabled={busy} onClick={() => run({ action: "leave_out", match_id: r.match_id })}>Leave out</button></div>))}</Cut>
     <div className="editbox"><div className="plain"><b>Leave out any other match</b></div>
       <div className="field"><input className="typed wide" value={pick ? ms.find((x) => x.v === pick)?.label ?? "" : find} placeholder="Type to search"
         onChange={(e) => { setPick(""); setFind(e.target.value); }} />

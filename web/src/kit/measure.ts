@@ -34,6 +34,10 @@ export function wide(words: string, px: number, weight = 600, face = "Inter"): n
 export const nameWide = (whole: string, px: number) => { const t = nameOf(whole); return wide(t.toUpperCase(), px, 400, "Bebas Neue") + (t.length * 0.045 + (t.split(" ").length - 1) * 0.08) * px; };
 /** The room the longest of these names needs at `px`; `most` at the widest. */
 export const nameRoom = (names: string[], px: number, most: number) => Math.min(most, Math.ceil(Math.max(0, ...names.map((t) => nameWide(t, px)))) + 5);
+/** Where a figure goes beside its bar so that no mark runs through it: the first of `spots` (left edges, px) where it, `need` px wide, crosses none of `marks` and ends
+ *  before `end`; the last of them when none does (31 December: the usual's dashed line stood through 71%, 22%, 11 and 12). */
+export const clearSpot = (spots: number[], need: number, marks: number[], end: number): number =>
+  spots.find((s) => s >= 0 && s + need <= end && marks.every((m) => m < s - 3 || m > s + need + 3)) ?? spots[spots.length - 1]!;
 export const numWide = (words: string, px: number) => wide(words, px, 700, NUMF);
 
 /** A name on as many lines as it takes to stand in `most` pixels, broken between its words, never inside one ("Durban's Super Gia / nts" until 25 December). */

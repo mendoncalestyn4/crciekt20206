@@ -409,5 +409,5 @@ def _progress(career, team, only=None) -> dict:
     rows.sort(key=lambda r: (-int(str(r["season"])[:4]), r["name"]))
     if not rows:
         return dict(none="No competitions running" + ("" if team == ALL else f" with {team}") + (f" in {SG.listed(list(only))}" if only else "") + ".", rows=[])
-    return dict(none="", rows=rows, note="'About' uses the number of matches in the last full season of the same "
-                                         "competition; a first season shows matches so far.")
+    about = any(" of about " in str(r["played"]) for r in rows)          # (only while there is one on the page, 31 December)
+    return dict(none="", rows=rows, note="'About' uses the number of matches in the last full season of the same competition; a first season shows matches so far." if about else "")

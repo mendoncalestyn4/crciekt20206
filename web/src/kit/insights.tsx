@@ -63,7 +63,7 @@ export function ArcLines({ c }: { c: ArcChart }) {
       grid: { left: 52, right: 24, top: 40, bottom: 40 },
       xAxis: { type: "category", data: labels, name: "Season of their career here", nameLocation: "middle", nameGap: 28, ...L.AX,
         nameTextStyle: { color: t.dim, fontFamily: "Inter", fontSize: ts(11) } },
-      yAxis: { type: "value", boundaryGap: ["18%", "18%"], ...L.AX },
+      yAxis: { type: "value", boundaryGap: ["18%", "18%"], ...L.AX, axisLabel: { ...(L.AX as { axisLabel?: object }).axisLabel, showMinLabel: false } },      // (the lowest one stood on the first season's name)
       tooltip: { ...L.TT, trigger: "item", formatter: (p: { seriesIndex: number; dataIndex: number }) => {
         const ln = c.lines[p.seriesIndex], x = ln?.points[p.dataIndex];
         return x && ln ? `<b>${ln.name}</b><br/>${x.label}: ${x.text}<br/>${x.n === 1 ? plural(x.players, "player") : `${x.players} players' change from the season before`}` : ""; } },

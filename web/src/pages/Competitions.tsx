@@ -69,7 +69,7 @@ export function Competitions() {
             <button key={x} className={x === d.tab ? "on" : ""} onClick={() => set({ tab: i ? x : "" })}>{x}</button>))}</div>}
         </Tile>
         {d.hosts && <HostsTile key={`${d.hosts.competition}|${d.hosts.year}|${d.hosts.hosts.join("|")}`} h={d.hosts} />}
-        {d.tab === "Tournament" && !d.none && (d.tournament ? <TourTiles t={d.tournament} keep={keep} word="tournament" />
+        {d.tab === "Tournament" && !d.none && (d.tournament ? <TourTiles t={d.tournament} keep={keep} word={d.tournament.word ?? "tournament"} />
           : <Tile span={12}><Missing why="The tournament couldn't be worked out." /></Tile>)}
         {d.none ? <Tile span={12}><Missing why={d.none} /></Tile> : d.tab === "Tournament" ? null : <>
           {m.league ? <Tile span={12} title="League table"><Missing why={m.league} /></Tile> : d.league && <Tile span={12} title={d.league.title}>
@@ -201,7 +201,7 @@ function TourTiles({ t, keep, word }: { t: Tour; keep: string; word: string }) {
   };
   return <>
     {one("awards", `The best of the ${word}`)}
-    {word === "tournament" && one("teams", "Every team ranked")}
+    {word !== "series" && one("teams", "Every team ranked")}
     {one("batting", "Who's batting best")}
     {one("bowling", "Who's bowling best")}
     {one("openers", "The best openers", 6)}

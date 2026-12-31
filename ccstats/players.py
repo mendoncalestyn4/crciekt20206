@@ -377,8 +377,8 @@ def player_of_series(career, ids) -> pd.DataFrame:
 
 
 def form_guide(career, ids, last: int = 5, min_innings: int = 6) -> tuple[pd.DataFrame, pd.DataFrame]:
-    """(batters: last `last` scores, their average v the player's own average;
-    bowlers: last `last` figures, wickets per innings v their own), hottest first by how far from their own usual that is (`z`, form.py)."""
+    """(batters: last `last` scores, their average v the player's own before them (`career_avg`);
+    bowlers: last `last` figures, wickets per innings v their own before), hottest first by how far from their own usual that is (`z`, form.py)."""
     from .form import table as going
     inn = innings(career, ids)
     rows = []
@@ -386,7 +386,8 @@ def form_guide(career, ids, last: int = 5, min_innings: int = 6) -> tuple[pd.Dat
         if len(runs) < min_innings or np.median(place) > 7:  # batters only: a tail-ender's low scores are no news
             continue
         r, o = runs[-last:], out[-last:]
-        avg, recent = average(runs.sum(), out.sum()), average(r.sum(), o.sum())
+        # (the innings before those five, as the arrow goes by: "1.8 against 1.8" with a ▲ was a usual the five themselves were in, 31 December)
+        avg, recent = average(runs[:-last].sum(), out[:-last].sum()), average(r.sum(), o.sum())
         rows.append(dict(player=p, team=team[-1], innings=len(runs),
                          last=" ".join(f"{x}{'' if q else '*'}" for x, q in zip(r.tolist(), o.tolist())),
                          recent_avg=recent, career_avg=avg, recent_runs=int(r.sum()),
@@ -400,11 +401,12 @@ def form_guide(career, ids, last: int = 5, min_innings: int = 6) -> tuple[pd.Dat
         if len(wkts) < min_innings:
             continue
         w, x, b = wkts[-last:], runs[-last:], balls[-last:]
+        before = wkts[:-last].mean()
         rows.append(dict(player=p, team=team[-1], innings=len(wkts),
                          last=" ".join(f"{i}/{j}" for i, j in zip(w.tolist(), x.tolist())),
-                         recent_wpi=w.mean(), career_wpi=wkts.mean(),
-                         recent_econ=x.sum() / b.sum() * 6, career_econ=runs.sum() / balls.sum() * 6,
-                         trend=w.mean() - wkts.mean(), last_date=pd.Timestamp(date[-1])))
+                         recent_wpi=w.mean(), career_wpi=before,
+                         recent_econ=x.sum() / b.sum() * 6, career_econ=runs[:-last].sum() / max(balls[:-last].sum(), 1) * 6,
+                         trend=w.mean() - before, last_date=pd.Timestamp(date[-1])))
     bowl = pd.DataFrame(rows, columns=["player", "team", "innings", "last", "recent_wpi", "career_wpi", "recent_econ",
                                        "career_econ", "trend", "last_date"])
     bowl["z"] = bowl.player.map(going(career, ids, "bowl", bowl.player, last)).astype(float)
@@ -951,7 +953,7 @@ def bowling_plan(career, ids, team: str, min_balls: int = 30) -> pd.DataFrame:
         if np.isfinite(sr) and sr <= sr0 * 0.9:
             tags.append("Strikes often")
         rows.append(dict(player=p, innings=len(g), balls=int(g.balls.sum()), runs=int(g.runs.sum()), wickets=wk, top=int(top),
-                         middle=int(mid), tail=int(tail), economy=econ, strike_rate=sr, tags=" · ".join(tags)))
+                         middle=int(mid), tail=int(tail), economy=econ, strike_rate=sr, tags=" · ".join(tags) if len(g) >= 5 else "Too early to say"))          # (as everywhere: nothing is said of anybody from under five)
     d = pd.DataFrame(rows, columns=["player", "innings", "balls", "runs", "wickets", "top", "middle", "tail", "economy",
                                     "strike_rate", "tags"])
     d = d.sort_values("wickets", ascending=False, kind="stable").reset_index(drop=True)

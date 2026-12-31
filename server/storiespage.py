@@ -105,14 +105,14 @@ def _form(career, ids, hi, ticked) -> dict:
         out["bat_none"] = "Batters need 6+ innings."
     else:
         x = fb.head(30)
-        out["bat"] = table(["Player", "Team", "Last 5", "Avg last 5", "Avg here", ""],
+        out["bat"] = table(["Player", "Team", "Last 5", "Avg last 5", "Avg before", ""],
                            [[r.player, r.team, r.last, fmt(r.recent_avg, 1), fmt(r.career_avg, 1), FM.arrow(r.z)]
                             for r in x.itertuples()], num=[3, 4], hi=hi(x.team))
     if fw.empty:
         out["bowl_none"] = "Bowlers need 6+ innings."
     else:
         x = fw.head(30)
-        out["bowl"] = table(["Player", "Team", "Last 5", "Wkts/inns last 5", "Wkts/inns", "Econ last 5", ""],
+        out["bowl"] = table(["Player", "Team", "Last 5", "Wkts/inns last 5", "Wkts/inns before", "Econ last 5", ""],
                             [[r.player, r.team, r.last, fmt(r.recent_wpi, 1), fmt(r.career_wpi, 1), fmt(r.recent_econ, 2),
                               FM.arrow(r.z)] for r in x.itertuples()], num=[3, 4, 5], hi=hi(x.team))
     out["note"] = ("▲ hot: their last five are in the best tenth of what their own innings give · ▼ cold: in the worst tenth · ▬ about their usual, "

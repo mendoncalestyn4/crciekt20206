@@ -222,12 +222,12 @@ def _schedule(career, team, tracked, mine_rows, sched, notes, scheduled_any, ctx
         out["preview_any"] = _preview_any(career, team, mine_rows, ctx)
         return out
     if not scheduled_any:
-        out["info"] = (f"Nothing scheduled for {team} yet, so these are the matches they've played this year, added "
+        out["info"] = (f"Nothing scheduled for {team} yet, so these are the matches of their latest season, added "
                        "from the scorecards. Add what's coming on the **Add matches** tab to see it here too.")
     sm = FX.summary(tracked, team)
     rec, nx = sm["record"], sm["next"]
     out["kpis"] = [["Played", f"{sm['played']} of {sm['total']}"],
-                   ["Won–lost", f"{rec['W']}–{rec['L']}" + (f" ({rec['D']} D)" if rec["D"] else "")],
+                   ["Won–lost", f"{rec['W']}–{rec['D']}–{rec['L']}" if rec["D"] else f"{rec['W']}–{rec['L']}"],
                    ["To come", f"{sm['to_come']}"],
                    ["Next", f"v {nx['opponent']}" if nx is not None and nx["opponent"] else
                     (_stage(nx) or nx["series"].replace(FX.AUTO, "").split(" · ")[0]) if nx is not None else "–"]]
@@ -513,7 +513,7 @@ def _series(career, team, tracked, notes, saved_fc, goals, asked="") -> dict:
         rep = FX.series_report(career, s, team)
         if not rep:
             continue
-        x = dict(series=s["series"], title=f"{s['series']} · {s['won']}–{s['lost']}" + (f" ({s['drawn']} D)" if s["drawn"] else ""),
+        x = dict(series=s["series"], title=f"{s['series']} · " + (f"{s['won']}–{s['drawn']}–{s['lost']}" if s["drawn"] else f"{s['won']}–{s['lost']}"),
                  result=rep["result"], span=f"{on_day(rep['first'], '%b')} to {on_day(rep['last'])}")
         f = fc_by.get(s["series"])
         if f:

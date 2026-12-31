@@ -2,7 +2,7 @@
 // scoreboards (9C) and the series on TV (10E).
 import { useMemo, type ReactNode } from "react";
 import type { MyTeam, Result, Series } from "../api";
-import { ab, day, dayY, fmtOf, FORMAT, ord, plural } from "../format";
+import { ab, day, dayY, fmtOf, fmtsOf, FORMAT, ord, plural } from "../format";
 import { useTheme } from "../theme";
 import { Logo, MatchLink, Num, PName } from "./base";
 import { useWidth } from "./charts";
@@ -42,7 +42,7 @@ function Battery({ f }: { f: NonNullable<MyTeam["forms"]>[number] }) {
   const cells = last.map((r, i) => ({ r, i })).sort((a, b) => PLACE[a.r.outcome] - PLACE[b.r.outcome] || a.i - b.i).map((x) => x.r);
   const now = tr?.now ?? null, state = !tr || now == null || !tr.word ? "" : tr.word === "up" ? "Charging" : tr.word === "down" ? "Draining" : "Holding";
   const top = f.form.best != null ? f.form.pct[f.form.best] : null;
-  const name = FORMAT[f.section] ? f.section : fmtOf(f.section);
+  const name = fmtsOf(f.section);
   return (
     <>
       <div className="batt-n"><span className="pn" style={{ fontSize: Math.max(27, Math.min(50, Math.floor((50 * 168) / Math.max(1, wide(name.toUpperCase(), 50, 400, "Bebas Neue") * 1.05)))) }}>{name}</span>

@@ -172,6 +172,7 @@ function History({ d, run, busy, all }: { d: Page; run: Run; busy: boolean; all?
 // ------------------------------------------------------------------ Schedule
 function ScheduleTab({ d, b, keep, run, busy, go }: { d: Page; b: Schedule; keep: string; run: Run; busy: boolean; go: (tab: string) => void }) {
   const team = d.team;
+  const coming = (b.rows ?? []).some((x) => x.chance || x.last || (x.form && x.form.length > 0) || x.rivalry);      // (two columns with nothing in them, once it's all played: 31 December)
   const badges = (b.rows ?? []).map((x) => x.badge).filter((x): x is string => Boolean(x));   // every badge in the table
   const results = widest((b.rows ?? []).map((x) => x.result ?? ""));
   const opps = (b.rows ?? []).map((x) => x.opponent ?? ""), away = opps.some(Boolean);      // (only a tournament's matches say who they're against: a series says it in its name)
@@ -207,7 +208,7 @@ function ScheduleTab({ d, b, keep, run, busy, go }: { d: Page; b: Schedule; keep
     {b.missing_warn && <Tile span={12}><div className="saidbad">{b.missing_warn}</div></Tile>}
     {b.rows && <Tile span={12} title="Every fixture" right={<span style={{ fontSize: "0.72em", letterSpacing: ".06em" }}>✅ played · ⏭ next · ⏳ to come · ⚠️ no scorecard found · 🆕 auto-added</span>} note={<><p>Every match in your schedule in order. Your chance: the chance of winning each game to come (green easy: you win 60%+ of the games that end in a result; grey even; red hard: 40% or less), from the team ratings (form, head to head and venue as far as they've helped before). Their form: their last results, with 👻 for a bogey team and 😊 for a favourite opponent; the last meeting shows by the first game against them.</p>{b.caption ? <p>{b.caption}</p> : null}</>}>
       <div className="tablewrap"><table className="c fxt"><thead><tr><th /><th className="lead">Series</th><th>Match</th>{away && <th>Opponent</th>}<th>When</th>
-        <th>Your chance</th><th>Their form</th><th>Result</th></tr></thead>
+        {coming && <><th>Your chance</th><th>Their form</th></>}<th>Result</th></tr></thead>
         <tbody>{b.rows.map((r, i) => (
           <tr key={i} className={r.status === "next" ? "hi" : ""}>
             <td>{r.icon}{r.auto && <span title="auto-added: not in your schedule, so added from the scorecards"> 🆕</span>}</td>
@@ -216,10 +217,10 @@ function ScheduleTab({ d, b, keep, run, busy, go }: { d: Page; b: Schedule; keep
             <td className="lead"><span className="row2" style={{ gap: 6 }}><Logo team={r.badge || ""} size={ROW} room={badges} /><span><T>{r.series}</T>
               {r.venue_note && <span title={r.venue_note} style={{ whiteSpace: "nowrap" }}> 📍 {r.venue_real}</span>}</span></span></td>
             <td>{r.no}</td>{away && <td><WordIn v={r.opponent} all={opps} /></td>}<td className="nw"><WordIn v={r.when} all={whens} /></td>
-            <td className="nw">{r.chance && <span className={`lv ${r.chance.level}`} title={`win ${r.chance.win}%${r.chance.draw ? `, draw ${r.chance.draw}%` : ""}, lose ${r.chance.lose}%`}>
+            {coming && <><td className="nw">{r.chance && <span className={`lv ${r.chance.level}`} title={`win ${r.chance.win}%${r.chance.draw ? `, draw ${r.chance.draw}%` : ""}, lose ${r.chance.lose}%`}>
               {r.chance.icon} {r.chance.win}% · {r.chance.level}</span>}</td>
             <td>{r.form && r.form.length > 0 && <Lamps seq={r.form} />}{r.rivalry && <span title={r.rivalry.tip}> {r.rivalry.icon}</span>}
-              {r.last && <LastLine l={r.last} />}</td>
+              {r.last && <LastLine l={r.last} />}</td></>}
             <td><Even w={results}>{r.id ? <MatchLink id={r.id}>{r.result}</MatchLink> : <span>{r.result}</span>}</Even></td>
           </tr>))}</tbody></table></div>
       {b.caption && <div className="note">{b.caption}</div>}

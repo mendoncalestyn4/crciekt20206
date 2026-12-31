@@ -130,7 +130,7 @@ export function Grid({ t, keep = "", short }: { t: GridT; keep?: string; short?:
   // a long list (every series of every format: 950 rows) starts with its first rows, the rest one click away
   const [shown, rest] = useCut(useMemo(() => t.rows.map((_, i) => i), [t]), short);      // (each row's place in the list: its light, link and mark go with it)
   return (<>
-    <Halves rows={shown} head={<tr>{t.cols.map((c, i) => holds[i] && <th key={i} className={num.has(i) ? "r" : ""}>{c}</th>)}{t.luck?.some(Boolean) && <th className="lkc">Real or luck?</th>}</tr>}
+    <Halves className={`c${holds[0] && t.cols[0] === "" && t.rows.every((r) => /^\d*$/.test(String(r[0] ?? ""))) ? " rk0" : ""}`} rows={shown} head={<tr>{t.cols.map((c, i) => holds[i] && <th key={i} className={num.has(i) ? "r" : ""}>{c}</th>)}{t.luck?.some(Boolean) && <th className="lkc">Real or luck?</th>}</tr>}
       row={(i) => (
         <tr key={i} className={t.hi[i] ? "me" : t.dim?.[i] ? "dimrow" : ""} data-parts={t.parts?.[i] ? JSON.stringify(t.parts[i]) : undefined}>{t.rows[i]!.map((v, j) => {
           if (!holds[j]) return null;
