@@ -439,7 +439,8 @@ def form_is_real(career, ids, last: int = 8, min_innings: int = 12, players=None
         if got is None:
             continue
         z = got["z"]
-        verdict = ("Real: hot" if z >= 2 else "Real: cold" if z <= -2 else "Maybe" if abs(z) >= 1 else "Probably luck")
+        shown = round(z, 1)              # (the words go by the figure as it's shown: "−2.0" stood beside "Maybe", with "2 or more = real" underneath, 31 December)
+        verdict = ("Real: hot" if shown >= 2 else "Real: cold" if shown <= -2 else "Maybe" if abs(shown) >= 1 else "Probably luck")
         rows.append(dict(player=p, team=team[-1], recent=got["recent"], before=got["due"], innings=got["innings"], z=z, verdict=verdict))
     d = pd.DataFrame(rows, columns=cols)
     return d.reindex(d.z.abs().sort_values(ascending=False, kind="stable").index).reset_index(drop=True)
@@ -904,27 +905,66 @@ def _settled_spots(d: pd.DataFrame) -> pd.DataFrame:
     return d[long_ | ~has_long]
 
 
+def _share_out(worth: np.ndarray) -> list[int]:
+    """For each row its column, no column twice, so that what they're worth adds up to most (the Hungarian method; at least as many columns as rows)."""
+    n, m = worth.shape
+    u, v, row_of = np.zeros(n + 1), np.zeros(m + 1), np.zeros(m + 1, dtype=int)
+    for i in range(1, n + 1):
+        row_of[0], j0 = i, 0
+        least, before, seen = np.full(m + 1, np.inf), np.zeros(m + 1, dtype=int), np.zeros(m + 1, dtype=bool)
+        while row_of[j0]:
+            seen[j0] = True
+            i0 = row_of[j0]
+            cost = np.append(np.inf, -worth[i0 - 1] - u[i0] - v[1:])
+            closer = ~seen & (cost < least)
+            least[closer], before[closer] = cost[closer], j0
+            j1 = int(np.argmin(np.where(seen, np.inf, least)))
+            step = least[j1]
+            u[row_of[seen]] += step
+            v[seen] -= step
+            least[~seen] -= step
+            j0 = j1
+        while j0:
+            row_of[j0] = row_of[before[j0]]
+            j0 = int(before[j0])
+    out = [0] * n
+    for j in range(1, m + 1):
+        if row_of[j]:
+            out[row_of[j] - 1] = j - 1
+    return out
+
+
 def suggested_order(order: pd.DataFrame, recent_players: list[str] | None = None) -> pd.DataFrame:
-    """Fill the batting slots from the order table: each group takes the players
-    who beat the average there by most, most innings there breaking ties."""
-    if order.empty:
-        return pd.DataFrame(columns=["slot", "player", "group", "vs_avg", "innings"])
+    """The seven who make most between them against the average at the places they'd bat: every way of filling the seven places is weighed, and the one that adds up
+    to most is taken (among equals: more innings there). Until 31 December each place took the best one left for it, from the top down: a batter 13 runs above the
+    average at 4 and 5 went in at 3 for one more there, and the side was ten runs an innings the poorer."""
+    cols = ["slot", "player", "group", "vs_avg", "innings"]
     slots = [("1", "Openers (1–2)"), ("2", "Openers (1–2)"), ("3", "No. 3"), ("4", "4 and 5"), ("5", "4 and 5"),
              ("6", "6 and 7"), ("7", "6 and 7")]
+    if order.empty:
+        return pd.DataFrame(columns=cols)
     pool = order if not recent_players else order[order.player.isin(recent_players)]
-    pool = _settled_spots(pool[pool.innings >= 2]).sort_values(["vs_avg", "innings"], ascending=False)
-    used: set[str] = set()
-    rows = []
-    for slot, grp in slots:
-        c = pool[(pool.group == grp) & ~pool.player.isin(used)]
-        if c.empty:  # nobody has batted there: the best remaining batter anywhere in the top 7
-            c = pool[~pool.player.isin(used) & pool.group.isin(list(GROUPS)[:4])]
-        if c.empty:
-            continue
-        r = c.iloc[0]
-        used.add(r.player)
-        rows.append(dict(slot=slot, player=r.player, group=r.group, vs_avg=r.vs_avg, innings=int(r.innings)))
-    return pd.DataFrame(rows, columns=["slot", "player", "group", "vs_avg", "innings"])
+    pool = _settled_spots(pool[pool.innings >= 2])
+    pool = pool[pool.group.isin(list(GROUPS)[:4]) & pool.vs_avg.notna()].sort_values(["vs_avg", "innings", "player"], ascending=[False, False, True], kind="stable")
+    if pool.empty:
+        return pd.DataFrame(columns=cols)
+    there = {(r.player, r.group): r for r in pool.itertuples()}
+    who = sorted(set(pool.player))
+    # (a place filled by somebody who bats there comes before any runs; the last columns are an empty place)
+    worth = np.array([[10_000 + there[p, g].vs_avg + 1e-7 * there[p, g].innings if (p, g) in there else 0.0 for p in who] + [0.0] * len(slots) for _, g in slots])
+    rows = [there.get((who[j], g)) if j < len(who) else None for j, (_, g) in zip(_share_out(worth), slots)]
+    for i, j in ((0, 1), (3, 4), (5, 6)):          # (two at one spot: the better of the two first)
+        rows[i], rows[j] = sorted((rows[i], rows[j]), key=lambda r: (r is None, r and (-r.vs_avg, -r.innings, r.player)))
+    used, out = {r.player for r in rows if r is not None}, []
+    for (slot, _), r in zip(slots, rows):
+        if r is None:        # nobody (left) has batted there: the best remaining batter anywhere in the top 7
+            rest = pool[~pool.player.isin(used)]
+            if rest.empty:
+                continue
+            r = next(rest.itertuples())
+            used.add(r.player)
+        out.append(dict(slot=slot, player=r.player, group=r.group, vs_avg=r.vs_avg, innings=int(r.innings)))
+    return pd.DataFrame(out, columns=cols)
 
 
 def bowling_plan(career, ids, team: str, min_balls: int = 30) -> pd.DataFrame:

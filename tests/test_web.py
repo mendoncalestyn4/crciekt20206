@@ -913,7 +913,7 @@ def test_the_player_page_tabs_each_show_their_own_kind(browser, site):
         assert any(t.startswith("Bowling · every competition") for t in titles) and not any(t.startswith("Batting ·") for t in titles)
         pg.locator(".itabs button", has_text="Batting").first.click()
         # (the page is already "ready" from before the click: wait for the Batting tab itself, as a slow machine needs)
-        pg.wait_for_function("[...document.querySelectorAll('.t .tl')].some(e => e.textContent.startsWith('Batting · every competition'))",
+        pg.wait_for_function("[...document.querySelectorAll('.t .tl')].some(e => /^Batting\\s· every competition/.test(e.textContent))",
                              timeout=30000)
         pg.wait_for_selector("body[data-ready='1']")
         titles = pg.evaluate("[...document.querySelectorAll('.t .tl')].map(e => e.textContent)")
@@ -1256,10 +1256,15 @@ def test_the_layout_rules_catch_real_faults(browser):
                 <table style="width: 700px"><tbody><tr><td><span class="evn" style="display: inline-grid"><b>G Clarke</b> &amp; <b>N Charles</b></span></td></tr>
                 <tr><td><span class="evn" style="display: inline-grid"><span><b>Y Jaiswal</b> &amp; <b>S Gill</b></span></span></td></tr></tbody></table>
                 <div style="display: grid; grid-template-columns: 1fr 1fr 1fr; align-items: center"><p class="bx" style="border: 1px solid; padding: 20px">in trouble</p><p class="bx" style="border: 1px solid; padding: 20px">level</p>
-                    <p class="bx" style="border: 1px solid; padding: 17px 20px">on top</p></div></div></div>""")
+                    <p class="bx" style="border: 1px solid; padding: 17px 20px">on top</p></div>
+                <div class="tt" style="width: 400px"><span class="tlw run"><span class="tl">Two lines <br>for nothing</span></span></div>
+                <div class="tt" style="width: 400px"><span class="tlw run"><span class="tl">All well</span> <span class="nb">i</span></span></div>
+                <div class="tt" style="width: 200px"><span class="tlw run"><span class="tl">Left behind</span><br><br><span class="nb">i</span></span></div>
+                <p style="width: 50px">On 8 Nov 2027 they won</p><p style="width: 50px">In 2027\u2060–\u206028 they won</p></div></div>""")
         got = pg.evaluate(f"(\n{LAYOUT}\n)()")
         kinds = [x.split(":")[0] for x in got]
-        assert set(kinds) == {"big", "even", "foot", "head", "lap", "odd", "over", "room", "row", "small", "split", "stack", "touch"}, got
+        assert set(kinds) == {"big", "even", "foot", "head", "lap", "odd", "over", "room", "row", "small", "split", "stack", "title", "touch", "come"}, got
+        assert kinds.count("title") == 2 and any("Left behind: its ⓘ alone" in x for x in got) and kinds.count("come") == 1 and any("8 Nov 2027" in x for x in got), got
         assert kinds.count("even") == kinds.count("over") == 1 and kinds.count("stack") == 1 and any(x.startswith("stack: Too wide: G Clarke") for x in got), got
         assert kinds.count("foot") == 1 and any(x.startswith("foot: Short one") for x in got) and kinds.count("big") == 2 and kinds.count("odd") == 1, got
         assert not any("Fine here" in x for x in got) and any("Stuck and To this" in x for x in got if x.startswith("touch")), got

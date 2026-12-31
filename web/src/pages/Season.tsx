@@ -44,7 +44,7 @@ export function Season() {
       <div className="grid">
         <Tile span={12} title="Pick a team">
           <div className="plain">A whole season (April to March) on one calendar: every result, and your fixtures still to come; every
-            bilateral series and how it stands, and how far each competition has got this season.</div>
+            bilateral series and how it stands, and how far each competition has got.</div>
           <div className="drops"><Pick label="Team" value={d.team} options={d.teams} set={(v) => set({ team: v })} />
             {d.options && d.options.length > 1 && <Drop label="Competition" all={d.options} on={d.ticked ?? []} set={(v) => set({ section: v.join("|") })} keepOne />}</div>
         </Tile>

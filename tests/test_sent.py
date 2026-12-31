@@ -34,7 +34,7 @@ RIGHT = {
         "add_folder": dict(name="x", folder="/nowhere"), "rename": dict(name="My career", new="My career"), "remove": dict(name="x", sure=True), "teams": dict(teams=["England"]), "teams_never": {},
         "backup_now": {}, "restore": dict(file="x"), "logos_folder": dict(folder=""), "reset": dict(sure="no")},
     "/api/datacheck": {a: dict(player="J Root", team="England", new_name="x", name="J Root", keep="x", other="y", match_id="x", all=False, kind="split", key={"player": "x", "team": "y"}, preview=True) for a in
-                       ("undo_auto_split", "resplit", "split_shared", "split_country", "one_player", "split", "join", "keep_apart", "count_it", "leave_out", "undo")},
+                       ("undo_auto_split", "resplit", "first_always", "split_shared", "split_country", "one_player", "split", "join", "keep_apart", "count_it", "leave_out", "undo")},
     "/api/hosts": {"": dict(competition="World Cup", year=2031, hosts=["India"])},
     "/api/notes": {"": dict(match="x", text="y")},
     "/api/remember": {"": dict(kind="season", value="2030")},

@@ -190,6 +190,9 @@ def _bowling(career, ids, team, section, picked) -> dict:
                      f"The usual here: economy {bp.attrs['economy']:.2f}, strike rate {bp.attrs['strike_rate']:.1f}. Top-order "
                      "hunters for the new ball; tail cleaners to finish an innings off; the cheap ones for the overs you need "
                      "to control.") + (GREYED if any(t["dim"]) else "")
+        # (a card that says only "b Sharma" when two of the side have that name: the wicket is in their figures, not where it came from)
+        if any(int(r.wickets) > int(r.top) + int(r.middle) + int(r.tail) for r in rows):
+            t["note"] += " Two of a side with one surname: the scorecard doesn't always say whose the wicket was, so the three columns can add up to fewer than Wkts."
         return t
     part("plan", plan)
     return out

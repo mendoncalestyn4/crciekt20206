@@ -19,7 +19,7 @@ type P = PreviewPage;
 
 /** A tile's title with the team's badge in front (only teams that have one). */
 export function Titled({ team, text }: { team: string; text: string }) {
-  return <span className="row2" style={{ gap: 10 }}><Logo team={team} size={CARD} />{text}</span>;
+  return <span className="titled"><Logo team={team} size={CARD} />{text}</span>;
 }
 export const WHERE = ["Home", "Away", "Neutral"];
 

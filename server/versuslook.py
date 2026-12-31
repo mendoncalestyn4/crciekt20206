@@ -139,8 +139,10 @@ def added(career, a: str, b: str, groups: dict, sections: list[str], where: str)
             total[k, t] = float(x[k].sum())
             x = x[x[did] & x.player.isin(can[who])].sort_values([k, "player"], ascending=[False, True], kind="stable")
             out["panels"].append(dict(team=t, kind=k, name=name, total=total[k, t], rows=[dict(player=p, value=float(v)) for p, v in zip(x.player, x[k])]))
-    every = [dict(player=r.player, team=t, bat=float(r.bat) if r.batted else None, ball=float(r.ball) if r.bowled else None, both=float(r.both)) for t in (a, b) for r in d[t].itertuples()]
-    every.sort(key=lambda r: (-r["both"], r["player"]))
+    # (the sum is the one of the two figures beside it as they're read: "−22, −567, −590" until 31 December)
+    every = [dict(player=r.player, team=t, bat=float(r.bat) if r.batted else None, ball=float(r.ball) if r.bowled else None,
+                  both=float(round(r.bat) + round(r.ball)) if r.batted and r.bowled else float(r.both)) for t in (a, b) for r in d[t].itertuples()]
+    every.sort(key=lambda r: (-r["both"], -((r["bat"] or 0) + (r["ball"] or 0)), r["player"]))
     out["together"] = every
     if not every:
         return out

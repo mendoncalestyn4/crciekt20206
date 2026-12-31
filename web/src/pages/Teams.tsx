@@ -1,7 +1,7 @@
 // Teams (stage 2): one team's record in one competition and season, overall, home or away, with every part of the
 // old site's Teams page in its seven tabs. The pickers sit at the top; the search opens a team at /teams/<name>.
 import { useQuery } from "@tanstack/react-query";
-import { useState, type ReactNode } from "react";
+import { Fragment, useState, type ReactNode } from "react";
 import { useNavigate, useParams, useSearchParams } from "react-router";
 import { get, type Era, type GridT, type LeagueDays, type NGrid, type Outcome, type TeamBody, type TeamPage, type ThenNow, remember } from "../api";
 import { Cut, Explain, FormatTicks, Lamps, Logo, Missing, Num, Pick, three, Tile, type Short } from "../kit/base";
@@ -15,7 +15,7 @@ import { TableByDay } from "../kit/leaguelook";
 import { Grid } from "../kit/teams";
 import { TossRows } from "../kit/versuslook";
 import { WhereMap } from "../kit/wheremap";
-import { NO_MATCHES, plural } from "../format";
+import { f0, NO_MATCHES, plural } from "../format";
 import { useReady } from "../ready";
 import { Head, useShell } from "../shell/Shell";
 import { T } from "../shell/names";
@@ -306,11 +306,11 @@ function EraTile({ e, section, team }: { e: Era; section: string; team: string }
     <Tile span={12} title={`${team}: ${e.name}`} right={`${section} · ${e.seasons.length} seasons near the top · ${plural(e.matches, "match")}${e.tied ? `, ${e.tied} tied` : ""}${e.no_result ? `, ${e.no_result} with no result` : ""}`} note={<p>An era: {e.seasons.length} seasons in a row near the top of {poss(section)} team ratings (Elo), named after its best players. The seasons with where they finished, the results, the peak rating and the key run-scorers and wicket-takers.</p>}>
       <div className="kpis">
         <div><span>{e.drawn ? "Won–drawn–lost" : "Won–lost"}</span><Num v={e.drawn ? `${e.won}–${e.drawn}–${e.lost}` : `${e.won}–${e.lost}`} px={40} /></div>
-        <div><span>Win %</span><Num v={e.win_pct == null ? "–" : `${Math.round(e.win_pct)}%`} px={40} /></div>
+        <div><span>Win %</span><Num v={e.win_pct == null ? "–" : `${f0(e.win_pct)}%`} px={40} /></div>
         <div><span>Peak rating ({e.peak_season})</span><Num v={String(e.peak)} px={40} /></div>
       </div>
-      <div className="plain" style={{ marginTop: 8 }}>{e.ranks.map((r, i) => <span key={r.season}>{i ? " · " : ""}{r.season}: <b>{ordinal(r.rank)}</b> of {r.teams}</span>)}</div>
-      {e.outside && <div className="how" style={{ marginTop: 4 }}>Win % in this era against {e.outside}.</div>}
+      <div className="plain" style={{ marginTop: 8 }}>{e.ranks.map((r, i) => <Fragment key={r.season}><span style={{ whiteSpace: "nowrap" }}>{r.season}: <b>{ordinal(r.rank)}</b> of {r.teams}{i < e.ranks.length - 1 ? " ·" : ""}</span>{" "}</Fragment>)}</div>
+      {e.outside && <div className="how" style={{ marginTop: 4 }}>{e.win_pct == null ? "Won " : `${f0(e.win_pct)}% won in this era, `}{e.outside}.</div>}
       <div className="plain" style={{ marginTop: 8 }}><b>Most runs:</b> {list(e.runs, "run")}</div>
       <div className="plain" style={{ marginTop: 4 }}><b>Most wickets:</b> {list(e.wickets, "wkt")}</div>
     </Tile>

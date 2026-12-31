@@ -279,12 +279,12 @@ def player(career, ticked: list[str], who: str, mine: list[str]) -> dict:
                                   "About the same as others from the same place.")
         best = max(ahead, key=lambda x: x[1]["average"] - x[1]["usual"], default=None)
         worst = min(ahead, key=lambda x: x[1]["average"] - x[1]["usual"], default=None)
-        spot = lambda x: f"{x[1]['name'].lower()} in {x[0]}, {counted(abs(between(x[1]['average'], x[1]['usual'], 1)), 'run')} {'more' if x[1]['average'] >= x[1]['usual'] else 'fewer'} than others"   # noqa: E731 - (the two as they're shown: 17 beside a board's "18 better")
+        spot = lambda x: f"{x[1]['name'].lower()} in {x[0]}: {counted(abs(between(x[1]['average'], x[1]['usual'], 1)), 'run')} {'more' if x[1]['average'] >= x[1]['usual'] else 'fewer'} than others"   # noqa: E731 - (the two as they're shown: 17 beside a board's "18 better")
         gone = [s for s in ticked if s not in {r["section"] for r in rows}]
         share += f" Nothing to show in {SG.listed(gone)}: no innings there yet, or they open." if gone else ""
-        out["situations"] = dict(rows=rows, tell=share + (f" Furthest ahead {spot(best)}." if up and n > 1 else ""), **SG.lines(
+        out["situations"] = dict(rows=rows, tell=share + (f" Furthest ahead when {spot(best)}." if up and n > 1 else ""), **SG.lines(
             f"{poss(who)} average in {where} coming in with the side in trouble (the worst quarter of the scores batters there walk in at), about level, and on top (the best quarter), beside others from the same place.",
-            spot(best) if best else "Not enough innings yet.", "Whether they're there when it matters, or make their runs when it's easy." + (f" Weakest {spot(worst)}." if worst and best is not worst and worst[1]["average"] < worst[1]["usual"] else ""), best_label="Furthest ahead"))
+            spot(best) if best else "Not enough innings yet.", "Whether they're there when it matters, or make their runs when it's easy." + (f" Weakest when {spot(worst)}." if worst and best is not worst and worst[1]["average"] < worst[1]["usual"] else ""), best_label="Furthest ahead"))
     ag = PLK.against(career, ticked, who, None if len(ticked) else ids)
     if sum(r["ratio"] is not None for r in ag["rows"]) >= 2:
         out["against"] = dict(ag, is_=f"Every side a slice: the further it reaches, the better {who} averages against it in {where}" + (" (each competition against their own usual there)" if len(ticked) > 1 else "") + f". The dashed ring is their average overall; a grey slice is fewer than {ag['few']} innings.")

@@ -157,8 +157,11 @@ def breakouts(bat: pd.DataFrame, bowl: pd.DataFrame, season: str, least: int, se
     if level:
         say += (" " if say else "") + f"{SG.listed(level)} {'was' if len(level) == 1 else 'were'} below it before {season} and {'is' if len(level) == 1 else 'are'} level with it now."
     if len(up) + len(still) + len(level) < len(cards):
-        rest = [x["player"] for x in cards if x["player"] not in [*up, *still, *level]]
-        say += (" " if say else "") + f"{SG.listed(rest)} {'was' if len(rest) == 1 else 'were'} good already, and {'has' if len(rest) == 1 else 'have'} gone further."
+        rest = [x for x in cards if x["player"] not in [*up, *still, *level]]
+        # ("good already" was said of 0% and +1%, 31 December)
+        for some, was in (([x["player"] for x in rest if x["before_v"] < (5 if several else 1)], "about the usual player before, and {} gone well past it"), ([x["player"] for x in rest if x["before_v"] >= (5 if several else 1)], "good already, and {} gone further")):
+            if some:
+                say += (" " if say else "") + f"{SG.listed(some)} {'was' if len(some) == 1 else 'were'} {was.format('has' if len(some) == 1 else 'have')}."
     if still:
         say += (" " if say else "") + f"{SG.listed(still)} {'is' if len(still) == 1 else 'are'} still below the usual, but nearer to it."
     top = max(cards, key=lambda x: x["value"])

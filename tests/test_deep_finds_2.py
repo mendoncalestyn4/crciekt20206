@@ -159,7 +159,7 @@ def test_a_side_is_new_in_a_table_only_when_it_is():
 # --------------------------------------------------------------------------- 67 · the words of a best XI
 def test_the_words_of_a_best_eleven():
     bat = dict(runs=43, avg=43.0, sr=120.0, inns=1, pos=4, outs=0)
-    assert SN._bat_why(SimpleNamespace(**bat), "t20") == "43 runs without being out, SR 120 in 1 inns (usually #4)"
+    assert SN._bat_why(SimpleNamespace(**bat), "t20") == "43 runs without being out, SR 120 in 1 inns (usually no. 4)"
     assert SN._bat_why(SimpleNamespace(**{**bat, "outs": 1}), "t20").startswith("43 runs at 43.0, SR 120")
     assert SN._bowl_why(SimpleNamespace(wkts=0, conceded=51, fivefor=0, bowl_avg=np.nan, bowl_sr=np.nan, econ=3.4), "multi") == "no wicket yet, 51 runs given away"
 

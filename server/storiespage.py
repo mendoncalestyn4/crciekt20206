@@ -464,7 +464,7 @@ def _bvb(career, ids, ticked, batter="", bowler="") -> dict:
         else:
             top = t_.head(12)
             these, batters = tuple(ids), [batter] if batter else list(top.name)
-            k = [R9.duel_mark(career, these, batter or r.name, bowler or r.name, whole, batters) for r in top.itertuples()]
+            k = [R9.duel_mark(career, these, batter or r.name, bowler or r.name, whole, batters, among=whole) for r in top.itertuples()]
             out["one"] = table([other.capitalize(), "Innings met", "Got out" if batter else "Got them out", "Usual", "Batter's runs in those innings"],
                                [[r.name, int(r.innings), int(r.dismissals), f"{x['expected']:.1f}", int(r.runs)] for r, x in zip(top.itertuples(), k)], num=[1, 2, 3, 4])
             out["one"]["luck"] = [dict(state=x["state"], tip=x["tip"]) for x in k]        # round 9: more than luck, or not
@@ -481,7 +481,7 @@ def _bvb(career, ids, ticked, batter="", bowler="") -> dict:
                            dict(k="Batter's runs in those innings", v=str(bv["runs"])),
                            dict(k="Average v this bowler", v=fmt(bv["runs_when_out"] / bv["dismissals"], 1) if bv["dismissals"] else "–",
                                 how=(f"{counted(bv['runs_when_out'], 'run')} ÷ {counted(bv['dismissals'], 'time')} out" if bv["dismissals"] else ""))]
-            k = R9.duel_mark(career, tuple(ids), batter, bowler, whole, [batter])
+            k = R9.duel_mark(career, tuple(ids), batter, bowler, whole, [batter], among=whole)
             # (by what is usual for two like these, and only when it's more than luck: until 25 December anybody out four times in ten had "bowler on top", with "could be luck" beside it)
             ahead = bv["dismissals"] - k["expected"]
             verdict = ("too early to say" if k["state"] == RL.EARLY else "even so far" if k["state"] != RL.REAL else "bowler on top" if ahead > 0 else "batter on top")

@@ -16,6 +16,8 @@
 //   lap   - two of the page's tiles lying over each other (the tiles are placed by web/src/bricks.ts)
 //   thin  - words squeezed into a column of six lines or more with under 13 letters on each (the wrapped poster's game of the season, 30 December: over the number beside it)
 //   even  - boxes of one kind side by side, one a little shorter than the next ("on top" 4px shorter than "in trouble" and "about level", 31 December)
+//   title - a tile's title on two lines though there's room for it on one, or its ⓘ alone on a line of its own or over the edge (31 December: nearly every title of a narrower tile)
+//   come  - a day, a season, a range, a score or a count broken over two lines ("8 Nov / 2027", "2027–/ 28", "7 of / 10"): web/src/whole/jsx-runtime.ts holds them together
 //   close - words right under a chart's key, less than 6px of air between them (Season by season, 30 December: 3px)
 () => {
   const out = [], zoom = parseFloat(getComputedStyle(document.documentElement).zoom || "1") || 1;
@@ -120,5 +122,29 @@
       if (a === b && getComputedStyle(k).borderTopWidth === getComputedStyle(kids[i - 1][2]).borderTopWidth && q.left >= p.right - 1 && Math.abs(p.top - q.top) < 14 * zoom && Math.min(p.height, q.height) / zoom > 40 && off > 1.5 && off < 24) { out.push(`even: ${title(k)}: "${k.textContent.trim().slice(0, 40)}" ${Math.round(off)}px ${q.height < p.height ? "shorter" : "taller"} than the one before it`); break; }
     }
   }
+  // a title has one line when there's room for one, and its ⓘ stands after its last word
+  for (const w of document.querySelectorAll(".tlw.run, .tlw:has(> .tl > .titled)")) {
+    const tl = w.querySelector(".tl"), nb = w.querySelector(".nb"), tt = w.parentElement; if (!tl || !tt || !shown(tl)) continue;
+    const at = [...tl.getClientRects()].filter((r) => r.width > 0), wide = tt.getBoundingClientRect(); if (!at.length) continue;
+    const said = (tl.textContent || "").trim().replace(/\s+/g, " ").slice(0, 50), last = at[at.length - 1];
+    if (new Set(at.map((r) => Math.round(r.top))).size > 1) {
+      const m = tl.cloneNode(true); m.style.cssText = "position: absolute; visibility: hidden; white-space: nowrap; display: inline-flex"; tt.appendChild(m); const full = m.getBoundingClientRect().width; m.remove();
+      if (full < wide.width - (nb ? 50 : 6) * zoom) out.push(`title: ${said}: on two lines, ${Math.round(full / zoom)}px in ${Math.round(wide.width / zoom)}px`);
+    }
+    if (nb && shown(nb)) { const b = nb.getBoundingClientRect();
+      if (b.top > last.bottom || b.bottom < last.top || b.left < last.left) out.push(`title: ${said}: its ⓘ alone on a line`); else if (b.right > wide.right + 1) out.push(`title: ${said}: its ⓘ over the edge`); }
+  }
+  // a day, a season, a range, a score or a count stays in one piece
+  const pieces = /\b\d{1,2}[ \u00a0](?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)\b(?:[ \u00a0]\d{4})?|\b\d{4}[–\u2060]+\d{2}\b|\b\d+[–\u2060]+\d+(?:[–\u2060]+\d+)?\b|\b\d+\u2060?\/\u2060?\d+\b|\b\d+[ \u00a0]of[ \u00a0]\d+\b/g;
+  const words = document.createTreeWalker(document.querySelector("main") || document.body, NodeFilter.SHOW_TEXT), come = new Set();
+  for (let n = words.nextNode(); n; n = words.nextNode()) {
+    const el = n.parentElement; if (!el || el.closest("svg, script, style, textarea, .savepic") || !/\d/.test(n.data) || !shown(el)) continue;
+    for (const m of n.data.matchAll(pieces)) {
+      const g = document.createRange(); g.setStart(n, m.index); g.setEnd(n, m.index + m[0].length);
+      const at = [...g.getClientRects()].filter((r) => r.width > 0.5);
+      if (at.length > 1 && Math.max(...at.map((r) => r.top)) - Math.min(...at.map((r) => r.top)) > at[0].height / 2) come.add(`come: ${title(el)}: "${m[0]}" over two lines`);
+    }
+  }
+  out.push(...come);
   return out;
 }

@@ -100,7 +100,7 @@ export function XiLab({ lab, team, section, asked, set, busy }: { lab: LabT; tea
           <Value job={r.job} bat={r.bat} bowl={r.bowl} small={Math.abs(r.without) < 0.05 ? "no change without them" : `${pts(-r.without)} points of chance without them`} />
           <button className="xl-x" onClick={() => put(xi.filter((x) => x !== r.player))} title={`Leave ${r.player} out`} aria-label={`Leave ${r.player} out`}>✕</button></div>))}
         {Array.from({ length: Math.max(0, 11 - lab.rows.length) }, (_, i) => <div className="xl-r none" key={i}><span className="xl-o">+</span><span className="xl-pn"><small>an empty place: bring somebody in from the right</small></span></div>)}</div>
-      <div className="legend" style={two}><span><i style={{ background: "var(--bat)" }} />runs added with the bat</span><span><i style={{ background: "var(--bowl)" }} />runs saved with the ball</span><span>a match, against a usual player there</span></div>
+      <div className="legend" style={two}><span><i style={{ background: "var(--bat)" }} />runs added with the bat</span><span><i style={{ background: "var(--bowl)" }} />runs saved with the ball</span><span>a match, against a usual player there; the points of chance count a bowler's batting too</span></div>
       <Explain {...three(lab)} />
     </Tile>
 

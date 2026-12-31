@@ -120,12 +120,13 @@ def picks(career, ids, team: str, opponent: str) -> tuple:
     return tuple(out)
 
 
-def duel_mark(career, ids, batter: str, bowler: str, whole=None, batters=None, there: str = "") -> dict:
+def duel_mark(career, ids, batter: str, bowler: str, whole=None, batters=None, there: str = "", among=None) -> dict:
     """Who gets whom out: how often it was against how often it would be expected (B3). `ids`: the matches counted;
     `whole`: the competition whose pairs say how much pairs really differ (these matches, when left out); `batters`: all the
-    batters asked about on the page (worked out together)."""
+    batters asked about on the page (worked out together); `among`: the matches that say how often each of the two takes or loses a wicket
+    (realluck.duels)."""
     like = RL.spread(career, whole) if whole is not None else None
-    d = RL.duel(RL.duels(career, ids, batters if like is not None else None, like), batter, bowler)
+    d = RL.duel(RL.duels(career, ids, batters if like is not None else None, like, among), batter, bowler)
     e, met = f"{d['expected']:.1f}", counted(d["met"], "meeting") + there          # (`there`: "in every format", where the page's own table counts only the ones ticked)
     out = mark(dict(d, n=d["met"]), f"More than luck: {bowler} has got {batter} out {often(d['times'])} in {met}, and {e} would be usual for the two of them.",
                f"Could be luck: {often(d['times'])} in {met}, and {e} would be usual for a bowler and a batter like these two.",

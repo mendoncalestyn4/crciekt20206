@@ -16,9 +16,10 @@ const RULES: [RegExp, string][] = [
   [/(\d)-(?=(?:wicket|run|match|ball|over|day|innings|Test)\b)/g, `$1${WJ}-${WJ}`], [/\b([Nn]ot|[Oo]ne|[Aa]ll|[Rr]un)-(?=(?:out|day|round))/g, `$1${WJ}-${WJ}`],
   [/ ([·&|]) (?=\S)/g, `${NB}$1 `],                                                              // the mark ends a line, never begins one
   [/(\d) (?=(?:runs?|wickets?|wkts?|balls?|overs?|pts|points?|inns|innings|matches|games?|months?|days?|years?)\b)/g, `$1${NB}`],
-  [/\b(\d+) of (?=\d)/g, `$1${NB}of${NB}`], [/\b(usual) (?=[\d+−])/g, `$1${NB}`], [/(\d\*?) (?=(?:Test|ODI|T20I)\b)/g, `$1${NB}`],            // 7 of 10, usual 8.57, 2/81 Test
+  [/\b(\d+) of (?=\d)/g, `$1${NB}of${NB}`], [/\b(usual|best) (?=[\d+−])/g, `$1${NB}`], [/(\d\*?) (?=(?:Test|ODI|T20I)\b)/g, `$1${NB}`],            // 7 of 10, usual 8.57, 2/81 Test
   [/ (?=\d{1,3}%?[.)]?$)/, NB],                                                                   // ("Shown from / 3.": a number is never a line of its own)
-  [/\((\d+) (\w{1,8})\)/g, `($1${NB}$2)`],                                                       // (1 tied)
+  [/\((\d+) (\w{1,8})\)/g, `($1${NB}$2)`], [/(\d) (?=(?:tied|NR)\b)/g, `$1${NB}`], [/(\btied,) (?=\d)/g, `$1${NB}`],      // (1 tied), (1 tied, 2 NR)
+  [/(\S) (?=\((?:\d{1,4}|once|twice|\d+ times)\))/g, `$1${NB}`],                                 // W Anjum (6), N Thakur (once)
   [/\b(Sri|South|West|New|Hong) (?=(?:Lanka|Africa|Indies|Zealand|Kong)\b)/g, `$1${NB}`],
   [/([\u2705\u274c\u231b\u23f3\u26a0\u2b50\u{1f300}-\u{1faff}]\ufe0f?) (?=\S)/gu, `$1${NB}`],    // a symbol and its word
 ];
@@ -42,6 +43,8 @@ function words(children: unknown): unknown {
   for (let i = 0; i < children.length; i++) {
     const c = children[i] as unknown;
     if (typeof c !== "string") continue;
+    // (the mark between two names that are elements of their own ends the line too: "K Skinner / & / P Donovan")
+    if (/^ [·&|] $/.test(c)) { (out ??= children.slice())[i] = `${NB}${c[1]} `; continue; }
     // (a score written in pieces, {won}–{lost}: the dash between two of them)
     const h = (c === "–" || c === "-") && num(children[i - 1]) && starts(children[i + 1]) ? `${WJ}${c}${WJ}` : held(c);
     if (h !== c) (out ??= children.slice())[i] = h;

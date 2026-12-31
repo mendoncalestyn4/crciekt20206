@@ -85,7 +85,7 @@ def _era(career, section, team, run) -> dict:
                 ranks=[dict(season=str(x.season), rank=int(x.rank), teams=int(x.teams), rating=round(float(x.rating)))
                        for x in run],
                 matches=int(len(ids)), won=won, lost=lost, drawn=n("draw"), tied=n("tie"), no_result=n("no result"),      # (they add up to the matches)
-                win_pct=None if (pc := win_pct(won, lost, n("draw"))) != pc else round(pc, 1),
+                win_pct=None if (pc := win_pct(won, lost, n("draw"))) != pc else round(pc, 6),
                 peak=round(float(best.rating)), peak_season=str(best.season),
                 runs=[dict(player=p, value=int(v)) for p, v in runs.head(3).items() if v > 0],
                 wickets=[dict(player=p, value=int(v)) for p, v in wkts.head(3).items() if v > 0])

@@ -25,13 +25,10 @@ def count_from_text(fmt):
         for i, line in enumerate(lines):
             if re.search(r" - (1st|2nd) Innings\s+R\s+B\s+4s\s+6s", line):
                 cR, cB, c4, c6 = line.index(" R ") + 1, line.index(" B ") + 1, line.index("4s"), line.index("6s")
-                seen = {}
                 for row in lines[i + 2:]:
                     if row.startswith("---"):
                         break
                     name = row[:16].strip()
-                    seen[name] = seen.get(name, 0) + 1
-                    name = name if seen[name] == 1 else f"{name} ({seen[name]})"
                     p = out.setdefault(name, dict(runs=0, balls=0, fours=0, sixes=0, wickets=0, bballs=0))
                     if len(row.rstrip()) > cR:
                         p["runs"] += num(row[cR:cR + 4]); p["balls"] += num(row[cB:cB + 4])
@@ -64,9 +61,10 @@ def test_engine_matches_the_raw_text(career, fmt):
     # counts the printed name, so its split players are added up
     back = dict(zip(career.auto_splits.new_name, career.auto_splits.player))
     printed = lambda p: back.get(p, p)  # noqa: E731
-    b = bat.assign(printed=bat.player.map(printed)).groupby("printed")[["runs", "balls", "fours", "sixes"]].sum()
-    # (two of a side printed alike: the bowling card gives both the same name, the engine tells which of them it was)
+    # (two of a side printed alike: the bowling card gives both the same name, and so does a card only one of the two plays in; the engine
+    # tells which of them it was, so both together are what's printed)
     alike = lambda p: re.sub(r" \(\d\)$", "", printed(p))  # noqa: E731
+    b = bat.assign(printed=bat.player.map(alike)).groupby("printed")[["runs", "balls", "fours", "sixes"]].sum()
     w = bowl.assign(printed=bowl.player.map(alike)).groupby("printed")[["balls", "wickets"]].sum()
     for name, e in expected.items():
         if e["balls"] or e["runs"]:

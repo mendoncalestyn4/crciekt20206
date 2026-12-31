@@ -1149,7 +1149,7 @@ def _duels(career, secs, ids, pairs: list[tuple[str, str]]) -> dict:
     m = career.matches
     whole = KEEP.on_career(career, ("matches_in", tuple(secs)), lambda: tuple(m[m.section.isin(secs)].match_id))
     here = tuple(ids)
-    got = [R9.duel_mark(career, here, a, b, whole, [x for x, _ in pairs]) for a, b in pairs]
+    got = [R9.duel_mark(career, here, a, b, whole, [x for x, _ in pairs], among=whole) for a, b in pairs]
     return dict(luck=dict(state=got[0]["state"], tip=got[0]["tip"]) if got else None, usual=[x["expected"] for x in got],
                 lucks=[dict(state=x["state"], tip=x["tip"]) for x in got])
 

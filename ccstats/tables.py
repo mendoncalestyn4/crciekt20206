@@ -354,11 +354,13 @@ def series_table(career, ids) -> pd.DataFrame:
 
 def series_leaders(career, ids, n: int = 6) -> tuple[pd.DataFrame, pd.DataFrame]:
     """The most runs and the most wickets in one series (its matches): (batters: player, team, runs, balls, inns,
-    outs, hs, most runs first, fewer balls first among equals; bowlers: player, team, wickets, runs, balls, economy,
+    outs, hs, hs_no (their highest was not out), most runs first, fewer balls first among equals; bowlers: player, team, wickets, runs, balls, economy,
     most wickets first, fewer runs first among equals)."""
     b = career.batting[career.batting.match_id.isin(ids) & career.batting.did_bat]
     sb = b.groupby(["player", "team"]).agg(runs=("runs", "sum"), balls=("balls", "sum"), inns=("runs", "size"),
                                            outs=("out", "sum"), hs=("runs", "max")).reset_index()
+    unbeaten = b[~b.out.astype(bool)].groupby(["player", "team"]).runs.max()
+    sb = sb.assign(hs_no=[unbeaten.get((p, t), -1) == h for p, t, h in zip(sb.player, sb.team, sb.hs)])      # ("109" beside 109* in the table under it, until 31 December)
     sb = sb.sort_values(["runs", "balls", "player"], ascending=[False, True, True]).head(n).reset_index(drop=True)
     w = career.bowling[career.bowling.match_id.isin(ids) & (career.bowling.balls > 0)]
     sw = w.groupby(["player", "team"]).agg(wickets=("wickets", "sum"), runs=("runs", "sum"),

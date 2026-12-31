@@ -99,7 +99,7 @@ export function Planner() {
               <div className="itabs" style={{ margin: 0 }}>{[["1", "Recent XI"], ["0", "Everyone"]].map(([v, l]) => (
                 <button key={v} className={(b.recent ? "1" : "0") === v ? "on" : ""} onClick={() => set({ recent: v === "1" ? "" : "0" })}>{l}</button>))}</div>}>
               {m.order ? <Missing why={m.order} /> : !b.order ? <Missing /> : b.order.none ? <div className="plain">{b.order.none}</div> : <>
-                <div className="plain">The top seven picked from where each player does best against the competition's average at that position
+                <div className="plain">The seven who make most between them against the competition's average at the places they'd bat
                   {b.recent ? ", from the players in the last five games" : ", from everyone who has batted here"}.</div>
                 {b.order.top7 && <Grid t={b.order.top7} />}</>}
             </Tile>

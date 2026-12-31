@@ -529,7 +529,7 @@ def head_to_head(career, ids, me, opp, where_note, mu, cur) -> dict:
                 continue
             # (round 9: how often it would usually have been, and which ones are more than luck)
             these, batters = tuple(ids), list(d.player)
-            lucks = [R9.duel_mark(career, pool, x.player, x.bowler, these, batters) for x in d.itertuples()]
+            lucks = [R9.duel_mark(career, pool, x.player, x.bowler, these, batters, among=tuple(m.match_id)) for x in d.itertuples()]
             t = table(["Bowler", "Batter", "Out", "Usual", "Innings met", "Runs (balls) in those innings"],
                       [[x.bowler, x.player, int(x.dismissals), f"{k['expected']:.1f}", int(x.innings_met), f"{num(x.runs_when_out)} ({num(x.balls_when_out)})"]
                        for x, k in zip(d.itertuples(), lucks)], num={2, 3, 4}, hi=[k["state"] == "real" for k in lucks])
@@ -960,7 +960,7 @@ def best_xi(career, ids, me, opp, where_note, mu, cur) -> dict:
                                  fmt(r.sr, 0), on_usual(r.change), r.verdict] for r in pb.itertuples()],
                                num={1, 2, 3, 4, 5, 6, 7}, hi=[r.mark == "pick" for r in pb.itertuples()])
         res["bat"]["dim"] = [r.mark == "think" for r in pb.itertuples()]
-        cols_ = (["Player", "Innings v them", "Wkts", "Avg v them"] + ([] if multi_x else ["Econ v them"]) + ["Avg overall"]
+        cols_ = (["Player", "Inns v them", "Wkts", "Avg v them"] + ([] if multi_x else ["Econ v them"]) + ["Avg overall"]
                  + ([] if multi_x else ["Econ overall"]) + ["Change", "Verdict"])
         res["bowl"] = table(cols_, [[r.player, int(r.spells_vs), int(r.wkts_vs), fmt(r.avg_vs, 1)] + ([] if multi_x else [fmt(r.econ_vs, 2)])
                                     + [fmt(r.avg, 1)] + ([] if multi_x else [fmt(r.econ, 2)]) + [on_usual(r.change), r.verdict]
@@ -977,7 +977,7 @@ def best_xi(career, ids, me, opp, where_note, mu, cur) -> dict:
         res["note"] = (("Measured on average, as in multi-day cricket." if multi_x else
                         "Batting measured on average × strike rate; bowling on average × economy (lower is better).")
                        + f" Change: their figure v this opponent against their own figure here; Pick = 25% or more better v them, Think again = 25% or more worse, from {SN.FEW_AGAINST} innings on and "
-                       "only when it's more than luck. Squad = everyone who played for you in your latest season here; batting lists those who usually bat in the top 7.")
+                       "only when it's more than luck. Squad = everyone who played for you in your latest season here; batting lists those in the side to bat (usually in the top 7), bowling those in it to bowl; an all-rounder is in both.")
         return res
     part("xi", xi)
     part("suggested", lambda: suggested(career, ids, me, opp))       # round 9: the eleven to pick, with your chance, and a way into the XI lab

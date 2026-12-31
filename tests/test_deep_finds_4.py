@@ -438,11 +438,11 @@ def test_nobody_is_a_breakout_who_got_worse(monkeypatch):
 
 
 def _old_and_new() -> Book:
-    """Kent v Essex, eight matches in 2026 with an old hand on each side, eight in 2031 without them; one of Kent's of 2031 plays for Surrey since."""
+    """Kent v Essex, fifteen matches in 2026 with an old hand on each side, fifteen in 2031 without them; one of Kent's of 2031 plays for Surrey since."""
     b = Book()
     for y, old in ((2026, True), (2031, False)):
-        for i in range(8):
-            mid, first, second = f"m{y}{i}", ("Kent" if i % 2 else "Essex"), ("Essex" if i % 2 else "Kent")
+        for i in range(15):
+            mid, first, second = f"m{y}{i:02d}", ("Kent" if i % 2 else "Essex"), ("Essex" if i % 2 else "Kent")
             b.match(mid, f"{y}-05-{i + 1:02d}", first, second, section="One-Day Cup", fmt="List A", level="Domestic", winner="Kent" if i % 4 else "Essex")
             for no, (t, o) in enumerate(((first, second), (second, first)), start=1):
                 names = lambda s: [f"{s[0]} Old", *(f"{s[0]} P{q}" for q in range(2, 12))] if old else [f"{s[0]} New", *(f"{s[0]} P{q}" for q in range(2, 12))]      # noqa: E731
@@ -504,7 +504,7 @@ def test_two_good_days_make_nobody_the_key_wicket():
         b.inns(f"m{i:02d}", 2, "Essex", "Kent", [("Other", 20, 30, True)])
     c = b.career()
     kw = PV.key_wicket(c, set(c.matches.match_id), "Kent")
-    assert list(kw.player)[:2] == ["Steady", "Brief"] and kw.win_good.tolist()[1] == 100.0 and kw.good.tolist()[:2] == [25, 2]
+    assert list(kw.player) == ["Steady"] and kw.good.tolist() == [25], "two good days are too early to say anything of (31 December)"
     assert "Key wicket: Steady" in " ".join(PV.game_plan(c, set(c.matches.match_id), "Essex", "Kent"))
 
 

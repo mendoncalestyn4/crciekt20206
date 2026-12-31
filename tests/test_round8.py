@@ -504,7 +504,9 @@ def test_rain_games_and_the_prediction_record():
 def test_debut_classes_count_every_player_once_by_their_first_season():
     """Every player here is in exactly one class (the season of their first match here); the first season in the
     career is the already-playing one; still playing means played in the latest season."""
+    import pandas as pd
     from ccstats import debuts as DB
+    from ccstats import stillplaying as SP
     from ccstats.loader import Career
     from serverkit import FIXTURES
     c = Career.build("Test career", [(f.name, f.read_bytes()) for f in FIXTURES])
@@ -513,9 +515,9 @@ def test_debut_classes_count_every_player_once_by_their_first_season():
         ids = c.matches[c.matches.section == sec].match_id
         assert sum(r["debuts"] for r in rows) == c.batting[c.batting.match_id.isin(ids)].player.nunique()
         assert [r["first"] for r in rows].count(True) == 1 and rows[-1]["first"]
-        latest = c.matches[c.matches.section == sec].season.astype(str).max()
-        now = set(c.batting[c.batting.match_id.isin(c.matches[(c.matches.section == sec)
-                                                              & (c.matches.season.astype(str) == latest)].match_id)].player)
+        # (seen here in the last year or, a year or two ago, as often as the side itself: stillplaying.playing; "played in the latest season" left a month-old season with 7 of 55)
+        m = c.matches[c.matches.section == sec]
+        now = set(c.batting[c.batting.match_id.isin(m[m.date >= m.date.max() - pd.Timedelta(days=SP.LONG)].match_id)].player)
         assert all(set(r["still"]) <= now for r in rows)
 
 

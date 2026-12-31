@@ -763,7 +763,9 @@ def _rain_games(career, ticked, mine, fits=None) -> dict:
         return dict(tiles=[_tile("Rain games", none=f"No game in {sec} has been shortened or washed out by rain yet.")])
     won = (f"{r['decided']} still had a winner" + (f" ({'it was' if r['decided'] == 1 else r['rule'] if r['rule'] < r['decided'] else 'all'} decided by the rain rule)" if r["rule"] else "")) if r["decided"] else ""
     none = f"{r['no_result']} had no result" if r["no_result"] else ""
-    lines = [f"{counted(r['games'], 'game')} in {sec} ({r['share']:.0f}% of them all) {'was' if r['games'] == 1 else 'were'} hit by rain" + (": " + " and ".join(x for x in (won, none) if x) if won or none else "") + ".",
+    level = r["games"] - r["decided"] - r["no_result"]          # ("87 games … 60 still had a winner and 26 had no result": one was a tie, 31 December)
+    ended = f"{level} {'was' if level == 1 else 'were'} drawn or tied" if level else ""
+    lines = [f"{counted(r['games'], 'game')} in {sec} ({r['share']:.0f}% of them all) {'was' if r['games'] == 1 else 'were'} hit by rain" + (": " + SG.listed([x for x in (won, ended, none) if x]) if won or ended or none else "") + ".",
              (("The side batting first won it." if r["first"] else "The side chasing won it.") if r["decided"] == 1 else
               f"Of those with a winner, the side batting first won {r['first'] or 'none'} and the side chasing {r['second'] or 'none'}." if r["decided"] else "")]
     for t, x in r["yours"].items():

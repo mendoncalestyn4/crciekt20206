@@ -162,14 +162,17 @@ def split(t: dict, mine: pd.DataFrame, group: str, which, better: bool | None = 
 
 
 # --------------------------------------------------------------------------- who gets whom out
-def duels(career, ids, batters=None, like: dict | None = None) -> dict:
+def duels(career, ids, batters=None, like: dict | None = None, among=None) -> dict:
     """Who got whom out in these matches against how often it would be expected: {rows: {(batter, bowler): (met, times,
     expected)}, spread (how much pairs really differ, 0 = not at all), pairs}. Expected: in every innings both were in, the
     bowler's balls at how often they take a wicket in that competition, and how easily the batter gets out to bowlers
-    counts too. `batters`: only these (quicker); `like`: the duels of a whole competition, to take the spread from."""
+    counts too. `batters`: only these (quicker); `like`: the duels of a whole competition, to take the spread from; `among`: the matches
+    that say how often each bowler takes a wicket and each batter gets out (these, when left out). From a pair's own few meetings alone the
+    usual was half made of the very wickets it's held against: "usual 4.0" on one tab of the preview, 4.3 for the same 23 meetings on the
+    next (31 December)."""
     from .keep import ids_key, on_career
-    key = ("duels", ids_key(ids), tuple(sorted(batters)) if batters is not None else None)
-    d = on_career(career, key, lambda: _duels(career, ids, batters))
+    key = ("duels", ids_key(ids), tuple(sorted(batters)) if batters is not None else None, None if among is None else ids_key(among))
+    d = on_career(career, key, lambda: _duels(career, ids, batters, among=among))
     return d if like is None else dict(d, spread=like["spread"])
 
 
@@ -203,7 +206,7 @@ def _due_of(career, ids) -> dict | None:
     out = a.out.to_numpy()[i].astype(bool)
     got, spell = (b_at * P + by)[out & (by >= 0)], np.sort(w_at * P + p)
     order = np.argsort(w_at, kind="stable")
-    return dict(at=b_at, player=c.bat.p[i], bowler=by, out=out, bw=p[order], e=e[order], first=np.searchsorted(w_at[order], np.arange(n + 1)),
+    return dict(at=b_at, m=c.bat.m[i], player=c.bat.p[i], bowler=by, out=out, bw=p[order], e=e[order], first=np.searchsorted(w_at[order], np.arange(n + 1)),
                 hits=int((np.searchsorted(spell, got, side="right") - np.searchsorted(spell, got)).sum()), due=float((np.bincount(w_at, e, n) * np.bincount(b_at, minlength=n)).sum()))
 
 
@@ -222,7 +225,7 @@ def _due(career, ids) -> dict | None:
     due = sum(x["due"] for x in parts)
     share = sum(x["hits"] for x in parts) / due if due else 0.0
     join = lambda k: np.concatenate([x[k] for x in parts]) if len(parts) > 1 else parts[0][k]   # noqa: E731
-    d = {k: join(k) for k in ("at", "player", "bowler", "out", "bw", "e")}
+    d = {k: join(k) for k in ("at", "m", "player", "bowler", "out", "bw", "e")}
     d["e"], first = d["e"] * share, parts[0]["first"]
     if len(parts) > 1:         # (the innings and the spells numbered on from the competition before)
         inns, spells = (np.cumsum([0, *(f(x) for x in parts)]) for f in (lambda x: len(x["first"]) - 1, lambda x: len(x["bw"])))
@@ -231,10 +234,11 @@ def _due(career, ids) -> dict | None:
     return dict(d, first=first)
 
 
-def _duels(career, ids, batters=None, rows: bool = True) -> dict:
+def _duels(career, ids, batters=None, rows: bool = True, among=None) -> dict:
     from . import coded as CO
-    from .keep import ids_key, on_career
-    base = on_career(career, ("duels_due", ids_key(ids)), lambda: _due(career, ids))
+    from .keep import ids_key, match_flags, on_career
+    whole = ids if among is None else among
+    base = on_career(career, ("duels_due", ids_key(whole)), lambda: _due(career, whole))
     none = dict(rows={}, spread=0.0, pairs=0)
     if base is None:
         return none
@@ -254,6 +258,9 @@ def _duels(career, ids, batters=None, rows: bool = True) -> dict:
     hit = (base["bowler"][b] == bw) & base["out"][b]
     # how easily each of them gets out to bowlers
     e = e * ((np.bincount(who, hit, n) + 5) / (np.bincount(who, e, n) + 5))[who]
+    if among is not None:      # (the rates from all of those; only these matches' meetings counted)
+        here = match_flags(career, ids)[base["m"][b]]
+        who, bw, e, hit = who[here], bw[here], e[here], hit[here]
     pair, each = np.unique(who.astype("int64") * n + bw, return_inverse=True)
     met, h, e = np.bincount(each), np.bincount(each, hit), np.bincount(each, e)
     q = met >= MIN_THERE

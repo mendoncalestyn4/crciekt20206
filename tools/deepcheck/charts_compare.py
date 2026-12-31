@@ -267,7 +267,7 @@ def things(look, got):
                 return k
     big = 1000 if "multi" in kinds else 500
     bigw = 50 if "multi" in kinds else 25
-    fn = {"Runs": lambda p, v: sum(r[0] for r in v), "Wickets": lambda p, v: sum(r[0] for r in v), "Average": lambda p, v: avg(v, disc, several), "Average, of the usual": lambda p, v: avg(v, disc, several),
+    fn = {"Runs": lambda p, v: sum(r[0] for r in v), "Wickets": lambda p, v: sum(r[0] for r in v), "Average": lambda p, v: avg(v, disc, several), "Average, against the usual": lambda p, v: avg(v, disc, several),
           "Hundreds": lambda p, v: sum(r[0] >= 100 for r in v), "Doubles": lambda p, v: sum(r[0] >= 200 for r in v), "Highest score": lambda p, v: max(r[0] for r in v), "Fifties": lambda p, v: sum(50 <= r[0] < 100 for r in v),
           "Strike rate": lambda p, v: div(sum(r[0] for r in v) * 100, sum(r[7] for r in v)), "Economy": lambda p, v: div(sum(r[1] for r in v) * 6, sum(r[7] for r in v)),
           "Balls a wicket": lambda p, v: div(sum(r[7] for r in v), sum(r[0] for r in v)), "Four-fors": lambda p, v: sum(r[0] >= BIG_HAUL[r[4]] for r in v), "Five-fors": lambda p, v: sum(r[0] >= BIG_HAUL[r[4]] for r in v),
@@ -290,8 +290,10 @@ def things(look, got):
             continue
         vals = [fn[c["name"]](p, v) for p, v in each.items()]
         shown = [number(x) for x in c["values"]]
-        for p, a, b in zip(each, shown, vals):
-            look.eq(f"{p} {c['name']}", a, b, by=0 if isinstance(b, int) else 0.5001 if several else 0.00501 if c["name"] == "Economy" else 0.0501)
+        if several and c["name"].startswith("Average"):          # (said against the usual: "+46%", "6.3×")
+            vals = [None if b is None else b - 100 for b in vals]
+        for p, a, b, x in zip(each, shown, vals, c["values"]):
+            look.eq(f"{p} {c['name']}", a, b, by=5.01 if str(x).endswith("×") else 0 if isinstance(b, int) else 0.5001 if several else 0.00501 if c["name"] == "Economy" else 0.0501)
         less = c["name"] in ("Economy", "Balls a wicket", "Ducks, fewer") or c["name"].startswith("Innings to") or (disc == "Bowling" and not several and c["name"].startswith("Average"))
         best = (min if less else max)(shown)
         w = [v == best for v in shown]

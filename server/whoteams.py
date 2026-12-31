@@ -20,7 +20,7 @@ BRACKET = re.compile(r"\(([^()]+(?:\([^()]*\))?[^()]*)\)")
 
 
 def lookup(career) -> dict:
-    """{(player, section): team, (player, None): latest team, (player, "intl"): national side}, kept with the career. (24 December: it was kept under the
+    """{(player, section): team, (player, None): latest team, (player, "intl"): national side}, and every (player, section, team) there has been under ("", "played"), kept with the career. (24 December: it was kept under the
     career's place in memory, which the next career, after a name joined on Data check, could have been given again.)"""
     from ccstats.keep import on_career
 
@@ -31,14 +31,17 @@ def lookup(career) -> dict:
         ids, teams, players = b.match_id.tolist(), b.team.tolist(), b.player.tolist()
         at = [when.get(i, -1) for i in ids]
         out: dict = {}
+        played: set = set()
         for k in sorted(range(len(at)), key=at.__getitem__):          # (match by match, the oldest first; the latest one stays)
             i = at[k]
             if i < 0:
                 continue
             p, team = players[k], teams[k]
             out[(p, sec[i])] = out[(p, None)] = team
+            played.add((p, sec[i], team))
             if world[i]:
                 out[(p, "intl")] = team
+        out[("", "played")] = played
         out[("", "teams")] = set(teams) | set(m.home) | set(m.away)
         return out
     return on_career(career, ("who_teams",), make)
@@ -87,6 +90,9 @@ def annotate(data, career, where: str):
     if career is None or not isinstance(data, (dict, list)):
         return data
     look = None
+    # (the planner is about one side's own players: each stands under its logo, wherever they've played since; Canada's stood beside an India bowler whose name
+    # one of Canada's has too, 31 December)
+    side = data.get("team") if isinstance(data, dict) and urlsplit(where).path == "/api/planner" else None
     secs = _sections(data, where) if isinstance(data, dict) else []
 
     def walk(x, secs_here):
@@ -110,7 +116,7 @@ def annotate(data, career, where: str):
                 teams = []
                 for r in rows:
                     name = _clean_name(r[j]) if isinstance(r, list) and len(r) > j and r[j] is not None else ""
-                    teams.append(team_of(look, name, local) if name else None)
+                    teams.append((side if side and any((name, s, side) in look[("", "played")] for s in local) else team_of(look, name, local)) if name else None)
                 if any(teams):
                     changed.update(who_col=j, who_teams=teams)
         for k, v in x.items():

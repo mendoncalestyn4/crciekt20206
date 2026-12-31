@@ -322,7 +322,7 @@ export function Pairs({ p, team }: { p: PairsT; team: string }) {
         <span className="how" style={{ margin: 0 }}>{r.wicket_said}</span>
         <span className="pr-b" title={`${r.a} and ${r.b}: ${f1(r.expect)} runs to expect for the ${r.wicket_said}; the usual stand for it is ${f1(r.usual)}`}><i style={{ width: `${(r.expect / most) * 100}%` }} />{r.usual != null && <u style={{ left: `${(r.usual / most) * 100}%` }} />}</span>
         <span className="pr-n"><Num v={rnd(r.expect)} px={26} />{r.over != null && <small>{sgn(r.over)}</small>}</span>
-        <span className="how" style={{ margin: 0 }}>{r.stands ? `${plural(r.stands, "stand")} so far: ${r.average != null ? `average ${f1(r.average)}, ` : ""}best ${r.best}` : "never together yet"}</span></div>))}</div>
+        <span className="how" style={{ margin: 0 }}>{r.stands ? `${plural(r.stands, "stand")} so far: ${r.stands === 1 ? `${r.best} ${/^1\*?$/.test(String(r.best)) ? "run" : "runs"}` : `${r.average != null ? `average ${f1(r.average)}, ` : ""}best ${r.best}`}` : "never together yet"}</span></div>))}</div>
     <div className="legend"><span><i style={{ background: "var(--led)" }} />runs to expect from the two</span><span><i className="ln" style={{ background: "var(--ink)", width: 4, height: 16 }} />the usual stand for that wicket</span><span>in order of how far above it they are (the small number)</span></div>
     <Explain {...three(p)} />{p.note && <div className="note">{p.note}</div>}</>);
 }
@@ -333,7 +333,7 @@ export function BowlingPlan({ p, team }: { p: BowlPlan; team: string }) {
   if (p.none) return <div className="plain">{p.none}</div>;
   const hues = [under(t.led), under(t.blue), under(t.win), under(t.violet), under(t.grey)], at = new Map(p.rows.map((r, i) => [r.player, i]));
   const paint = (name: string): CSSProperties => { const c = hues[at.get(name) ?? 4]!; return { background: c, color: inkOn(c) }; };
-  const letters = (n: string) => n.split(" ").map((x) => x[0]).join("").slice(0, 3);
+  const letters = (n: string) => n.replace(/[^\w ]/g, "").split(" ").map((x) => x[0]).join("").slice(0, 3);      // ("A Sharma (2)": AS2)
   const per = 10, most = Math.max(...p.rows.map((r) => r.runs), 1), jobs = p.rows.map((r) => r.job);   // ten boxes a line: overs 1–10, 11–20...
   return (<>
     <div className="verdict2">{p.verdict}</div>

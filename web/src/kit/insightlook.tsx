@@ -57,9 +57,12 @@ export function OwnHome({ o }: { o: OwnHomeT }) {
   const ink = useInks(), most = Math.max(1, ...o.rows.flatMap((r) => [r.h, r.a]).map((v) => v[0] + v[1] + v[2] + v[3]));
   const Side = ({ v, left }: { v: WDLT; left?: boolean }) => { const n = v[0] + v[1] + v[2] + v[3], tone = v[0] > v[2] ? "good_" : v[2] > v[0] ? "bad_" : "";
     return <span className={`hmo-s${left ? " l_" : ""}`}><span style={{ width: `${(n / most) * 100}%` }}>{([["w", v[0]], ["l", v[2]], ["d", v[1] + v[3]]] as const).map(([k, x]) => (x ? <i key={k} className={k} style={{ flexGrow: x }} /> : null))}</span><b className={`nm ${tone}`}>{n ? recT(v) : "–"}</b></span>; };
+  useFonts();
   if (!o.home || !o.away) return <div className="plain">{o.none}</div>;
+  // (as much room beside the bars as the longest of the figures needs: "28–12 (1 tied)" was squeezed small, 31 December)
+  const room = Math.ceil(Math.max(...o.rows.flatMap((r) => [r.h, r.a]).map((v) => wide(recT(v), 18, 700, "Space Grotesk")))) + 12;
   return (
-    <div data-chart className="hmo" style={ink}><div className="hmo-h"><span><b className="nm">{recT(o.home)}</b><small>{o.home_pct} won</small></span><span><b className="pn h_">At home</b><Disc team={o.team} px={42} /><b className="pn a_">Away</b></span><span><small>{o.away_pct} won</small><b className="nm">{recT(o.away)}</b></span></div>
+    <div data-chart className="hmo" style={{ ...ink, "--room": `${Math.max(66, room)}px` } as CSSProperties}><div className="hmo-h"><span><b className="nm">{recT(o.home)}</b><small>{o.home_pct} won</small></span><span><b className="pn h_">At home</b><Disc team={o.team} px={42} /><b className="pn a_">Away</b></span><span><small>{o.away_pct} won</small><b className="nm">{recT(o.away)}</b></span></div>
       <Cut rows={o.rows} wide={[16, 13]} part={[16, 13]}>{(rows) => <>{rows.map((r) => <div key={r.opp} className="hmo-r"><Side v={r.h} left /><span className="hmo-n"><Disc team={r.opp} px={38} /><span className={`pn${r.opp.length > 14 ? " long" : ""}`}>{r.opp}</span></span><Side v={r.a} /></div>)}</>}</Cut></div>
   );
 }
@@ -140,7 +143,7 @@ export function WinsGrid({ w }: { w: WinsT }) {
 // ------------------------------------------------------------------ 53F · above par: the honours boards
 export function ParBoards({ p }: { p: ParT }) {
   const Rows = ({ rows, from = 0 }: { rows: ParT["boards"][number]["rows"]; from?: number }) => <>{rows.map((r, i) => (
-    <div key={r.player} className={`apb-r${r.twice ? " twice" : ""}`}><b className="hob-p">{from + i + 1}</b><Disc team={r.team} px={38} title={r.team} /><span className="hob-n"><PName p={r.player} px={18} /><small>{r.pct > 0 ? `${r.pct}% more` : `${-r.pct}% fewer`}, {plural(r.runs, "run")}</small></span><Flip v={f0(r.above)} px={r.above > 9999 ? 24 : 29} /></div>))}</>;
+    <div key={r.player} className={`apb-r${r.twice ? " twice" : ""}`}><b className="hob-p">{from + i + 1}</b><Disc team={r.team} px={38} title={r.team} /><span className="hob-n"><PName p={r.player} px={18} /><small><i>{r.pct > 0 ? `${r.pct}% more` : `${-r.pct}% fewer`}</i> <i>{plural(r.runs, "run")}</i></small></span><Flip v={f0(r.above)} px={r.above > 9999 ? 24 : 29} /></div>))}</>;
   const head = (b: ParT["boards"][number], s: string) => <div className={`apb-h kf-${b.kind}`}><b className="pn">{short(b.section)}</b><small>{s}</small></div>;
   if (p.boards.length === 1) { const b = p.boards[0]!, half = Math.ceil(b.rows.length / 2); return (
     <div data-chart className="bds pair apb"><Board legs={false}>{head(b, "runs above par")}<Rows rows={b.rows.slice(0, half)} /></Board>{b.rows.length > half && <Board legs={false}>{head(b, "runs above par")}<Rows rows={b.rows.slice(half)} from={half} /></Board>}</div>); }

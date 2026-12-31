@@ -752,8 +752,9 @@ def test_did_they_do_what_they_should_by_hand(tosses):
     assert d["rows"][-1]["win"] == 50 and d["rows"][-1]["tag"] == ""                                # (nobody was favourite in the first of all)
     assert float(d["due"]) == round(sum(w) / 100, 1)
     for r in d["rows"]:
-        assert r["text"] == f"{w[r['id']]:.0f}%" and r["tag"] == ("a let-down" if round(w[r["id"]]) > 50 and r["o"] == "L" else "a good one" if round(w[r["id"]]) < 50 and r["o"] == "W" else "")
-    assert next(r for r in d["rows"] if r["id"] == "t3")["tag"] == "a let-down"                      # (they'd beaten Kenya twice)
+        ahead = round(r["win"]) - round(100 - r["win"] - r["draw"])
+        assert r["text"] == f"{w[r['id']]:.0f}%" and r["tag"] == ("a let-down" if ahead >= TL.FAVOURITE and r["o"] == "L" else "a good one" if -ahead >= TL.FAVOURITE and r["o"] == "W" else "")
+    assert next(r for r in d["rows"] if r["id"] == "t3")["tag"] == ("a let-down" if w["t3"] >= 57.5 else "")   # (53% to 47% is nobody's let-down, 31 December)
     assert TL.should(tosses, "ODIs", "India") is None
 
 

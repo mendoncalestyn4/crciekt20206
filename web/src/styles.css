@@ -72,7 +72,9 @@ svg text { text-rendering: geometricPrecision; }      /* (the words in a drawing
 .tl, .tr { font: 400 29px 'Bebas Neue'; letter-spacing: .12em; text-transform: uppercase; color: var(--dim); }
 .tl { display: flex; align-items: center; gap: 8px; }
 .tlw { display: flex; align-items: center; min-width: 0; }
-.tlw.run { display: block; --nb: calc(1.25 * max(var(--fmin), 13px)); } .tlw.run .tl { display: inline; } .tlw.run.has .tl { padding-right: calc(var(--nb) + 9px); } .tlw.run .nb { width: var(--nb); height: var(--nb); margin-left: calc(-1 * var(--nb) - 1px); }
+.tlw:is(.run, :has(> .tl > .titled)) { display: block; --nb: calc(1.25 * max(var(--fmin), 13px)); } .tlw:is(.run, :has(> .tl > .titled)) .tl { display: inline; } .tlw.has:is(.run, :has(> .tl > .titled)) .tl { padding-right: calc(var(--nb) + 9px); } .tlw:is(.run, :has(> .tl > .titled)) .nb { width: var(--nb); height: var(--nb); margin-left: calc(.25px - var(--nb)); }
+/* (a title with its side's logo runs on beside it: "West Indies' key players in these / games" had its ⓘ alone at the far edge, 31 December) */
+.tlw:has(> .tl > .titled > :is(img, .lgx)) { position: relative; min-height: 48px; padding: 6.5px 0 6.5px 58px; } .titled > :is(img, .lgx) { position: absolute; left: 0; top: 50%; translate: 0 -50%; }
 /* (a title on two lines has its ⓘ after its last word, never alone on a line of its own: the last word keeps the ⓘ's place beside it, and the ⓘ stands in that place) */
 /* (the side note stays on one line, moving under the title when it doesn't fit beside it, and wraps only when it is
    wider than the whole tile: found on the owner's save, a long one ran past a half-width tile's edge) */
@@ -443,9 +445,11 @@ input.typed { font: 400 17px Inter; background: var(--page); color: var(--ink); 
   padding: 8px 14px; flex: 1 1 280px; min-width: 220px; outline: none; }
 input.typed:focus { border-color: var(--led); }
 input.typed:disabled { opacity: .55; cursor: default; }
-.mlist { margin-top: 14px; border-top: 1px solid var(--edge); }
+.mlist { margin-top: 14px; border-top: 1px solid var(--edge); container-type: inline-size; }
 .mli { display: grid; grid-template-columns: 130px minmax(0, 1.4fr) minmax(0, 1fr) minmax(0, 1.1fr); gap: 14px; align-items: center;
   padding: 8px 6px; border-bottom: 1px solid var(--edge); text-decoration: none; color: var(--ink); }
+/* (a narrower window: more of the row to the two sides' names, the match and the result beside them have room to spare; "Zimbabwe v / Afghanistan" broke, 31 December) */
+@container (max-width: 1360px) { .mli { grid-template-columns: 112px minmax(0, 1.95fr) minmax(0, 1fr) minmax(0, 1.05fr); gap: 10px; } }
 .mli:hover { background: var(--tile2); }
 .mli .when { font: 600 15px Inter; color: var(--dim); }
 /* the two sides' badges stand at the two ends of the column, their names between them: straight lines down the list */
@@ -635,7 +639,7 @@ a.batt-c:hover { outline: 3px solid var(--led); outline-offset: 2px; }
 .notebox .saved { font: 600 15px Inter; color: var(--win-t); }
 .bw { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
 .k3 { font: 400 21px 'Bebas Neue'; letter-spacing: .12em; color: var(--dim); margin-bottom: 6px; }
-.bwr { display: grid; grid-template-columns: 30px auto; gap: 2px 8px; align-items: center; padding: 5px 0; }
+.bwr { display: grid; grid-template-columns: 34px auto; gap: 2px 8px; align-items: center; padding: 5px 0; }
 .bwr a { text-decoration: none; color: var(--ink); }
 .bwr .how { grid-column: 2; margin: 0; }
 

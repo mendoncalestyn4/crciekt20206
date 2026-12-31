@@ -189,8 +189,8 @@ def should(look, got):
         look.eq(f"{m.id}: the chance of a draw", r["draw"], dr, by=0.06)
         look.eq(f"{m.id}: side, day, how it went", (r["opp"], r["date"], r["o"], told(look, m, r["how"])), (m.other(team), f"{m.date:%Y-%m-%d}", m.side(team), ended(m, team)))
         lose = 100 - w - dr
-        if abs(w - lose) > 1.1:
-            look.eq(f"{m.id}: a let-down or a good one", r["tag"], "a let-down" if w > lose and r["o"] == "L" else "a good one" if w < lose and r["o"] == "W" else "")
+        if abs(abs(w - lose) - 15) > 1.1:        # (a favourite is fifteen points ahead before the match, 31 December)
+            look.eq(f"{m.id}: a let-down or a good one", r["tag"], "a let-down" if w - lose > 15 and r["o"] == "L" else "a good one" if lose - w > 15 and r["o"] == "W" else "")
     look.eq("the wins to expect", float(d["due"]), sum(w for w, _ in want.values()) / 100, by=0.056)
     look.eq("the wins", d["won"], sum(m.side(team) == "W" for m in ms))
     if best := re.match(r"(\d+)% v ", d["best"]):

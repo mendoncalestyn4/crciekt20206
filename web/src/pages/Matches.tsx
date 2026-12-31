@@ -10,6 +10,7 @@ import { MatchSummary, Scorecard } from "../kit/blocks";
 import { MatchBlameBars } from "../kit/round9";
 import { ScoreRows } from "../kit/season";
 import { BestTable, NoteBox } from "../kit/match";
+import { Sym } from "../kit/sym";
 import { ChapterChart, ExcitementMeter, hasDrawStrip, RaceChart } from "../kit/matchcharts";
 import { calls, FORMAT, NO_MATCHES, ord, thou } from "../format";
 import { useReady } from "../ready";
@@ -186,9 +187,9 @@ export function MatchView() {
           {d.sides.map((s) => (
             <Tile span={d.sides.length === 1 ? 12 : 6} key={s.team} title={`⭐ ${s.team}: best and worst in this match`} note={<><p>{poss(s.team)} three biggest contributors in this match and those who did least, by match impact: {POINTS}. No fielding counts. Did least: of those who batted in the top seven or bowled.</p>{s.best[0] ? <p>Best: {s.best[0].player}, {s.best[0].figures}.</p> : null}</>}>
               <div className="bw"><div><div className="k3">Best</div>{s.best.map((b, i) => (
-                <div className="bwr" key={b.player}><span>{["🥇", "🥈", "🥉"][i]}</span><PName p={b.player} px={22} /><span className="how">{b.figures}</span></div>))}</div>
+                <div className="bwr" key={b.player}><Sym s={["🥇", "🥈", "🥉"][i]!} px={26} /><PName p={b.player} px={22} /><span className="how">{b.figures}</span></div>))}</div>
                 <div><div className="k3">Did least</div>{s.worst.length ? s.worst.map((b) => (
-                  <div className="bwr" key={b.player}><span>🔻</span><PName p={b.player} px={22} /><span className="how">{b.figures}</span></div>))
+                  <div className="bwr" key={b.player}><Sym s="🔻" px={24} /><PName p={b.player} px={22} /><span className="how">{b.figures}</span></div>))
                   : <div className="note">Everyone who batted or bowled chipped in.</div>}</div></div>
               <div className="note">By match impact, as on the player pages: {POINTS} (no fielding is counted). Did least: of those who batted in the top seven or bowled.</div>
             </Tile>))}

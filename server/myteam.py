@@ -516,7 +516,7 @@ def section_block(career, team: str, section: str, notes: dict, sched: list) -> 
 
 # every part of the page, in the order they're worked out (a page sent before it's whole marks the rest "working":
 # server/progress.py)
-PIECES = ["season", "boards", "banner", "ticker", "latest", "after", "next_up", "report", "forms", "form_lines", "blame", "series", "tug", "venues",
+PIECES = ["over", "season", "boards", "banner", "ticker", "latest", "after", "next_up", "report", "forms", "form_lines", "blame", "series", "tug", "venues",
           "winners", "scores", "history", "notes", "on_this_day", "block", "depth", "career"]
 
 

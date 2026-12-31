@@ -335,7 +335,7 @@ def series_of(career, sid: str, team: str) -> dict:
                 lines=lines(f"Every match of the series in order, with the series score after it, from {poss(team)} side.", best[0],
                             "How the series swung: the score after every match, so you can see when it was won or lost and "
                             "whether it went to a decider.", best[1]),
-                most_runs=rows(sb, ["player", "team", "runs", "balls", "inns", "outs", "hs"]),
+                most_runs=rows(sb, ["player", "team", "runs", "balls", "inns", "outs", "hs", "hs_no"]),
                 most_wickets=rows(sw, ["player", "team", "wickets", "runs", "balls", "economy"]))
 
 

@@ -193,7 +193,7 @@ export function StyleGuide() {
           <Tile span={12} title="Series score · the ladder" right={s.decider ? "the decider marked" : undefined}><Ladder s={s} team={team} />
             <Used on="Seasons · the series analysis" /></Tile>
           <Tile span={6} title="Most runs in the series">
-            <TvTable rows={s.most_runs} mine={team} cols={[["Runs", (x) => x.runs], ["Inns", (x) => x.inns], ["HS", (x) => x.hs], ["SR", (x) => (x.balls ? f0((x.runs / x.balls) * 100) : "–")]]} parts={(x) => ({ runs: x.runs, bf: x.balls, inns: x.inns })} />
+            <TvTable rows={s.most_runs} mine={team} cols={[["Runs", (x) => x.runs], ["Inns", (x) => x.inns], ["HS", (x) => `${x.hs}${x.hs_no ? "*" : ""}`], ["SR", (x) => (x.balls ? f0((x.runs / x.balls) * 100) : "–")]]} parts={(x) => ({ runs: x.runs, bf: x.balls, inns: x.inns })} />
           </Tile>
           <Tile span={6} title="Most wickets in the series">
             <TvTable rows={s.most_wickets} mine={team} cols={[["Wkts", (x) => x.wickets], ["Runs", (x) => x.runs], ["Overs", (x) => overs(x.balls)], ["Econ", (x) => f2(x.economy)]]} />

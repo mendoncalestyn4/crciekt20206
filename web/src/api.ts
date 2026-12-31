@@ -149,7 +149,7 @@ export type Series = {
   matches: Result[]; progress: { won: number; lost: number }[]; decider: boolean; shows?: string; for_?: string; lines?: Three;
   /** the player of each match and what they did ("63 (37)", "56 & 143 · 5 for 61"), and the TV graphic's own three lines */
   stars?: ({ player: string; team: string; text: string } | null)[]; tv?: Three;
-  most_runs: { player: string; team: string; runs: number; balls: number; inns: number; outs: number; hs: number }[];
+  most_runs: { player: string; team: string; runs: number; balls: number; inns: number; outs: number; hs: number; hs_no: boolean }[];
   most_wickets: { player: string; team: string; wickets: number; runs: number; balls: number; economy: number }[];
 };
 export type Elo = { table: { rank: number; team: string; elo: number; played: number; peak: number }[]; teams: string[];

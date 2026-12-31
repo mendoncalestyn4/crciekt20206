@@ -644,7 +644,8 @@ def test_rivalries_every_pair_and_one_close_up(live):
     assert [r[1] for r in d["table"]["rows"]] == [int(x) for x in rv.played.head(30)]
     assert d["pick"] in {p["key"] for p in d["pairs"]} and d["close"]["missing"] == {}
     a, b = d["pick"].split("|")
-    assert all({r[2], r[3]} == {a, b} for r in d["close"]["meetings"]["rows"])
+    cols = d["close"]["meetings"]["cols"]
+    assert all({r[cols.index("Home")], r[cols.index("Away")]} == {a, b} for r in d["close"]["meetings"]["rows"])
     other = d["pairs"][-1]["key"]
     assert live.json(f"/api/rivalries?section={d['section']}&pick={other}")["pick"] == other
 
@@ -1453,7 +1454,7 @@ def test_the_new_charts_say_their_numbers_counted_another_way(every):
         both = ours.index.intersection(theirs.index)
         assert f"{sec}: {round(ours[both].mean())} to {round(theirs[both].mean())}" in mixed["shows"]
     d = every.json("/api/myteam")
-    assert d["scores"]["shows"].startswith("This season")
+    assert d["scores"]["shows"].startswith(("This season", "In 20"))          # (a season that's over is said by its name: 31 December)
     # match-winners: the team's wins with its own player of the match
     team = d["team"]
     rs = d["season"]["results"]
